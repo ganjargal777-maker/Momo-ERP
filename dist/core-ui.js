@@ -406,7 +406,7 @@
         renderOrders(); renderInventory(); renderLeads(); renderDelivery(); renderSummary(); renderMenus(); icons();
         renderProducts(productPage);
         const errors = Object.entries(state.errors);
-        set('#core-data-status', errors.length ? `Зарим мэдээлэл уншигдсангүй: ${errors.map(([key]) => key).join(', ')}. ${errors[0][1].message}` : 'Supabase · бодит өгөгдөл · ' + labelDate(state.loadedAt));
+        set('#core-data-status', errors.length ? `Зарим мэдээлэл уншигдсангүй: ${errors.map(([key]) => key).join(', ')}. ${errors[0][1].message}` : 'Өгөгдөл шинэчлэгдсэн · ' + labelDate(state.loadedAt));
         q('#core-data-status').setAttribute('role', errors.length ? 'alert' : 'status');
       } catch (error) { set('#core-data-status', error.message || 'Мэдээлэл уншиж чадсангүй.'); }
       finally { loading = false; q('#core-refresh').disabled = false; }

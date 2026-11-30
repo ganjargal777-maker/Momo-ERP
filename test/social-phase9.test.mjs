@@ -46,3 +46,8 @@ test('Wrong project, mismatched Page response and structured revoked-session fai
   const revoked=fixture({respond:()=>({data:{ok:false,error:{code:'session_revoked',outcomeUnknown:false}},error:{context:new Response('{}',{status:403})}})});
   await assert.rejects(revoked.service.invokeSocial({pageId:page,resource:'messenger',action:'list'}));
 });
+test('A new incoming basis gets a new suggestion operation while an identical retry keeps its operation ID',async()=>{
+  const f=fixture(),basis=randomUUID(),input={pageId:page,resource:'messenger',action:'suggest',id:cid,basisId:basis};
+  await f.service.invokeSocial(input);await f.service.invokeSocial(input);await f.service.invokeSocial({...input,basisId:randomUUID()});
+  assert.equal(f.calls[0].body.args.basisId,basis);assert.equal(f.calls[0].body.args.operationId,f.calls[1].body.args.operationId);assert.notEqual(f.calls[0].body.args.operationId,f.calls[2].body.args.operationId);
+});

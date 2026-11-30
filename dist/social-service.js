@@ -52,7 +52,7 @@
         case 'history': operation='messages'; args={...(body.filters || {}),conversationId:body.id}; break;
         case 'reply': operation='reply'; args={replyId:body.id}; unwrap='reply'; break;
         case 'settings': operation='settings'; break;
-        case 'suggest': operation='suggest'; args={conversationId:body.id}; unwrap='reply'; break;
+        case 'suggest': operation='suggest'; args={conversationId:body.id,...(body.basisId?{basisId:body.basisId}:{})}; unwrap='reply'; break;
         case 'edit': operation='edit'; args={replyId:body.reply?.id,expectedVersion:body.reply?.version,text:body.reply?.text}; unwrap='reply'; break;
         case 'approve': operation='approve'; args={replyId:body.reply?.id,expectedVersion:body.reply?.version}; unwrap='reply'; break;
         case 'update': operation='update_context'; args={conversationId:body.id,...body.patch}; unwrap='conversation'; break;
