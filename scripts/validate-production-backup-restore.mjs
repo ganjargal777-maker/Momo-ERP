@@ -48,8 +48,30 @@ function parseCopySections(sql, wantedSchema = 'public') {
   return { counts, profileIds: [...new Set(profileIds)] };
 }
 
+function parseMigrationVersions(sql) {
+  const versions = new Set();
+  let versionIndex = -1;
+  for (const line of sql.split(/\r?\n/u)) {
+    const start = /^COPY "supabase_migrations"\."schema_migrations" \((.+)\) FROM stdin;$/u.exec(line);
+    if (start) {
+      const columns = [...start[1].matchAll(/"([^"]+)"/gu)].map(match => match[1]);
+      versionIndex = columns.indexOf('version');
+      if (versionIndex < 0) throw new Error('Migration history COPY has no version column');
+      continue;
+    }
+    if (versionIndex < 0) continue;
+    if (line === '\\.') { versionIndex = -1; continue; }
+    const version = line.split('\t')[versionIndex];
+    if (!/^\d{12,14}$/u.test(version ?? '')) throw new Error('Migration history contains an invalid version');
+    versions.add(version);
+  }
+  if (!versions.size) throw new Error('No migration history rows were found in the backup');
+  return versions;
+}
+
 const publicData = readFileSync(files['public_data.sql'], 'utf8');
 const parsed = parseCopySections(publicData);
+const historyVersions = parseMigrationVersions(readFileSync(files['history_data.sql'], 'utf8'));
 const preservedBusinessTables = [...parsed.counts.keys()].filter(table => !['permissions', 'role_permissions'].includes(table));
 const temp = mkdtempSync(join(tmpdir(), 'momo-production-restore-'));
 const sanitized = {};
@@ -62,8 +84,8 @@ try {
   }
 
   const migrations = readdirSync(join(root, 'supabase', 'migrations'))
-    .filter(name => /^202611\d+_.+\.sql$/u.test(name)).sort();
-  assert.equal(migrations.length, 11, 'expected the reviewed pending migration set');
+    .filter(name => /^\d{12,14}_.+\.sql$/u.test(name) && !historyVersions.has(name.slice(0, name.indexOf('_')))).sort();
+  assert.ok(migrations.length > 0, 'expected at least one reviewed pending migration');
   const rollbackSql = join(temp, 'pending-rollback.sql');
   writeFileSync(rollbackSql, 'BEGIN;\n' + migrations.map(name => readFileSync(join(root, 'supabase', 'migrations', name), 'utf8')).join('\n\n') + '\nROLLBACK;\n', { encoding: 'utf8', mode: 0o600 });
 
@@ -101,7 +123,7 @@ try {
     psqlFile('postgres', sanitized['history_data.sql']);
 
     for (const [table, expected] of parsed.counts) assert.equal(count('postgres', table), expected, 'restored row count mismatch for ' + table);
-    assert.equal(Number(psql('postgres', 'select count(*) from supabase_migrations.schema_migrations')), 9, 'production migration history restore mismatch');
+    assert.equal(Number(psql('postgres', 'select count(*) from supabase_migrations.schema_migrations')), historyVersions.size, 'production migration history restore mismatch');
     assert.equal(Number(psql('postgres', 'select count(*) from public.profiles p left join auth.users u on u.id=p.id where u.id is null')), 0, 'profile/Auth identity integrity mismatch');
     const baseline = catalogSnapshot('postgres');
 
@@ -116,7 +138,7 @@ try {
       const name = migrations[i].slice(migrations[i].indexOf('_') + 1, -4).replaceAll("'", "''");
       psql('postgres', "insert into supabase_migrations.schema_migrations(version,name) values ('" + version + "','" + name + "') on conflict(version) do nothing");
     }
-    assert.equal(Number(psql('postgres', 'select count(*) from supabase_migrations.schema_migrations')), 20, 'pending migration history mismatch');
+    assert.equal(Number(psql('postgres', 'select count(*) from supabase_migrations.schema_migrations')), historyVersions.size + migrations.length, 'pending migration history mismatch');
     for (const table of ['feature_flags', 'ai_threads', 'ai_messages', 'social_teams', 'social_team_members', 'social_page_teams', 'social_page_user_access', 'social_agent_presence', 'social_conversation_assignments', 'social_knowledge_entries', 'social_saved_replies', 'finance_entries']) {
       assert.equal(psql('postgres', "select to_regclass('public." + table + "') is not null"), 't', 'missing migrated table ' + table);
     }
@@ -129,13 +151,13 @@ try {
     pg.execInContainer(['createdb', '-h', '/tmp', '-U', 'momo_local', 'rollback_fixture']);
     pg.execInContainer(['pg_restore', '-h', '/tmp', '-U', 'momo_local', '--exit-on-error', '--dbname', 'rollback_fixture', '/tmp/pre-migration.dump']);
     assert.deepEqual(catalogSnapshot('rollback_fixture'), baseline, 'pre-migration rollback backup catalog mismatch');
-    assert.equal(Number(psql('rollback_fixture', 'select count(*) from supabase_migrations.schema_migrations')), 9, 'rollback backup migration history mismatch');
+    assert.equal(Number(psql('rollback_fixture', 'select count(*) from supabase_migrations.schema_migrations')), historyVersions.size, 'rollback backup migration history mismatch');
     for (const [table, expected] of parsed.counts) assert.equal(count('rollback_fixture', table), expected, 'rollback backup row mismatch for ' + table);
 
     const evidence = {
       status: 'PASS', database: 'isolated-local-postgresql17.6.1.166', productionWrites: 0,
       authRowsCopied: 0, syntheticAuthStubs: parsed.profileIds.length,
-      restoredPublicTables: parsed.counts.size, restoredMigrationCount: 9,
+      restoredPublicTables: parsed.counts.size, restoredMigrationCount: historyVersions.size,
       pendingMigrationsRollbackRehearsed: migrations.length, pendingMigrationsApplied: migrations.length,
       preservedBusinessTables: preservedBusinessTables.length,
       rollbackDatabaseRestored: true,

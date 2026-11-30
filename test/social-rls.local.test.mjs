@@ -89,6 +89,46 @@ test('isolated PostgreSQL: RLS, primary/backup routing and concurrent assignment
       for(const [user,org,status] of [[PRIMARY,ORG,'offline'],[BACKUP,ORG,'online'],[BACKUP2,ORG,'online'],[OUTSIDER,ORG,'online'],[FOREIGN,FOREIGN_ORG,'online']])await admin.query('INSERT INTO public.social_agent_presence(user_id,organization_id,status) VALUES($1,$2,$3)',[user,org,status]);
       return {page,otherPage,foreignPage,primaryTeam,backupTeam,foreignTeam,unrelatedTeam};
     };
+    await t.test('service-role bot recheck enforces replay, assignment, profile, flags, Page, permission and exact team',async()=>{
+      const f=await fixture(),credential='a'.repeat(64);
+      const externalPage=(await admin.query('SELECT external_page_id FROM public.facebook_pages WHERE id=$1',[f.page])).rows[0].external_page_id;
+      const assignment=(await admin.query("INSERT INTO public.social_conversation_assignments(organization_id,page_id,external_conversation_id,team_id,assignee_id,status) VALUES($1,$2,'fixture-bot-recheck',$3,$4,'open') RETURNING id",[ORG,f.page,f.backupTeam,BACKUP])).rows[0].id;
+      const decide=async({user=BACKUP,team=f.backupTeam,target=assignment,requestId=randomUUID()}={})=>{
+        const client=await connect();
+        try{
+          await client.query('BEGIN');await client.query('SET LOCAL ROLE service_role');
+          const result=await client.query("SELECT public.bot_staff_access_decision($1,$2,$3,$4,$5,'social_inbox.reply_send',$6,$7) AS decision",[requestId,credential,user,target,externalPage,ORG,team]);
+          await client.query('COMMIT');return result.rows[0].decision;
+        }catch(error){await client.query('ROLLBACK').catch(()=>{});throw error;}finally{await client.end();}
+      };
+      await assert.rejects(()=>actor(BACKUP,client=>client.query("SELECT public.bot_staff_access_decision($1,$2,$3,$4,$5,'social_inbox.reply_send',$6,$7)",[randomUUID(),credential,BACKUP,assignment,externalPage,ORG,f.backupTeam])),error=>error.code==='42501');
+      assert.equal((await decide()).active,false,'disabled organization flags must deny dequeue');
+      try{
+        await admin.query("INSERT INTO public.feature_flags(organization_id,key,enabled) VALUES($1,'social_inbox_read',true),($1,'social_inbox_reply_send',true) ON CONFLICT(organization_id,key) DO UPDATE SET enabled=excluded.enabled",[ORG]);
+        const allowed=await decide();
+        assert.equal(allowed.active,true);assert.equal(allowed.userId,BACKUP);assert.equal(allowed.organizationId,ORG);assert.equal(allowed.assignmentId,assignment);
+        assert.deepEqual(allowed.pageIds,[externalPage]);assert.deepEqual(allowed.permissions,['social_inbox.reply_send']);assert.deepEqual(allowed.teamIds,[f.backupTeam]);
+        assert.equal((await decide({team:f.primaryTeam})).active,false,'a different Page team must not authorize the queued context');
+        assert.equal((await decide({target:randomUUID()})).active,false,'an unknown assignment must deny dequeue');
+
+        const replayRequest=randomUUID();
+        const replay=await Promise.allSettled(Array.from({length:4},()=>decide({requestId:replayRequest})));
+        assert.equal(replay.filter(result=>result.status==='fulfilled'&&result.value.active).length,1);
+        assert.equal(replay.filter(result=>result.status==='rejected'&&result.reason?.code==='23505').length,3);
+
+        await admin.query('UPDATE public.social_conversation_assignments SET team_id=$1 WHERE id=$2',[f.primaryTeam,assignment]);
+        assert.equal((await decide()).active,false,'a transferred assignment must revoke the old queued team');
+        await admin.query('UPDATE public.social_conversation_assignments SET team_id=$1 WHERE id=$2',[f.backupTeam,assignment]);
+        await admin.query('INSERT INTO public.social_page_user_access(page_id,user_id,can_read,can_reply,can_assign) VALUES($1,$2,true,false,false)',[f.page,BACKUP]);
+        assert.equal((await decide()).active,false,'an explicit Page reply deny must override membership');
+        await admin.query('DELETE FROM public.social_page_user_access WHERE page_id=$1 AND user_id=$2',[f.page,BACKUP]);
+        await admin.query("UPDATE public.profiles SET status='disabled' WHERE id=$1",[BACKUP]);
+        assert.equal((await decide()).active,false,'disabled staff must not reach provider I/O');
+      }finally{
+        await admin.query("UPDATE public.profiles SET status='active' WHERE id=$1",[BACKUP]);
+        await admin.query("UPDATE public.feature_flags SET enabled=false WHERE organization_id=$1 AND key IN('social_inbox_read','social_inbox_reply_send')",[ORG]);
+      }
+    });
     await t.test('Page/context gates reject outsiders, cross-organization access and unknown actions',async()=>{const f=await fixture();assert.equal(await rpc(BACKUP,'can_access_social_page',[f.page,'reply']),true);assert.equal(await rpc(OUTSIDER,'can_access_social_page',[f.page,'read']),false);assert.equal(await rpc(FOREIGN,'can_access_social_page',[f.page,'read']),false);assert.equal(await rpc(ADMIN,'can_access_social_page',[f.page,'not-an-action']),false);await rejected(()=>rpc(OUTSIDER,'get_social_page_context',[f.page,'read']));const p=await rpc(BACKUP,'get_social_page_context',[f.page,'read']);assert.equal(p.id,f.page);assert.equal(p.organization_id,ORG);assert.equal(Object.hasOwn(p,'credential_reference'),false);});
     await t.test('explicit denies override membership, including read prerequisite for reply/assign',async()=>{const f=await fixture();await admin.query('INSERT INTO public.social_page_user_access(page_id,user_id,can_read,can_reply,can_assign) VALUES($1,$2,false,true,true)',[f.page,BACKUP]);for(const action of ['read','reply','assign'])assert.equal(await rpc(BACKUP,'can_access_social_page',[f.page,action]),false);await admin.query('UPDATE public.social_page_user_access SET can_read=true,can_reply=false WHERE page_id=$1 AND user_id=$2',[f.page,BACKUP]);assert.equal(await rpc(BACKUP,'can_access_social_page',[f.page,'read']),true);assert.equal(await rpc(BACKUP,'can_access_social_page',[f.page,'reply']),false);});
     await t.test('safe registry RPC serves inbox-only Pages without exposing raw registry columns',async()=>{const f=await fixture();const pages=await rpc(BACKUP,'list_social_page_registry',[]);assert.equal(pages.length,1);assert.equal(pages[0].id,f.page);assert.deepEqual(Object.keys(pages[0]).sort(),['id','organization_id','name','external_page_id','is_active','connection_status','created_at','updated_at'].sort());const raw=await actor(BACKUP,c=>c.query('SELECT credential_reference,settings FROM public.facebook_pages WHERE id=$1',[f.page]));assert.equal(raw.rowCount,0);const managerPages=await rpc(ADMIN,'list_social_page_registry',[]);assert.equal(managerPages.length,2);assert.ok(managerPages.every(p=>p.organization_id===ORG));});

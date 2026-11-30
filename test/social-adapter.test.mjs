@@ -8,6 +8,10 @@ const PAGE_B='00000000-0000-4000-8000-000000000003';
 const USER='00000000-0000-4000-8000-000000000004';
 const CONTEXT='00000000-0000-4000-8000-000000000010';
 const COMMENT='00000000-0000-4000-8000-000000000011';
+const TEAM_A='00000000-0000-4000-8000-000000000020';
+const TEAM_B='00000000-0000-4000-8000-000000000021';
+const ASSIGNMENT_A='00000000-0000-4000-8000-000000000030';
+const ASSIGNMENT_B='00000000-0000-4000-8000-000000000031';
 const EXTERNAL_A='12345',EXTERNAL_B='67890';
 const TOKEN_A='synthetic-page-a-backend-token-abcdefghijklmnopqrstuvwxyz';
 const TOKEN_B='synthetic-page-b-backend-token-abcdefghijklmnopqrstuvwxyz';
@@ -31,6 +35,10 @@ function fixture(options={}) {
   if(options.grants)for(const [id,value]of Object.entries(options.grants))grants.set(id,new Set(value));
   const products=options.products??[];
   const balances=options.balances??[];
+  const assignments=options.assignments??[
+    {id:ASSIGNMENT_A,organization_id:ORG,page_id:PAGE_A,external_conversation_id:CONTEXT,team_id:TEAM_A,status:'open'},
+    {id:ASSIGNMENT_B,organization_id:ORG,page_id:PAGE_B,external_conversation_id:CONTEXT,team_id:TEAM_B,status:'open'},
+  ];
   class Query {
     constructor(table){this.table=table;this.filters=[];this.operation='read';}
     select(fields){this.fields=fields;return this;}
@@ -49,6 +57,8 @@ function fixture(options={}) {
       if(this.table==='audit_logs'){if(options.auditFailure===true||(options.auditFailure==='result'&&this.value.action.endsWith('.result')))return {error:{code:options.auditCode,message:'private-database-error'}};audit.push(this.value);await options.onAudit?.(this.value,{permissions,grants,flags,registry});return {data:null,error:null};}
       if(this.table==='products')return {data:products,error:null};
       if(this.table==='inventory_balances')return {data:balances,error:null};
+      if(this.table==='social_conversation_assignments')return {data:assignments.find(row=>
+        this.filters.every(([key,value])=>row[key]===value))??null,error:null};
       throw new Error('Unexpected fake table '+this.table);
     }
   }
@@ -244,6 +254,23 @@ test('revoked Page grants and feature flags deny retries before cached send resu
   const sends=f.fetches.filter(x=>new URL(x.url).pathname.endsWith('/send'));
   assert.equal(sends.length,1);assert.match(sends[0].init.headers['Idempotency-Key'],/^[a-f0-9]{64}$/u);
   assert.notEqual(sends[0].init.headers['Idempotency-Key'],body.idempotencyKey);
+  assert.equal(sends[0].init.headers['X-Momo-Erp-Actor'],USER);
+  assert.equal(sends[0].init.headers['X-Momo-Erp-Organization'],ORG);
+  assert.equal(sends[0].init.headers['X-Momo-Erp-Team'],TEAM_A);
+  assert.equal(sends[0].init.headers['X-Momo-Erp-Assignment'],ASSIGNMENT_A);
+});
+
+test('send requires an authoritative active ERP assignment and never trusts browser assignment context',async()=>{
+  for(const assignments of [[],[{id:ASSIGNMENT_A,organization_id:ORG,page_id:PAGE_A,external_conversation_id:CONTEXT,team_id:null,status:'open'}],
+    [{id:ASSIGNMENT_A,organization_id:ORG,page_id:PAGE_A,external_conversation_id:CONTEXT,team_id:TEAM_A,status:'resolved'}]]){
+    const f=fixture({mode:'live',assignments}),a=await f.approve(await f.draft());
+    const response=await f.call('send',{reply:{id:a.id,version:a.version},idempotencyKey:'assignment-required-001'});
+    assert.equal(response.status,409);assert.equal(response.data.error.code,'conversation_assignment_required');
+    assert.equal(f.fetches.filter(item=>new URL(item.url).pathname.endsWith('/send')).length,0);
+  }
+  const f=fixture(),a=await f.approve(await f.draft());
+  const injected=await f.call('send',{reply:{id:a.id,version:a.version},idempotencyKey:'assignment-injection-001',assignmentId:ASSIGNMENT_B});
+  assert.equal(injected.status,400);assert.equal(f.mock.operations.filter(item=>item.path?.endsWith('/send')).length,0);
 });
 
 test('registry is trusted env only: no fallback for foreign Page/org, v2, unlisted origin or missing binding',async()=>{

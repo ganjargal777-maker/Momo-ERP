@@ -31,3 +31,6 @@ verify_jwt = true
 
 [functions.social-integration]
 verify_jwt = true
+
+[functions.bot-access-check]
+verify_jwt = false

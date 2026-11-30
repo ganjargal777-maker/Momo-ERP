@@ -317,7 +317,7 @@ export function createSocialIntegrationHandler({createClient,fetchImpl,env={},mo
           runtime=runtimeFor(page,get);secrets.push(runtime.token);
           if(typeof fetchImpl!=='function')fail(503,'adapter_configuration','HTTP adapter байхгүй.');
         } else if(!mockAdapter||typeof mockAdapter.request!=='function')fail(503,'mock_not_configured','Тусдаа stateful mock fixture тохируулаагүй.');
-        const upstream=async(method,path,payload,key)=>{
+        const upstream=async(method,path,payload,key,staffContext)=>{
           check();let response;
           if(method!=='GET')await reauthorizeMutation();
           try {
@@ -326,7 +326,9 @@ export function createSocialIntegrationHandler({createClient,fetchImpl,env={},mo
             else {
               const url=new URL(path,runtime.baseUrl);url.searchParams.set('pageId',page.external_page_id);
               response=await fetchImpl(url.toString(),{method,redirect:'error',signal:controller.signal,
-                headers:{Authorization:`Bearer ${runtime.token}`,Accept:'application/json',...(payload===undefined?{}:{'Content-Type':'application/json'}),...(key?{'Idempotency-Key':key}:{})},
+                headers:{Authorization:`Bearer ${runtime.token}`,Accept:'application/json',...(payload===undefined?{}:{'Content-Type':'application/json'}),...(key?{'Idempotency-Key':key}:{}),
+                  ...(staffContext?{'X-Momo-Erp-Actor':staffContext.actorId,'X-Momo-Erp-Organization':staffContext.organizationId,
+                    'X-Momo-Erp-Team':staffContext.teamId,'X-Momo-Erp-Assignment':staffContext.assignmentId}:{})},
                 ...(payload===undefined?{}:{body:JSON.stringify(payload)})});
             }
           } catch {check();fail(502,'adapter_network','Adapter холболт амжилтгүй. Илгээлтийг шинэ key-ээр давтахгүй.');}
@@ -365,7 +367,7 @@ export function createSocialIntegrationHandler({createClient,fetchImpl,env={},mo
         } else if(['reply','edit','approve','send'].includes(body.action)) {
           const id=body.action==='reply'?body.id:body.reply.id;
           const stored=await upstream('GET',`/erp/v1/replies/${id}`);matches(stored.data,id);
-          await context(uuid(stored.data.conversationId));
+          const conversation=await context(uuid(stored.data.conversationId));
           if(body.action==='reply')result=stored;
           else {
             // For send, do not reject a stale version locally: the bot must be
@@ -378,9 +380,21 @@ export function createSocialIntegrationHandler({createClient,fetchImpl,env={},mo
               profile.organization_id,page.id,user.id,body.idempotencyKey,
             ]))))).map(byte=>byte.toString(16).padStart(2,'0')).join(''):undefined;
             operationId=key;
-            await audit(page,'requested',0,{replyVersion:body.reply.version,operationId:key});
+            let staffContext;
+            if(body.action==='send'){
+              const assignment=await db(client.from('social_conversation_assignments')
+                .select('id,organization_id,page_id,external_conversation_id,team_id,status')
+                .eq('organization_id',profile.organization_id).eq('page_id',page.id)
+                .eq('external_conversation_id',conversation.id).maybeSingle());
+              if(!isObject(assignment)||!UUID.test(assignment.id??'')||assignment.organization_id!==profile.organization_id||
+                assignment.page_id!==page.id||assignment.external_conversation_id!==conversation.id||
+                !UUID.test(assignment.team_id??'')||assignment.status==='resolved')
+                fail(409,'conversation_assignment_required','Илгээхийн өмнө харилцааг идэвхтэй багт хуваарилна уу.');
+              staffContext={actorId:user.id,organizationId:profile.organization_id,teamId:assignment.team_id,assignmentId:assignment.id};
+            }
+            await audit(page,'requested',0,{replyVersion:body.reply.version,operationId:key,...(staffContext?{assignmentId:staffContext.assignmentId,teamId:staffContext.teamId}:{})});
             result=await upstream(body.action==='edit'?'PATCH':'POST',`/erp/v1/replies/${id}${body.action==='edit'?'':'/'+body.action}`,
-              {expectedVersion:body.reply.version,...(body.action==='edit'?{text:body.reply.text}:{})},key);
+              {expectedVersion:body.reply.version,...(body.action==='edit'?{text:body.reply.text}:{})},key,staffContext);
             if(body.action==='send'){if(result.data.replyId!==id)fail(502,'resource_page_mismatch','Queued reply тохирохгүй.');}
             else matches(result.data,id);
           }
