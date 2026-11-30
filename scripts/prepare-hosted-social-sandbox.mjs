@@ -83,13 +83,25 @@ export async function prepareHostedSandboxBundle({sourceRoot=resolve(dirname(fil
   };
   const evidenceBytes=await sourceFile(EVIDENCE);
   let evidence;try{evidence=JSON.parse(evidenceBytes);}catch{throw new Error('Migration evidence must be valid JSON');}
-  if(!Array.isArray(evidence.migrations)||evidence.migrations.length!==HOSTED_SOCIAL_MIGRATIONS.length)throw new Error('Migration evidence must contain exactly the curated eleven migrations');
+  if(evidence.syntheticOnly!==true||evidence.remoteChanges!==false)throw new Error('Migration evidence must prove a synthetic-only local run with no remote changes');
+  if(!Array.isArray(evidence.migrations))throw new Error('Migration evidence must contain a migrations array');
+  const evidenceMigrations=new Map();
+  for(let i=0;i<evidence.migrations.length;i++){
+    const item=evidence.migrations[i];
+    if(!/^\d{12,14}_[a-z0-9_]+\.sql$/u.test(item?.name)||typeof item.sha256!=='string'||!/^[a-fA-F0-9]{64}$/u.test(item.sha256))throw new Error('Migration evidence entry name/hash is invalid');
+    if(evidenceMigrations.has(item.name))throw new Error('Migration evidence contains a duplicate migration');
+    const file='supabase/migrations/'+item.name,bytes=await sourceFile(file);
+    if(sha256(bytes)!==item.sha256.toLowerCase())throw new Error('Migration source changed after validation: '+item.name);
+    evidenceMigrations.set(item.name,{...item,index:i,bytes});
+  }
   const files=[];
+  let previousEvidenceIndex=-1;
   for(let i=0;i<HOSTED_SOCIAL_MIGRATIONS.length;i++){
-    const expected=HOSTED_SOCIAL_MIGRATIONS[i],item=evidence.migrations[i];
-    if(item?.name!==expected||typeof item.sha256!=='string'||!/^\b[a-fA-F0-9]{64}\b$/u.test(item.sha256))throw new Error('Migration evidence order/name/hash is invalid');
-    const file='supabase/migrations/'+expected,bytes=await sourceFile(file);
-    if(sha256(bytes)!==item.sha256.toLowerCase())throw new Error('Migration source changed after validation: '+expected);
+    const expected=HOSTED_SOCIAL_MIGRATIONS[i],item=evidenceMigrations.get(expected);
+    if(!item)throw new Error('Migration evidence is missing a curated migration: '+expected);
+    if(item.index<=previousEvidenceIndex)throw new Error('Migration evidence curated order is invalid');
+    previousEvidenceIndex=item.index;
+    const file='supabase/migrations/'+expected,bytes=item.bytes;
     files.push({path:file,bytes,kind:'verified_migration'});
   }
   for(const file of FUNCTION_FILES)files.push({path:file,bytes:await sourceFile(file),kind:'function'});
@@ -99,7 +111,7 @@ export async function prepareHostedSandboxBundle({sourceRoot=resolve(dirname(fil
   if(explicit)await mkdir(target,{recursive:false});
   else{target=await mkdtemp(join(tmpdir(),'momo-hosted-social-sandbox-'));assertSafeOutput(await realpath(target),protectedRoots);}
   const manifest={status:'PREPARED_NOTDEPLOYED',targetProjectRef:null,protectedProjectRefs:[PROTECTED_PROJECT_REF],credentialsIncluded:false,
-    sourceEvidence:{path:EVIDENCE,sha256:sha256(evidenceBytes)},migrationOrder:[...HOSTED_SOCIAL_MIGRATIONS],
+    sourceEvidence:{path:EVIDENCE,sha256:sha256(evidenceBytes),validatedMigrationCount:evidenceMigrations.size},migrationOrder:[...HOSTED_SOCIAL_MIGRATIONS],
     localRehearsalDatabaseMajor:15,hostedDatabaseMajorVerified:false,
     files:files.map(({path,bytes,kind})=>({path,kind,bytes:bytes.length,sha256:sha256(bytes)}))};
   for(const file of files){const path=join(target,file.path);await mkdir(dirname(path),{recursive:true});await writeFile(path,file.bytes,{flag:'wx'});}

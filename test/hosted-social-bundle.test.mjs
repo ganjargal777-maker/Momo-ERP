@@ -48,6 +48,18 @@ test('migration hash drift and missing required files fail before an output dire
   await assert.rejects(()=>prepareHostedSandboxBundle({sourceRoot:g.sourceRoot,outputDir:g.target}));assert.equal(existsSync(g.target),false);
 });
 
+test('validated evidence may be a strict superset while the bundle stays curated',async t=>{
+  const f=await fixture(t),extraName='202611270000_extra_validated.sql',extraText='-- Validated but intentionally not deployed by this bundle\n';
+  await f.put('supabase/migrations/'+extraName,extraText);
+  await f.put('docs/evidence/phase4-pg15-validation.json',JSON.stringify({...f.evidence,migrations:[...f.evidence.migrations,{name:extraName,sha256:hash(extraText)}]}));
+  const bundle=await prepareHostedSandboxBundle({sourceRoot:f.sourceRoot,outputDir:f.target});
+  const manifest=JSON.parse(await readFile(join(bundle.outputDir,'bundle-manifest.json'),'utf8'));
+  assert.equal(manifest.sourceEvidence.validatedMigrationCount,HOSTED_SOCIAL_MIGRATIONS.length+1);
+  assert.deepEqual(manifest.migrationOrder,[...HOSTED_SOCIAL_MIGRATIONS]);
+  assert.equal(manifest.files.some(file=>file.path.endsWith(extraName)),false);
+  assert.equal(existsSync(join(bundle.outputDir,'supabase/migrations',extraName)),false);
+});
+
 test('evidence cannot introduce arbitrary, reordered or missing migration entries',async t=>{
   const f=await fixture(t),original=structuredClone(f.evidence);
   for(const changed of [

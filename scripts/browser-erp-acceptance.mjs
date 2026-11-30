@@ -565,6 +565,161 @@ export async function runBrowserAcceptance({ dockerBin, chromiumPath, reportPath
       assert.ok(records.some(row => row.includes(`,"'=SYNTHETIC ""quoted"", customer","00000009",`)));
       report.exportedOrderCount = labels.length;
     });
+    const orderNeedle = 'SYNTHETIC order literal %_*,"\\)', orderAddress = 'SYNTHETIC distant order address';
+    let oldOrder, recentBigintOrder;
+    const findOrders = async (search, status = '') => {
+      await page.locator('#status-filter').selectOption(status);
+      await page.locator('#order-search').fill(search);
+      await page.waitForFunction(({ search, status }) => {
+        const result = window.momoCoreUi?.orderPage;
+        return result?.search === search && result.status === status;
+      }, { search, status });
+      return page.evaluate(() => window.momoCoreUi.orderPage);
+    };
+    await check('Order pages cover every permitted non-demo row and preserve bigint order numbers', async () => {
+      const product = (await database.query(`INSERT INTO public.products(organization_id,sku,name,sale_price)
+        VALUES($1,'SYNTHETIC-ORDER-LOOKUP','SYNTHETIC order product needle',5) RETURNING id`, [org])).rows[0];
+      oldOrder = (await database.query(`INSERT INTO public.orders
+        (organization_id,order_number,customer_name,phone,phone_normalized,delivery_address,status,product_total,collect_amount,created_at)
+        OVERRIDING SYSTEM VALUE VALUES($1,9007199254740993,$2,'00000008','00000008',$3,'preparing',5,5,'2020-01-01T00:00:00Z')
+        RETURNING id,order_number::text`, [org, orderNeedle, orderAddress])).rows[0];
+      recentBigintOrder = (await database.query(`INSERT INTO public.orders
+        (organization_id,order_number,customer_name,phone,phone_normalized,delivery_address)
+        OVERRIDING SYSTEM VALUE VALUES($1,9007199254740995,'SYNTHETIC recent bigint order','00000007','00000007','SYNTHETIC recent bigint address')
+        RETURNING id,order_number::text`, [org])).rows[0];
+      await database.query(`INSERT INTO public.order_items(organization_id,order_id,product_id,quantity,unit_price)
+        VALUES($1,$2,$3,1,5)`, [org, oldOrder.id, product.id]);
+      await page.reload();
+      await page.waitForFunction(() => window.momoCoreUi?.snapshot?.status === 'ready');
+      assert.equal(await page.evaluate(id => window.momoCoreUi.snapshot.orders.some(row => row.id === id), oldOrder.id), false);
+      assert.equal(await page.evaluate(id => window.momoCoreUi.snapshot.orders.find(row => row.id === id)?.order_number, recentBigintOrder.id), '9007199254740995');
+      assert.equal(await page.locator('#recent-orders .order-id').first().textContent(), 'ORD-9007199254740995');
+      await nav('orders');
+      const expected = (await database.query(`SELECT o.id,o.order_number::text FROM public.orders o
+        WHERE o.organization_id=$1 AND NOT o.is_demo ORDER BY o.order_number DESC,o.id DESC`, [org])).rows;
+      const first = await findOrders('');
+      assert.equal(first.total, expected.length);
+      assert.equal(first.rows[0].order_number, '9007199254740995');
+      assert.equal(await page.locator('#orders-table .order-id').first().textContent(), 'ORD-9007199254740995');
+      const actual = [];
+      for (let number = 1; number <= first.pages; number++) {
+        await page.waitForFunction(number => window.momoCoreUi?.orderPage?.page === number, number);
+        actual.push(...await page.evaluate(() => window.momoCoreUi.orderPage.rows.map(row => ({ id: row.id, order_number: row.order_number }))));
+        if (number < first.pages) await page.locator('#order-next').click();
+      }
+      const mismatch = actual.findIndex((row, index) => row.id !== expected[index]?.id || row.order_number !== expected[index]?.order_number);
+      report.orderPaginationComparison = { actualCount: actual.length, expectedCount: expected.length,
+        ...(mismatch < 0 ? {} : { firstMismatch: { index: mismatch, actual: actual[mismatch], expected: expected[mismatch] ?? null } }) };
+      assert.equal(actual.length, expected.length, 'Order pagination must return the exact authorized row count');
+      assert.equal(mismatch, -1, 'Order pagination differs: ' + JSON.stringify(report.orderPaginationComparison.firstMismatch ?? null));
+      assert.deepEqual(actual, expected);
+      assert.equal(await page.locator('#order-next').isDisabled(), true);
+      await page.locator('#order-prev').click();
+      await page.waitForFunction(number => window.momoCoreUi?.orderPage?.page === number, first.pages - 1);
+      report.paginatedOrderCount = actual.length;
+      report.bigintOrderNumberPreserved = true;
+    });
+    await check('Order search finds pre-snapshot rows by literal customer, phone, address, product and exact number', async () => {
+      for (const search of [orderNeedle, orderAddress, 'SYNTHETIC-ORDER-LOOKUP', 'SYNTHETIC order product needle', 'ORD-9007199254740993']) {
+        const result = await findOrders(search);
+        const diagnostic = JSON.stringify({ search, total: result.total, ids: result.rows.map(row => row.id) });
+        assert.equal(result.total, 1, 'Unique order search: ' + diagnostic);
+        assert.equal(result.rows[0].id, oldOrder.id, diagnostic);
+      }
+      // A numeric term intentionally matches either a phone or that exact order
+      // number. Verify both branches rather than assuming phone searches are unique.
+      const phoneResult = await findOrders('00000008');
+      const phoneExpected = (await database.query(`SELECT o.id FROM public.orders o
+        WHERE o.organization_id=$1 AND NOT o.is_demo AND (o.phone_normalized='00000008' OR o.order_number=8)
+        ORDER BY o.order_number DESC,o.id DESC`, [org])).rows.map(row => row.id);
+      assert.ok(phoneExpected.includes(oldOrder.id));
+      assert.equal(phoneResult.total, phoneExpected.length, 'Numeric phone/order search count');
+      assert.deepEqual(phoneResult.rows.map(row => row.id), phoneExpected, 'Numeric phone/order search IDs');
+      const filtered = await findOrders(orderNeedle, 'new');
+      assert.equal(filtered.total, 0);
+      const found = await findOrders(orderNeedle, 'preparing');
+      assert.equal(found.rows[0].id, oldOrder.id);
+      await page.locator(`#orders-table [data-core-order="${oldOrder.id}"]`).click();
+      const note = 'SYNTHETIC paged old-row edit';
+      await page.locator('#core-action-form [name=note]').fill(note);
+      await page.locator('#core-action-form [type=submit]').click();
+      await page.locator('#core-action-modal').waitFor({ state: 'hidden' });
+      const saved = await database.query('SELECT id,note,status,order_number::text FROM public.orders WHERE id=$1', [oldOrder.id]);
+      assert.deepEqual(saved.rows, [{ id: oldOrder.id, note, status: 'preparing', order_number: '9007199254740993' }]);
+    });
+    await check('Late real order responses cannot replace newer search or changed actor/organization context', async () => {
+      await findOrders('');
+      const pattern = stack.apiUrl + '/rest/v1/orders?*';
+      async function holdSearch(term, action) {
+        let release, arrived;
+        const held = new Promise(done => { release = done; });
+        const started = new Promise(done => { arrived = done; });
+        let captured = false;
+        const matches = address => new URL(address).searchParams.get('or')?.includes(term);
+        const handler = async route => {
+          if (!captured && matches(route.request().url())) { captured = true; arrived(); await held; }
+          await route.continue();
+        };
+        await page.route(pattern, handler);
+        try {
+          await page.locator('#order-search').fill(term);
+          await Promise.race([started, sleep(10000).then(() => { throw new Error('Delayed order request did not arrive'); })]);
+          await action(async () => {
+            const response = page.waitForResponse(response => response.url().startsWith(stack.apiUrl + '/rest/v1/orders?') && matches(response.url()));
+            release();
+            await (await response).finished();
+            await sleep(150);
+          });
+        } finally { release(); await page.unroute(pattern, handler); }
+      }
+      await holdSearch('SYNTHETIC export 999', async release => {
+        const newer = await findOrders(orderAddress);
+        assert.equal(newer.rows[0].id, oldOrder.id);
+        await release();
+        const current = await page.evaluate(() => window.momoCoreUi.orderPage);
+        assert.equal(current.search, orderAddress); assert.equal(current.total, 1);
+        assert.equal(current.rows[0].id, oldOrder.id);
+      });
+      for (const key of ['id', 'organizationId']) {
+        await holdSearch('SYNTHETIC export 998', async release => {
+          const original = await page.evaluate(key => {
+            const profile = window.nexerpAuth.profile, original = profile[key];
+            profile[key] = '00000000-0000-4000-8000-000000000099'; return original;
+          }, key);
+          try {
+            await release();
+            assert.equal(await page.evaluate(() => window.momoCoreUi.orderPage), null);
+            assert.equal(await page.locator('#orders-table [data-core-order]').count(), 0);
+          } finally { await page.evaluate(({ key, original }) => { window.nexerpAuth.profile[key] = original; }, { key, original }); }
+        });
+        await findOrders(orderAddress);
+      }
+      await findOrders('');
+    });
+    await check('Order-only reader gets full filtered counts and no misleading capped status totals', async () => {
+      const orderReaderRole = randomUUID();
+      await database.query("INSERT INTO public.roles(id,organization_id,name) VALUES($1,$2,'SYNTHETIC order-only reader')", [orderReaderRole, org]);
+      await database.query("INSERT INTO public.role_permissions(role_id,permission_code) VALUES($1,'orders.read')", [orderReaderRole]);
+      await database.query('UPDATE public.user_roles SET role_id=$1 WHERE user_id=$2', [orderReaderRole, user]);
+      try {
+        await page.reload();
+        await page.waitForFunction(() => window.momoCoreUi?.snapshot?.status === 'ready' && window.momoCoreUi?.orderPage?.total > 1000);
+        assert.equal(await page.evaluate(() => window.momoCoreUi.snapshot.summary), null);
+        assert.equal(await page.evaluate(() => window.momoCoreUi.snapshot.limited.orders), true);
+        assert.ok((await page.locator('#result-count').textContent()).includes(String(report.paginatedOrderCount)));
+        assert.deepEqual(await page.locator('#view-orders [data-order-count]').allTextContents(), ['—', '—', '—', '—']);
+        assert.equal(await page.locator('#orders-table [data-core-order]').count(), 0);
+        await database.query("DELETE FROM public.role_permissions WHERE role_id=$1 AND permission_code='orders.read'", [orderReaderRole]);
+        const revoked = await page.evaluate(async () => {
+          const { data, error } = await window.nexerpAuth.client.from('orders').select('id');
+          return { count: data?.length, code: error?.code ?? null };
+        });
+        assert.deepEqual(revoked, { count: 0, code: null });
+      } finally {
+        await database.query('UPDATE public.user_roles SET role_id=$1 WHERE user_id=$2', [role, user]);
+        await page.reload(); await page.waitForFunction(() => window.momoCoreUi?.snapshot?.status === 'ready');
+      }
+    });
     await check('Delivery CSV includes every permitted non-demo delivery without order read access', async () => {
       // The preceding bulk order fixture includes a demo order and another organization's order.
       await database.query(`INSERT INTO public.deliveries(organization_id,order_id,status,courier_id,created_at)
