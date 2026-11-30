@@ -1,9 +1,11 @@
 import { randomUUID, randomBytes } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
+import { readFileSync, statSync } from 'node:fs';
 import { isAbsolute } from 'node:path';
 import { isIP } from 'node:net';
 
 export const LOCAL_PG_IMAGE_TAG = 'public.ecr.aws/supabase/postgres:15.20.0.004';
+export const LOCAL_PG17_IMAGE_TAG = 'public.ecr.aws/supabase/postgres:17.6.1.166';
 const LABEL = 'momo.local-validation.run-id';
 const ID = /^[a-f0-9]{64}$/u;
 const IMAGE_ID = /^sha256:[a-f0-9]{64}$/u;
@@ -23,6 +25,7 @@ const startup = [
 export async function startDockerPostgres15({
   dockerBin, dockerHost = 'npipe:////./pipe/dockerDesktopLinuxEngine',
   runner = spawnSync, sleep = pause, readinessAttempts = 60,
+  imageTag = LOCAL_PG_IMAGE_TAG, expectedMajor = 15,
 } = {}) {
   if (typeof dockerBin !== 'string' || !isAbsolute(dockerBin)) throw new Error('Absolute local Docker executable required');
   if (dockerHost !== 'npipe:////./pipe/dockerDesktopLinuxEngine' &&
@@ -33,30 +36,37 @@ export async function startDockerPostgres15({
       !Number.isInteger(readinessAttempts) || readinessAttempts < 1 || readinessAttempts > 120) {
     throw new Error('Invalid Docker test lifecycle dependencies');
   }
-  const runId = randomUUID(), containerName = 'momo-phase4-pg15-' + runId.slice(0, 12);
+  const allowedImages = new Map([[LOCAL_PG_IMAGE_TAG, 15], [LOCAL_PG17_IMAGE_TAG, 17]]);
+  if (allowedImages.get(imageTag) !== expectedMajor) throw new Error('Only pinned local PostgreSQL 15 or 17 images are allowed');
+  const runId = randomUUID(), containerName = 'momo-local-pg' + String(expectedMajor) + '-' + runId.slice(0, 12);
   const networkName = containerName + '-network', password = randomBytes(24).toString('hex');
   const childEnv = { ...process.env, MOMO_LOCAL_DB_PASSWORD: password };
   for (const key of ['DOCKER_CONTEXT', 'DOCKER_HOST', 'DOCKER_TLS_VERIFY', 'DOCKER_CERT_PATH']) delete childEnv[key];
   let containerId, networkId, imageId, gateway, stopped = false;
 
-  const command = (args, { optional = false } = {}) => {
+  const command = (args, { optional = false, input, diagnostic = false } = {}) => {
     let result;
     try {
       result = runner(dockerBin, ['--host', dockerHost, ...args], {
-        encoding: 'utf8', windowsHide: true, timeout: 30000, maxBuffer: 1024 * 1024, env: childEnv,
+        encoding: 'utf8', windowsHide: true, timeout: 30000, maxBuffer: 1024 * 1024, env: childEnv, input,
       });
     } catch { throw new Error('Local Docker command could not execute: ' + args[0]); }
     if (result?.error || result?.status !== 0) {
       if (optional) return null;
       // Raw Docker output can include env/config; keep the error a safe stage.
+      const safeError = diagnostic ? String(result?.stderr ?? '').split(/\r?\n/u)
+        .find(line => /^ERROR:/u.test(line.trim()))?.trim()
+        ?.replace(/[0-9a-f]{8}-[0-9a-f-]{27,}/giu, '[uuid]')
+        .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/giu, '[email]')
+        .replace(/\b(?:sb_(?:secret|publishable)_[A-Za-z0-9_-]+|eyJ[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{20,})\b/gu, '[credential]')
+        .replace(/'[^']*'/gu, "'[redacted]'") : null;
       throw new Error('Local Docker command failed: ' + args.slice(0, 2).join(' ') +
-        ' (exit ' + String(result?.status ?? 'unknown') + ')');
+        ' (exit ' + String(result?.status ?? 'unknown') + ')' + (safeError ? ': ' + safeError : ''));
     }
     return String(result.stdout ?? '').trim();
   };
 
-  function execInContainer(args) {
-    if (stopped || !containerId) throw new Error('Owned test container is not running');
+  function validateUtilityInvocation(args) {
     const allowed = new Set(['pg_dump', 'pg_restore', 'createdb', 'dropdb', 'psql', 'postgres', 'pg_isready']);
     if (!Array.isArray(args) || !allowed.has(args[0]) || args.length > 100 ||
         args.some(value => typeof value !== 'string' || value.length > 4096 || /[\u0000\r\n]/u.test(value) || value.includes('://'))) {
@@ -74,9 +84,31 @@ export async function startDockerPostgres15({
       const file = index >= 0 ? args[index + 1] : args.find(value => value.startsWith('--file='))?.slice(7);
       if (typeof file !== 'string' || !/^\/tmp\/[a-zA-Z0-9_.-]+$/u.test(file) || file.includes('..')) throw new Error('Backup output must stay inside the owned container temporary directory');
     }
+  }
+
+  function assertOwnedContainer() {
+    if (stopped || !containerId) throw new Error('Owned test container is not running');
     const identity = command(['container', 'inspect', '--format', '{{.Id}}|{{index .Config.Labels "' + LABEL + '"}}', containerId]);
     if (identity !== containerId + '|' + runId) throw new Error('Refusing utility execution without this test run ownership');
+  }
+
+  function execInContainer(args) {
+    validateUtilityInvocation(args);
+    assertOwnedContainer();
     return command(['exec', '--env', 'PGPASSWORD=' + password, containerId, ...args]);
+  }
+
+  function execSqlFileInContainer(sourcePath, args) {
+    if (typeof sourcePath !== 'string' || !isAbsolute(sourcePath) || /[\u0000\r\n]/u.test(sourcePath)) {
+      throw new Error('SQL source must be an absolute local file path');
+    }
+    let source;
+    try { source = statSync(sourcePath); } catch { throw new Error('SQL source file is unavailable'); }
+    if (!source.isFile() || source.size < 1 || source.size > 32 * 1024 * 1024) throw new Error('SQL source must be a non-empty regular file under 32 MiB');
+    validateUtilityInvocation(args);
+    if (args[0] !== 'psql' || args.includes('-f') || args.includes('--file')) throw new Error('SQL files may only stream to psql standard input');
+    assertOwnedContainer();
+    return command(['exec', '--interactive', '--env', 'PGPASSWORD=' + password, containerId, ...args], { input: readFileSync(sourcePath), diagnostic: true });
   }
 
   async function stop() {
@@ -109,7 +141,7 @@ export async function startDockerPostgres15({
   }
 
   try {
-    imageId = command(['image', 'inspect', '--format', '{{.Id}}', LOCAL_PG_IMAGE_TAG]);
+    imageId = command(['image', 'inspect', '--format', '{{.Id}}', imageTag]);
     if (!IMAGE_ID.test(imageId)) throw new Error('Cached PostgreSQL image identity is invalid');
     // Docker 29 does not publish host ports on an internal-only bridge. A fresh
     // dedicated bridge plus explicit verified 127.0.0.1 publishing keeps the
@@ -128,7 +160,9 @@ export async function startDockerPostgres15({
       '--env', 'MOMO_LOCAL_DB_PASSWORD', '--env', 'MOMO_LOCAL_DB_GATEWAY_CIDR', '--entrypoint', '/bin/sh', imageId, '-c', startup]);
     if (!ID.test(containerId)) throw new Error('Created test container identity is invalid');
     const version = command(['exec', containerId, 'postgres', '--version']);
-    if (!/^postgres \(PostgreSQL\) 15\.\d+(?:\s.*)?$/u.test(version)) throw new Error('The test database image must be PostgreSQL 15');
+    if (!new RegExp('^postgres \\(PostgreSQL\\) ' + String(expectedMajor) + '\\.\\d+(?:\\s.*)?$','u').test(version)) {
+      throw new Error('The test database image must be PostgreSQL ' + String(expectedMajor));
+    }
     const published = command(['port', containerId, '5432/tcp']);
     const match = /^127\.0\.0\.1:(\d{1,5})$/u.exec(published);
     if (!match || Number(match[1]) < 1 || Number(match[1]) > 65535) throw new Error('Test PostgreSQL must publish only on IPv4 loopback');
@@ -139,9 +173,10 @@ export async function startDockerPostgres15({
       }
       await sleep(500);
     }
-    if (!ready) throw new Error('Fresh PostgreSQL 15 did not become ready');
+    if (!ready) throw new Error('Fresh PostgreSQL ' + String(expectedMajor) + ' did not become ready');
     return { port: Number(match[1]), user: 'momo_local', password, imageId,
-      imageTag: LOCAL_PG_IMAGE_TAG, version, containerName, containerId, networkId, gateway, stop, execInContainer };
+      imageTag, version, containerName, containerId, networkId, gateway,
+      stop, execInContainer, execSqlFileInContainer };
   } catch (error) {
     try { await stop(); } catch (cleanupError) {
       throw new AggregateError([error, cleanupError], 'Local PostgreSQL start failed and owned cleanup needs attention');

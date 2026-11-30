@@ -18,7 +18,17 @@ export function buildDeployment({ rootDirectory = resolve(import.meta.dirname, '
     // catalog are preserved. Build never accesses a database or Auth endpoint.
     if (dirname(output) !== root) throw new Error('Build output escaped project.');
     if (existsSync(output)) rmSync(output, { recursive: true, force: true });
-    renameSync(stage, output);
+    try { renameSync(stage, output); }
+    catch (error) {
+      // Windows app-container temp paths can reject an otherwise valid
+      // same-volume directory rename with UNKNOWN/EPERM while individual file
+      // operations remain available. Vercel/Linux keeps the atomic rename;
+      // the bounded fallback still copies only the curated stage directory.
+      if (process.platform !== 'win32' || !['UNKNOWN', 'EPERM', 'EACCES', 'EBUSY'].includes(error?.code)) throw error;
+      mkdirSync(output);
+      cpSync(stage, output, { recursive: true, errorOnExist: true });
+      rmSync(stage, { recursive: true, force: true });
+    }
     return { outputDirectory: 'build', publicFiles: [...PUBLIC_FILES], legacyCatalogPublished: false };
   } finally {
     if (existsSync(stage)) rmSync(stage, { recursive: true, force: true });

@@ -1,7 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { writeFileSync, unlinkSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
-import { startDockerPostgres15, LOCAL_PG_IMAGE_TAG } from '../scripts/local-social-docker.mjs';
+import { randomUUID } from 'node:crypto';
+import { startDockerPostgres15, LOCAL_PG_IMAGE_TAG, LOCAL_PG17_IMAGE_TAG } from '../scripts/local-social-docker.mjs';
 const CID='a'.repeat(64),NID='b'.repeat(64),IID='sha256:'+'c'.repeat(64);
 function fake({version='postgres (PostgreSQL) 15.20',port='127.0.0.1:49155',gateway='172.19.0.1',notReady=1}={}) {
   const state={calls:[],runId:null,foreign:false,created:false,removed:false,networkRemoved:false,readyCalls:0,fixturePassword:null,fixtureGateway:null};
@@ -10,7 +13,7 @@ function fake({version='postgres (PostgreSQL) 15.20',port='127.0.0.1:49155',gate
     assert.equal(options.windowsHide,true);
     const a=all.slice(2);state.calls.push(a);
     const output=(stdout='',status=0)=>({stdout,status,stderr:''});
-    if(a[0]==='image'){assert.equal(a.at(-1),LOCAL_PG_IMAGE_TAG);return output(IID);}
+    if(a[0]==='image'){assert.ok([LOCAL_PG_IMAGE_TAG,LOCAL_PG17_IMAGE_TAG].includes(a.at(-1)));return output(IID);}
     if(a[0]==='network'&&a[1]==='create'){state.runId=a[a.indexOf('--label')+1].split('=')[1];return output(NID);}
     if(a[0]==='run'){state.created=true;state.fixturePassword=options.env.MOMO_LOCAL_DB_PASSWORD;state.fixtureGateway=options.env.MOMO_LOCAL_DB_GATEWAY_CIDR;return output(CID);}
     if(a[0]==='port')return output(port);
@@ -54,6 +57,16 @@ test('fresh owned PG15 lifecycle pins cached image, loopback, tmpfs and label-ve
   assert.ok(run.at(-1).includes('host all momo_local %s scram-sha-256'));
   assert.ok(!run.at(-1).includes('0.0.0.0/0'));assert.ok(run.includes('MOMO_LOCAL_DB_GATEWAY_CIDR'));
   assert.equal(pg.execInContainer(['pg_dump','-h','/tmp','-U','momo_local','-Fc','-f','/tmp/prealignment.dump','postgres']),'fixture-tool-ok');
+  const fixture=resolve(tmpdir(),'momo-copy-fixture-'+randomUUID()+'.sql');
+  try {
+    writeFileSync(fixture,'select 1;\n',{encoding:'utf8',mode:0o600});
+    pg.execSqlFileInContainer(fixture,['psql','-h','/tmp','-U','momo_local','-d','postgres','-v','ON_ERROR_STOP=1']);
+    const streamed=state.calls.find(a=>a[0]==='exec'&&a.includes('--interactive'));
+    assert.deepEqual(streamed,['exec','--interactive','--env',streamed[3],CID,'psql','-h','/tmp','-U','momo_local','-d','postgres','-v','ON_ERROR_STOP=1']);
+    assert.match(streamed[3],/^PGPASSWORD=/u);
+    assert.throws(()=>pg.execSqlFileInContainer('relative.sql',['psql']),/absolute/);
+    assert.throws(()=>pg.execSqlFileInContainer(fixture,['pg_restore']),/only stream to psql/);
+  } finally { unlinkSync(fixture); }
   assert.throws(()=>pg.execInContainer(['pg_dump','postgres']),/Backup output/);
   assert.throws(()=>pg.execInContainer(['psql','--host','remote.example','postgres']),/Only local/);
   assert.throws(()=>pg.execInContainer(['psql','--dbname=host=remote.example dbname=postgres']),/connection strings/);
@@ -66,6 +79,11 @@ test('wrong server major fails and cleans up only its own resources',async()=>{
   await assert.rejects(()=>startDockerPostgres15(options(state)),/PostgreSQL 15/);
   assert.equal(state.removed,true);assert.equal(state.networkRemoved,true);
 });
+test('pinned PostgreSQL 17 is accepted only with its matching expected major',async()=>{
+  const state=fake({version:'postgres (PostgreSQL) 17.6'}),pg=await startDockerPostgres15({...options(state),imageTag:LOCAL_PG17_IMAGE_TAG,expectedMajor:17});
+  assert.equal(pg.imageTag,LOCAL_PG17_IMAGE_TAG);await pg.stop();
+  await assert.rejects(()=>startDockerPostgres15({...options(fake()),imageTag:LOCAL_PG17_IMAGE_TAG,expectedMajor:15}),/pinned local PostgreSQL/);
+});
 test('non-loopback published port fails and cleans up',async()=>{
   const state=fake({port:'0.0.0.0:49155'});
   await assert.rejects(()=>startDockerPostgres15(options(state)),/only on IPv4 loopback/);
@@ -74,6 +92,9 @@ test('non-loopback published port fails and cleans up',async()=>{
 test('changed ownership refuses utility calls and destructive cleanup',async()=>{
   const state=fake(),pg=await startDockerPostgres15(options(state));state.foreign=true;
   assert.throws(()=>pg.execInContainer(['createdb','-h','/tmp','-U','momo_local','restored_fixture']),/ownership/);
+  const fixture=resolve(tmpdir(),'momo-copy-ownership-'+randomUUID()+'.sql');
+  try { writeFileSync(fixture,'select 1;\n'); assert.throws(()=>pg.execSqlFileInContainer(fixture,['psql']),/ownership/); }
+  finally { unlinkSync(fixture); }
   await assert.rejects(()=>pg.stop(),/ownership/);
   assert.equal(state.removed,false);assert.equal(state.networkRemoved,false);
 });
