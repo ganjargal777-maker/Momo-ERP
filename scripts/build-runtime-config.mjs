@@ -54,7 +54,10 @@ export function resolveRuntimeConfig(env = {}, localEnv = {}) {
   if (expected && (!/^[a-z0-9]{20}$/u.test(expected) || url.hostname !== `${expected}.supabase.co`)) {
     throw new Error('Supabase URL does not match the explicitly expected project.');
   }
-  return { url: url.origin, publishableKey };
+  const phase9 = env.MOMO_PHASE9_MESSAGING_ENABLED ?? localEnv.MOMO_PHASE9_MESSAGING_ENABLED ?? 'false';
+  if (!['true','false'].includes(phase9)) throw new Error('MOMO_PHASE9_MESSAGING_ENABLED must be true or false.');
+  if (phase9 === 'true' && url.origin !== 'https://mmvmvweitrhlgqtjadaz.supabase.co') throw new Error('Phase9 is restricted to the isolated Social Sandbox.');
+  return { url: url.origin, publishableKey, ...(phase9 === 'true' ? { phase9Messaging:true } : {}) };
 }
 
 export function buildRuntimeConfig({ rootDirectory = root, env = process.env } = {}) {

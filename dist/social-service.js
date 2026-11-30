@@ -12,9 +12,11 @@
       this.client = auth.client;
       this.organizationId = auth.profile.organizationId;
       this.userId = auth.profile.id;
+      this.phase9OperationIds = new Map();
     }
 
     async invokeSocial(body) {
+      if (window.__NEXERP_CONFIG__?.phase9Messaging === true) return this.invokePhase9(body);
       // Use the authenticated SDK directly: the older auth helper flattens
       // structured upstream failures into "[object Object]".
       const { data, error } = await this.client.functions.invoke('social-integration', { body });
@@ -36,6 +38,49 @@
         throw failure;
       }
       return envelope;
+    }
+
+    async invokePhase9(body) {
+      if (new URL(this.client.supabaseUrl).origin !== 'https://mmvmvweitrhlgqtjadaz.supabase.co') throw new Error('Phase9 sandbox тохиргоо зөрсөн байна.');
+      if (!body || !/^[0-9a-f-]{36}$/i.test(body.pageId || '') || !['messenger','comment'].includes(body.resource || 'messenger')) throw new Error('Page сонголт буруу.');
+      const channel = body.resource || 'messenger';
+      let operation, args = {}, unwrap = null;
+      switch (body.action) {
+        case 'capabilities': operation='status'; break;
+        case 'list': operation='list'; args={ ...(body.filters || {}),channel }; break;
+        case 'detail': operation='conversation'; args={conversationId:body.id}; unwrap='conversation'; break;
+        case 'history': operation='messages'; args={...(body.filters || {}),conversationId:body.id}; break;
+        case 'reply': operation='reply'; args={replyId:body.id}; unwrap='reply'; break;
+        case 'settings': operation='settings'; break;
+        case 'suggest': operation='suggest'; args={conversationId:body.id}; unwrap='reply'; break;
+        case 'edit': operation='edit'; args={replyId:body.reply?.id,expectedVersion:body.reply?.version,text:body.reply?.text}; unwrap='reply'; break;
+        case 'approve': operation='approve'; args={replyId:body.reply?.id,expectedVersion:body.reply?.version}; unwrap='reply'; break;
+        case 'update': operation='update_context'; args={conversationId:body.id,...body.patch}; unwrap='conversation'; break;
+        case 'send': throw Object.assign(new Error('Бодит илгээлт идэвхгүй байна.'),{code:'send_disabled',status:503,outcomeUnknown:false});
+        default: throw Object.assign(new Error('Энэ үйлдэл Phase9-д зөвшөөрөгдөөгүй.'),{code:'unsupported_action',status:400});
+      }
+      if (['suggest','edit','approve','update_context'].includes(operation)) {
+        const key=JSON.stringify([body.pageId,operation,args,body.idempotencyKey || null]);
+        if (!this.phase9OperationIds.has(key)) {
+          if (this.phase9OperationIds.size>=512) this.phase9OperationIds.delete(this.phase9OperationIds.keys().next().value);
+          this.phase9OperationIds.set(key,crypto.randomUUID());
+        }
+        args={operationId:this.phase9OperationIds.get(key),...args};
+      }
+      // The authenticated Supabase SDK sends the current employee's JWT. No
+      // namespace, subjectId, Meta token, service key or backend Bearer is supplied.
+      const result=await this.client.functions.invoke('social-integration-phase9',{body:{pageId:body.pageId,operation,args}});
+      let envelope=result.data;
+      if (result.error?.context && typeof result.error.context.clone==='function') { try { envelope=await result.error.context.clone().json(); } catch {} }
+      if (result.error || envelope?.ok!==true || envelope.binding?.erpPageId!==body.pageId) {
+        throw Object.assign(new Error('Сошиал үйлдлийг гүйцэтгэж чадсангүй. Эрх, холболтоо шалгана уу.'),{
+          code:envelope?.error?.code || 'phase9_request_failed',status:result.error?.context?.status || 0,
+          requestId:envelope?.requestId || null,outcomeUnknown:envelope?.error?.outcomeUnknown===true});
+      }
+      let data=unwrap?envelope.data?.[unwrap]:envelope.data;
+      if(!data||typeof data!=='object')throw new Error('Phase9 response бүтэц буруу байна.');
+      if (body.action==='capabilities') data={...data,apiVersion:'9',storageBackend:'postgres',sending:false,commentSending:false,llmConfigured:false,sandbox:true};
+      return {ok:true,data,meta:{mode:'sandbox',pageId:body.pageId,externalPageId:envelope.binding.pageId,requestId:envelope.requestId,simulationOnly:true}};
     }
 
     async loadWorkspace() {
