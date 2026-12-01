@@ -14,6 +14,7 @@ import net from 'node:net';
 import { startDockerPostgres15 } from '../scripts/local-social-docker.mjs';
 import { proveSocialMigrationRollback, runPhase4ExtraChecks, observeOwnAssignedVisibility } from './helpers/social-phase4-checks.mjs';
 import { proveCoreRollback, proveInvitationRollback, runCoreProductionChecks } from './helpers/core-production-checks.mjs';
+import { proveKhoroololBootstrap } from './helpers/khoroolol-bootstrap-checks.mjs';
 
 const erpRoot=resolve(process.env.MOMO_ERP_TEST_ROOT||join(dirname(fileURLToPath(import.meta.url)),'..'));
 const pgBin=process.env.MOMO_LOCAL_PG_BIN;
@@ -64,6 +65,8 @@ test('isolated PostgreSQL: RLS, primary/backup routing and concurrent assignment
     await admin.query("CREATE ROLE anon NOLOGIN; CREATE ROLE authenticated NOLOGIN; CREATE ROLE service_role NOLOGIN BYPASSRLS; CREATE SCHEMA auth; CREATE TABLE auth.users(id uuid PRIMARY KEY,email text,raw_user_meta_data jsonb DEFAULT '{}'::jsonb,raw_app_meta_data jsonb DEFAULT '{}'::jsonb,email_confirmed_at timestamptz,created_at timestamptz DEFAULT now()); CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$ SELECT coalesce(nullif(current_setting('request.jwt.claim.sub',true),''),nullif(current_setting('request.jwt.claims',true),'')::jsonb->>'sub')::uuid $$; GRANT USAGE ON SCHEMA auth TO authenticated,anon; GRANT EXECUTE ON FUNCTION auth.uid() TO authenticated,anon;");
     // Identity-specific bootstrap migrations are validated against the protected
     // production logical backup, not a schema-only cluster with no real Admin.
+    // The once-only bootstrap is still exercised later with a rolled-back
+    // synthetic reviewed Admin fixture after generic schema setup.
     const skip=new Set(['202609170003_bootstrap_momo_erp.sql','202609180001_verify_admin_auth_rls.sql','202609180002_set_admin_first_name.sql','202612010002_bootstrap_khoroolol_social.sql']);
     const migrationDirectory=join(erpRoot,'supabase','migrations');
     const files=(await readdir(migrationDirectory)).filter(f=>f.endsWith('.sql')&&!skip.has(f)&&!(alignmentSql&&f.endsWith('_social_contract_alignment.sql'))).sort();
@@ -73,6 +76,7 @@ test('isolated PostgreSQL: RLS, primary/backup routing and concurrent assignment
       const sql=await readFile(join(migrationDirectory,file),'utf8');if(file.endsWith('_core_production_readiness.sql'))await proveCoreRollback({t,admin,sql});if(file.endsWith('_invitation_tenant_and_cleanup_guards.sql'))await proveInvitationRollback({t,admin,sql});try{await admin.query('BEGIN');await admin.query(sql);await admin.query('COMMIT');evidence.migrations.push({name:file,sha256:createHash('sha256').update(sql).digest('hex')});}catch(error){await admin.query('ROLLBACK');throw new Error('Local migration '+file+': '+error.message);}
     }
     if(alignmentSql)await admin.query(await readFile(alignmentSql,'utf8'));
+    evidence.khoroololBootstrap=await proveKhoroololBootstrap({t,admin,erpRoot});
     await admin.query('INSERT INTO public.organizations(id,name,slug) VALUES($1,$2,$3),($4,$5,$6)',[ORG,'Fixture A','fixture-a',FOREIGN_ORG,'Fixture B','fixture-b']);
     for(const [id,org] of [[ADMIN,ORG],[PRIMARY,ORG],[BACKUP,ORG],[BACKUP2,ORG],[OUTSIDER,ORG],[FOREIGN,FOREIGN_ORG],[MANAGER,ORG]])await admin.query('INSERT INTO auth.users(id,email,raw_app_meta_data,email_confirmed_at) VALUES($1,$2,$3,now())',[id,'fixture-'+id.slice(-4)+'@example.invalid',JSON.stringify({organization_id:org})]);
     for(const org of [ORG,FOREIGN_ORG])await admin.query('SELECT public.provision_default_roles($1)',[org]);
