@@ -60,7 +60,8 @@
     },
     "productionAuthenticatedBrowser": {
       "status": "BLOCKED",
-      "reason": "No signed-in ERP account session available; production test account/impersonation not created"
+      "reason": "No signed-in ERP account session available; production test account/impersonation not created",
+      "presenceCaveat": "A previously online actor causes normal social_agent_presence heartbeat writes; no synthetic production queries or sends will be used"
     },
     "productionRuntimeProfile": {
       "status": "BLOCKED",
@@ -82,7 +83,18 @@
       "status": "BLOCKED",
       "visibleStep": "Confirm your identity",
       "userCodeRequested": false,
-      "autoReviewRejectedAction": "request Meta confirmation code using Next"
+      "autoReviewRejectedAction": "request Meta confirmation code using Next",
+      "deferredUntil": "Legacy production AUTO_REPLY disabled and verified under required safety gates"
+    },
+    "productionBackupAvailability": {
+      "status": "PASS",
+      "source": "Supabase dashboard normal existing GitHub sign-in",
+      "physicalBackupsVisible": 6,
+      "latestVisibleBackupUtc": "2026-11-30T22:45:11Z",
+      "restoreToNewProjectStatus": "COMPLETED",
+      "restoreExecuted": false,
+      "newResourcesCreated": false,
+      "storageObjectsIncluded": false
     }
   },
   "safety": {
@@ -92,8 +104,8 @@
     "productionMigrations": 0,
     "productionAuthMutations": 0
   },
-  "nextHumanAction": "Complete Confirm your identity in the opened Meta checkpoint directly; no code in chat",
-  "updatedAt": "2026-12-01T17:18:33.291Z",
+  "nextHumanAction": "Sign into the opened ERP production tab using the existing Admin account; defer Meta confirmation until legacy auto-reply is safely disabled",
+  "updatedAt": "2026-12-01T17:24:32.496Z",
   "preview": {
     "status": "DEPLOYED",
     "commit": "b5990bcf7d4db2bc7041abe384ba8e6a74793d98",

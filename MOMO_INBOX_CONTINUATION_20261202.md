@@ -23,7 +23,7 @@
 
 Supabase production ACTIVE_HEALTHY, health advisory0, RLS идэвхтэй, review5flagtrue/send+order2flagfalse хэвээр. Migration30гэсэн өмнөх байдал өөрчлөгдөөгүй. Гэвч production social-integration-phase9 OPTIONS503user_disabled, Хороолол Page disconnected. Үүнийгconnectedгэж хүчээр өөрчлөөгүй.
 
-Одоогийн Render workspace хоёрFree sandbox service-тэй. Original sandbox0c0d82c,Phase6C sandboxe898952Live. Phase6C дээр BOT_MODE=demo,AUTO_REPLY=false,ERP_SEND_ENABLED=false,PHASE9_SEND_ENABLED=false,PHASE9_WORKER_ENABLED=false гэдгийг зөвхөн нууц бус flag-уудаар шалгасан. Production service srv-dc3vjhh7lnhs73evi2sg дээрAccess denied; нийтийнhealth200нь түүний credential/Page/send тохиргоог батлахгүй.
+Original Render sandbox0c0d82c,Phase6C sandboxe898952Live хэвээр. Phase6C дээр BOT_MODE=demo,AUTO_REPLY=false,ERP_SEND_ENABLED=false,PHASE9_SEND_ENABLED=false,PHASE9_WORKER_ENABLED=false гэдгийг зөвхөн нууц бус flag-уудаар шалгасан. Production service srv-dc3vjhh7lnhs73evi2sg-ийн анхны Access denied саадыг өмнө зөвшөөрсөн эзэмшигчийн хэвийн нэвтрэлтээр арилгасан; одоогийн бодит тохиргоог доор тусгав.
 
 Full production database/Auth restore баталгаажаагүй. Public schema/data/history backup нь authRowsCopied0болон syntheticAuthstubs ашигладаг тул бүрэн Auth backup гэж үзэхгүй. Production PostgreSQL runtime startup ньinitreceipt бичдэг; backup/binding gateгүй эхлүүлэхгүй.
 
@@ -39,6 +39,14 @@ Production DB/Auth/schema/flag,Meta subscription/token,Render config,бодит 
 
 Одоо хадгалагдсан Page token-оор зөвхөнMeta/me?id,name унших1хүсэлт хийсэн:HTTP400,error190. Token-ийгowner-onlytemporaryхавтаст хадгалж,хүсэлтийндарааустгасан;Git/chat/frontend/log-д гаргаагүй. Бодитмессеж/Meta subscription өөрчлөлт0.
 
-Хувийн Minjvvr developer account дээрAccount confirmation needed хэвээр. Confirm Account-оор зөв checkpoint-ийг нээхэдConfirm your identity/холбоо барих арга сонгох dialog гарсан. Баталгаажуулахкод хүсэхradio+Nextүйлдлийгautomaticapprovalreviewшуудзогсоосон;кодхүсээгүй,өөраргаашиглаагүй. ДараагийнзайлшгүйхүнийалхамболMetaцонхондөөрийнidentityconfirmation-ийгдуусгах.
+Хувийн Minjvvr developer account дээрAccount confirmation needed хэвээр. Confirm Account-оор зөв checkpoint-ийг нээхэдConfirm your identity/холбоо барих арга сонгох dialog гарсан. Баталгаажуулах код хүсэх radio+Next үйлдлийг automatic approval review шууд зогсоосон; код хүсээгүй, өөр аргаар тойроогүй. Хуучин production ботын existing AUTO_REPLY=true учраас Meta баталгаажуулалтыг одоо эхлүүлэхгүй: token/account сэргээхэд хуучин автомат хариу дахин ажиллах эрсдэлтэй. Үүнийг аюулгүйгээр унтрааж шалгасны дараа identity confirmation-ийг тусдаа хэрэглэгчийн үйлдлээр гүйцэтгэнэ.
 
 Шалгасанөөрчлөлтийн бодитVercelPreview: https://momo-ibsxrp908-momoshop1.vercel.app,commitb5990bc,Ready. Browser-оорloginformнээжшалгасан;authenticatedpreviewtestгэжтайлагнахгүй. Production main/deployодоогоор136c68cхэвээр;энэүргэлжлэлээрproductionшинэdeployхийсэнгүй.
+
+## Backup болон хүний дараагийн алхам
+
+Supabase dashboard-д өмнө зөвшөөрсөн ganjargal777-maker GitHub session-оор хэвийн нэвтэрч, Momoshop Pro / Momo ERP / production ref lxjkkqypiwnnrjmnpick гэдгийг шалгав. Scheduled backup жагсаалтад6physical backup байна; хамгийн сүүлийн харагдсан нь2026-11-30 22:45:11 UTC буюу Улаанбаатарын цагаар2026-12-01 06:45:11. Restore-to-new-project жагсаалтад COMPLETED төлөвтэй. Энэ нь backup байгааг батална; тусгаарласан бүрэн database/Auth restore PASS гэсэн үг биш. Storage objects backup-д орохгүй гэсэн сануулгыг бүртгэв. Restore эхлүүлээгүй, шинэ project болон төлбөртэй нөөц үүсгээгүй, production database password reset хийгээгүй.
+
+Дараагийн зайлшгүй хүний үйлдэл: нээсэн https://erp.momoshop.mn/#ai-inbox цонхонд өөрийн Admin бүртгэлээр нэвтрэх. Энэ нь меню, Page эрх, disconnected/error төлөв, send хоригийг бодит actor-аар шалгах боломж олгоно; бүх production саадыг дангаараа шийдэхгүй. Нууц үг чатанд ирэх шаардлагагүй. Нэвтэрсэн actor өмнө online төлөвтэй бол Inbox presence heartbeat хэвийн social_agent_presence upsert хийдэг тул authenticated UI acceptance-ийг бүхэлд нь read-only гэж тайлагнахгүй. AI query нь thread/message хадгалдаг; production synthetic query болон бодит Messenger send эхлүүлэхгүй.
+
+Full database/Auth restore, production Phase9 backend503, хуучин Render runtime-ийн ERP/PostgreSQL тохиргоо болон Meta token/confirmation саад арилаагүй. Хэрэглэгчийн бүх хамгаалалтын шалгалт PASS байх шаардлагыг UI-only release гэж өөрчилж тойроогүй; production deploy NO-GO хэвээр.
