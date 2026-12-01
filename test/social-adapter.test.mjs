@@ -92,7 +92,14 @@ function fixture(options={}) {
     fetches.push({url,init});
     if(options.fetchImpl)return options.fetchImpl(url,init);
     const parsed=new URL(url),page=parsed.hostname==='page-a.example.invalid'?registry[0]:registry[1];
-    assert.equal(init.headers.Authorization,`Bearer ${page.id===PAGE_A?TOKEN_A:TOKEN_B}`);
+    const dedicated=`Bearer ${page.id===PAGE_A?TOKEN_A:TOKEN_B}`;
+    if(init.method==='GET'){
+      assert.equal(init.headers.Authorization,dedicated);
+      assert.equal(init.headers['X-Momo-Server-Credential'],undefined);
+    }else{
+      assert.equal(init.headers.Authorization,'Bearer synthetic.user.jwt');
+      assert.equal(init.headers['X-Momo-Server-Credential'],dedicated);
+    }
     assert.equal(parsed.searchParams.get('pageId'),page.external_page_id);
     assert.equal(init.headers.Origin,undefined);assert.equal(init.redirect,'error');
     return mock.request({page,method:init.method,path:parsed.pathname+parsed.search,body:init.body?JSON.parse(init.body):undefined,idempotencyKey:init.headers['Idempotency-Key']});
@@ -215,6 +222,61 @@ test('comments, Messenger history, reply polling and filters map to existing v1 
   assert.equal(listUrl.searchParams.get('status'),'review');assert.equal(listUrl.searchParams.get('limit'),'5');
   assert.equal((await f.call('settings')).data.data.autoSendMessenger,false);
   assert.equal((await f.call('audit',{filters:{after:0,limit:10}})).status,200);
+});
+
+test('live mutations use dual employee and server authentication while reads retain dedicated Bearer auth',async()=>{
+  const reads=fixture({mode:'live'});
+  const listed=await reads.call('list');
+  assert.equal(listed.status,200);
+  assert.ok(reads.fetches.length>=2);
+  assert.ok(reads.fetches.every(({init})=>init.method==='GET'&&init.headers.Authorization===`Bearer ${TOKEN_A}`&&
+    init.headers['X-Momo-Server-Credential']===undefined));
+
+  const mutations=fixture({mode:'live'});
+  const draft=await mutations.draft();
+  const mutation=mutations.fetches.find(({init})=>init.method==='POST');
+  assert.ok(mutation);
+  assert.equal(mutation.init.headers.Authorization,'Bearer synthetic.user.jwt');
+  assert.equal(mutation.init.headers['X-Momo-Server-Credential'],`Bearer ${TOKEN_A}`);
+  assert.ok(mutations.fetches.filter(({init})=>init.method==='GET').every(({init})=>
+    init.headers.Authorization===`Bearer ${TOKEN_A}`&&init.headers['X-Momo-Server-Credential']===undefined));
+  assert.ok(!JSON.stringify(draft).includes('synthetic.user.jwt'));
+  assert.ok(!JSON.stringify(draft).includes(TOKEN_A));
+  assert.ok(!JSON.stringify(mutations.audit).includes('synthetic.user.jwt'));
+  assert.ok(!JSON.stringify(mutations.audit).includes(TOKEN_A));
+});
+
+test('live mutation requires the dedicated credential and scrubs both delegated credentials from bot output',async()=>{
+  const missing=fixture({mode:'live',env:{FACEBOOK_BOT_ERP_TOKEN_A:undefined}});
+  const rejected=await missing.call('suggest',{id:CONTEXT});
+  assert.equal(rejected.status,503);
+  assert.equal(rejected.data.error.code,'adapter_configuration');
+  assert.equal(missing.fetches.length,0);
+
+  const calls=[];
+  const f=fixture({mode:'live',fetchImpl:async(url,init)=>{
+    calls.push({url,init});
+    const path=new URL(url).pathname;
+    if(path==='/erp/v1/capabilities')return Response.json({apiVersion:'1',pageId:EXTERNAL_A});
+    if(path===`/erp/v1/conversations/${CONTEXT}`)return Response.json({id:CONTEXT,pageId:EXTERNAL_A,channel:'messenger'});
+    assert.equal(path,`/erp/v1/conversations/${CONTEXT}/suggestions`);
+    assert.equal(init.method,'POST');
+    assert.equal(init.headers.Authorization,'Bearer synthetic.user.jwt');
+    assert.equal(init.headers['X-Momo-Server-Credential'],`Bearer ${TOKEN_A}`);
+    return Response.json({id:'00000000-0000-4000-8000-000000000099',conversationId:CONTEXT,pageId:EXTERNAL_A,channel:'messenger',
+      authorization:init.headers.Authorization,serverCredential:init.headers['X-Momo-Server-Credential'],
+      notes:`${init.headers.Authorization} ${init.headers['X-Momo-Server-Credential']}`},{status:201});
+  }});
+  const response=await f.call('suggest',{id:CONTEXT});
+  assert.equal(response.status,201);
+  assert.equal(response.data.data.authorization,undefined);
+  assert.equal(response.data.data.serverCredential,undefined);
+  assert.equal(response.data.data.notes,'Bearer [REDACTED] Bearer [REDACTED]');
+  assert.ok(!JSON.stringify(response.data).includes('synthetic.user.jwt'));
+  assert.ok(!JSON.stringify(response.data).includes(TOKEN_A));
+  assert.ok(!JSON.stringify(f.audit).includes('synthetic.user.jwt'));
+  assert.ok(!JSON.stringify(f.audit).includes(TOKEN_A));
+  assert.equal(calls.filter(({init})=>init.method==='POST').length,1);
 });
 
 test('required versions/stable send key/strict body reject injection and client-authored reply state',async()=>{

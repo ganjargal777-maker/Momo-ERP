@@ -12,6 +12,7 @@ create table if not exists momo_bot_private.access_request_nonces (
   primary key (credential_key_id, request_id),
   check (expires_at > created_at)
 );
+alter table momo_bot_private.access_request_nonces enable row level security;
 revoke all on momo_bot_private.access_request_nonces from public, anon, authenticated;
 
 drop function if exists public.bot_staff_access_decision(uuid,text,text,uuid,uuid);

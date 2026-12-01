@@ -287,9 +287,9 @@ export function createSocialIntegrationHandler({createClient,fetchImpl,env={},mo
         const page=await db(client.rpc('get_social_page_context',{target_page:body.pageId,required_action:pageAction}));
         if(!isObject(page)||page.id!==body.pageId||page.organization_id!==profile.organization_id||page.is_active!==true||!external(page.external_page_id))fail(403,'page_forbidden','Page байгууллага эсвэл идэвхтэй төлөв тохироогүй.');
         // Recheck after preflight/audit waits immediately before a mutation.
-        // This is a gateway request guard only. v1 queued bot jobs still use a
-        // service credential; employee revocation of queued jobs needs a future
-        // delegated authorization protocol and is not implemented here.
+        // Live mutations also delegate the already-verified employee JWT to the
+        // bot. The dedicated Page credential travels in a separate server-only
+        // header so the bot can require both identities independently.
         const reauthorizeMutation=async()=>{
           if(!await permission(required)||!await permission('social_inbox.read'))fail(403,'permission_denied','Үйлдлийн эрх өөрчлөгдсөн.');
           await requireFlag('social_inbox_read');
@@ -325,8 +325,11 @@ export function createSocialIntegrationHandler({createClient,fetchImpl,env={},mo
             if(mode==='mock')response=await mockAdapter.request({page,method,path,body:payload,idempotencyKey:key,signal:controller.signal});
             else {
               const url=new URL(path,runtime.baseUrl);url.searchParams.set('pageId',page.external_page_id);
+              const mutation=method!=='GET';
               response=await fetchImpl(url.toString(),{method,redirect:'error',signal:controller.signal,
-                headers:{Authorization:`Bearer ${runtime.token}`,Accept:'application/json',...(payload===undefined?{}:{'Content-Type':'application/json'}),...(key?{'Idempotency-Key':key}:{}),
+                headers:{Authorization:mutation?authorization:`Bearer ${runtime.token}`,
+                  ...(mutation?{'X-Momo-Server-Credential':`Bearer ${runtime.token}`}:{}),
+                  Accept:'application/json',...(payload===undefined?{}:{'Content-Type':'application/json'}),...(key?{'Idempotency-Key':key}:{}),
                   ...(staffContext?{'X-Momo-Erp-Actor':staffContext.actorId,'X-Momo-Erp-Organization':staffContext.organizationId,
                     'X-Momo-Erp-Team':staffContext.teamId,'X-Momo-Erp-Assignment':staffContext.assignmentId}:{})},
                 ...(payload===undefined?{}:{body:JSON.stringify(payload)})});

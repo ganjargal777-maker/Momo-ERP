@@ -125,16 +125,20 @@ test('missing server configuration fails closed after authentication', async () 
 });
 
 test('entrypoint delegates to the tested factory and function JWT bypass is narrowly configured', async () => {
-  const [entry, config, migration] = await Promise.all([
+  const [entry, config, migration, hardeningMigration] = await Promise.all([
     readFile(new URL('../supabase/functions/bot-access-check/index.ts', import.meta.url), 'utf8'),
     readFile(new URL('../supabase/config.toml', import.meta.url), 'utf8'),
     readFile(new URL('../supabase/migrations/202612010001_bot_staff_access_recheck.sql', import.meta.url), 'utf8'),
+    readFile(new URL('../supabase/migrations/202612010003_enable_bot_nonce_rls.sql', import.meta.url), 'utf8'),
   ]);
   assert.match(entry, /createBotAccessCheckHandler/u);
   assert.match(entry, /SUPABASE_SERVICE_ROLE_KEY|env/u);
   assert.match(config, /\[functions\.bot-access-check\]\s*verify_jwt = false/u);
   assert.match(config, /\[functions\.social-integration\]\s*verify_jwt = true/u);
   assert.match(migration, /momo_bot_private\.access_request_nonces/u);
+  assert.match(migration, /alter table momo_bot_private\.access_request_nonces enable row level security/u);
   assert.match(migration, /revoke all on function public\.bot_staff_access_decision[\s\S]+from public, anon, authenticated/u);
   assert.match(migration, /grant execute on function public\.bot_staff_access_decision[\s\S]+to service_role/u);
+  assert.match(hardeningMigration, /alter table momo_bot_private\.access_request_nonces enable row level security/u);
+  assert.match(hardeningMigration, /revoke all on momo_bot_private\.access_request_nonces[\s\S]+service_role/u);
 });

@@ -11,6 +11,8 @@ import { LOCAL_PG17_IMAGE_TAG, startDockerPostgres15 } from './local-social-dock
 const root = resolve(join(dirname(fileURLToPath(import.meta.url)), '..'));
 const backupDir = resolve(process.env.MOMO_PRODUCTION_BACKUP_DIR || '');
 const dockerBin = process.env.MOMO_LOCAL_DOCKER_BIN;
+const extraMigrationDirValue = process.env.MOMO_EXTRA_MIGRATION_DIR;
+const pendingMigrationNamesValue = process.env.MOMO_PENDING_MIGRATIONS;
 const requiredFiles = ['schema.sql', 'public_data.sql', 'history_schema.sql', 'history_data.sql'];
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
 
@@ -20,6 +22,14 @@ if (!process.env.MOMO_PRODUCTION_BACKUP_DIR || !isAbsolute(backupDir) || !exists
 const rel = relative(root, backupDir);
 if (rel === '' || (!rel.startsWith('..' + sep) && rel !== '..')) throw new Error('Production backup must remain outside the Git worktree');
 if (!dockerBin || !isAbsolute(dockerBin) || !existsSync(dockerBin)) throw new Error('MOMO_LOCAL_DOCKER_BIN must identify the local Docker executable');
+const migrationDirs = [join(root, 'supabase', 'migrations')];
+if (extraMigrationDirValue) {
+  const extraMigrationDir = resolve(extraMigrationDirValue);
+  if (!isAbsolute(extraMigrationDirValue) || !existsSync(extraMigrationDir) || !statSync(extraMigrationDir).isDirectory()) {
+    throw new Error('MOMO_EXTRA_MIGRATION_DIR must identify an absolute migration directory');
+  }
+  migrationDirs.push(extraMigrationDir);
+}
 
 const files = Object.fromEntries(requiredFiles.map(name => {
   const path = join(backupDir, name);
@@ -72,7 +82,6 @@ function parseMigrationVersions(sql) {
 const publicData = readFileSync(files['public_data.sql'], 'utf8');
 const parsed = parseCopySections(publicData);
 const historyVersions = parseMigrationVersions(readFileSync(files['history_data.sql'], 'utf8'));
-const preservedBusinessTables = [...parsed.counts.keys()].filter(table => !['permissions', 'role_permissions'].includes(table));
 const temp = mkdtempSync(join(tmpdir(), 'momo-production-restore-'));
 const sanitized = {};
 try {
@@ -83,11 +92,34 @@ try {
     sanitized[name] = target;
   }
 
-  const migrations = readdirSync(join(root, 'supabase', 'migrations'))
-    .filter(name => /^\d{12,14}_.+\.sql$/u.test(name) && !historyVersions.has(name.slice(0, name.indexOf('_')))).sort();
+  const candidates = migrationDirs.flatMap(directory => readdirSync(directory)
+    .filter(name => /^\d{12,14}_.+\.sql$/u.test(name))
+    .map(name => ({ name, path: join(directory, name), version: name.slice(0, name.indexOf('_')) })));
+  assert.equal(new Set(candidates.map(item => item.version)).size, candidates.length, 'migration version collision across reviewed sources');
+  const requestedNames = pendingMigrationNamesValue
+    ? pendingMigrationNamesValue.split(',').map(name => name.trim()).filter(Boolean)
+    : null;
+  if (requestedNames) {
+    assert.equal(new Set(requestedNames).size, requestedNames.length, 'explicit pending migration list contains duplicates');
+    for (const name of requestedNames) assert.match(name, /^\d{12,14}_[a-zA-Z0-9_\-]+\.sql$/u, 'invalid explicit migration name');
+  }
+  const migrations = (requestedNames
+    ? requestedNames.map(name => {
+        const matches = candidates.filter(item => item.name === name);
+        assert.equal(matches.length, 1, 'explicit pending migration must resolve exactly once: ' + name);
+        return matches[0];
+      })
+    : candidates.filter(item => !historyVersions.has(item.version)))
+    .sort((left, right) => left.name.localeCompare(right.name));
   assert.ok(migrations.length > 0, 'expected at least one reviewed pending migration');
+  const socialBootstrapPending = migrations.some(item => item.name === '202612010002_bootstrap_khoroolol_social.sql');
+  const additiveBootstrapTables = new Set(socialBootstrapPending ? [
+    'facebook_pages', 'social_teams', 'social_team_members', 'social_page_teams', 'social_page_user_access',
+  ] : []);
+  const preservedBusinessTables = [...parsed.counts.keys()].filter(table =>
+    !['permissions', 'role_permissions'].includes(table) && !additiveBootstrapTables.has(table));
   const rollbackSql = join(temp, 'pending-rollback.sql');
-  writeFileSync(rollbackSql, 'BEGIN;\n' + migrations.map(name => readFileSync(join(root, 'supabase', 'migrations', name), 'utf8')).join('\n\n') + '\nROLLBACK;\n', { encoding: 'utf8', mode: 0o600 });
+  writeFileSync(rollbackSql, 'BEGIN;\n' + migrations.map(item => readFileSync(item.path, 'utf8')).join('\n\n') + '\nROLLBACK;\n', { encoding: 'utf8', mode: 0o600 });
 
   const pg = await startDockerPostgres15({ dockerBin, imageTag: LOCAL_PG17_IMAGE_TAG, expectedMajor: 17 });
   const psql = (database, sql) => pg.execInContainer(['psql', '-h', '/tmp', '-U', 'momo_local', '-d', database, '-v', 'ON_ERROR_STOP=1', '-At', '-c', sql.replace(/\s+/gu, ' ').trim()]);
@@ -111,6 +143,7 @@ try {
       create schema vault authorization postgres;
       create schema auth authorization postgres;
       create table auth.users(id uuid primary key,email text,raw_app_meta_data jsonb not null default '{}'::jsonb,raw_user_meta_data jsonb not null default '{}'::jsonb,email_confirmed_at timestamptz);
+      create table auth.sessions(id uuid primary key,user_id uuid not null references auth.users(id),not_after timestamptz);
       create or replace function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
       create publication supabase_realtime;
     `);
@@ -133,9 +166,9 @@ try {
     for (const [table, expected] of parsed.counts) assert.equal(count('postgres', table), expected, 'rollback changed restored data in ' + table);
 
     for (let i = 0; i < migrations.length; i++) {
-      psqlFile('postgres', join(root, 'supabase', 'migrations', migrations[i]), '--single-transaction');
-      const version = migrations[i].slice(0, migrations[i].indexOf('_'));
-      const name = migrations[i].slice(migrations[i].indexOf('_') + 1, -4).replaceAll("'", "''");
+      psqlFile('postgres', migrations[i].path, '--single-transaction');
+      const version = migrations[i].version;
+      const name = migrations[i].name.slice(migrations[i].name.indexOf('_') + 1, -4).replaceAll("'", "''");
       psql('postgres', "insert into supabase_migrations.schema_migrations(version,name) values ('" + version + "','" + name + "') on conflict(version) do nothing");
     }
     assert.equal(Number(psql('postgres', 'select count(*) from supabase_migrations.schema_migrations')), historyVersions.size + migrations.length, 'pending migration history mismatch');
@@ -147,6 +180,13 @@ try {
     for (const table of preservedBusinessTables) assert.equal(count('postgres', table), parsed.counts.get(table), 'migration changed restored production rows in ' + table);
     assert.ok(count('postgres', 'permissions') >= parsed.counts.get('permissions'), 'permission migration removed existing permission rows');
     assert.ok(count('postgres', 'role_permissions') >= parsed.counts.get('role_permissions'), 'permission migration removed existing role grants');
+    if (socialBootstrapPending) {
+      for (const table of additiveBootstrapTables) {
+        assert.equal(count('postgres', table), parsed.counts.get(table) + 1, 'social bootstrap row delta mismatch for ' + table);
+      }
+      assert.equal(Number(psql('postgres', `select count(*) from public.facebook_pages where external_page_id='390502957490832' and name='MOMO SHOP Хороолол' and connection_status='disconnected' and is_active`)), 1, 'Khoroolol Page bootstrap mismatch');
+      assert.equal(Number(psql('postgres', `select count(*) from public.social_page_teams pt join public.social_teams t on t.id=pt.team_id join public.facebook_pages p on p.id=pt.page_id where p.external_page_id='390502957490832' and t.name='Хороолол сошиал баг' and pt.assignment_type='primary'`)), 1, 'Khoroolol primary team bootstrap mismatch');
+    }
 
     pg.execInContainer(['createdb', '-h', '/tmp', '-U', 'momo_local', 'rollback_fixture']);
     pg.execInContainer(['pg_restore', '-h', '/tmp', '-U', 'momo_local', '--exit-on-error', '--dbname', 'rollback_fixture', '/tmp/pre-migration.dump']);
