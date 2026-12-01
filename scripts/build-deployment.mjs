@@ -9,7 +9,7 @@ export const PUBLIC_FILES = Object.freeze(['index.html', 'styles.css', 'app.js',
   'core-service.js', 'core-ui.js', 'social-service.js', 'social.js', 'favicon.svg', 'runtime-config.js']);
 export function buildDeployment({ rootDirectory = resolve(import.meta.dirname, '..'), env = process.env } = {}) {
   const root = resolve(rootDirectory), output = join(root, 'build');
-  buildRuntimeConfig({ rootDirectory: root, env });
+  const runtime = buildRuntimeConfig({ rootDirectory: root, env });
   const stage = mkdtempSync(join(root, '.build-stage-'));
   try {
     for (const file of PUBLIC_FILES) cpSync(join(root, 'dist', file), join(stage, file), { errorOnExist: true });
@@ -29,7 +29,8 @@ export function buildDeployment({ rootDirectory = resolve(import.meta.dirname, '
       cpSync(stage, output, { recursive: true, errorOnExist: true });
       rmSync(stage, { recursive: true, force: true });
     }
-    return { outputDirectory: 'build', publicFiles: [...PUBLIC_FILES], legacyCatalogPublished: false };
+    return { outputDirectory: 'build', publicFiles: [...PUBLIC_FILES], legacyCatalogPublished: false,
+      publicRuntime: { supabaseOrigin: runtime.url, uiMode: runtime.uiMode, phase9Review: runtime.phase9Messaging === true } };
   } finally {
     if (existsSync(stage)) rmSync(stage, { recursive: true, force: true });
   }

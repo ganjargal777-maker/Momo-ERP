@@ -10,7 +10,7 @@ MOMO_UI_MODE defaults to ai-social; explicit full restores old navigation on a f
 
 ## Verification
 
-- Final local PostgreSQL15 regression:252 PASS,0 FAIL,2 SKIPPED (separate external database entry points; owned local integration itself ran).
+- Final local PostgreSQL15 regression:259 PASS,0 FAIL,2 SKIPPED (separate external database entry points; owned local integration itself ran).
 - CUA browser acceptance:19 checks PASS with actual local GoTrue/PostgREST/PG15 and explicit localhost-only Inbox fixtures. Includes default route,10 Soon clicks, edit/approve, no send, Page switch isolation, real catalog+stock, logout and missing permission denial. See docs/evidence/two-module-browser.json.
 - Build and JS syntax checks PASS. Build copies only curated public files and no legacy catalog/private exports.
 - Production static snapshot11/11 matches9893185; isolated frontend restore11/11 SHA256 verified. See docs/evidence/two-module-ui-backup.json. This is a FRONTEND backup, not a complete database/Auth restore claim.
@@ -27,3 +27,11 @@ Intended five existing flags:momo_ai_ui,momo_ai_grounded_search,social_inbox_ui,
 Previous production deployment:JujZefmHFdnVdhcPkpsoRD2vebiQ, source9893185b8cc9563d34b24af220dad4933cc2069c, immutableURLhttps://momo-15urd9pjl-momoshop1.vercel.app. Keep it. Normal logged-in Vercel deployment page identifies it asReady/current before release. After rollout, use its Instant Rollback/Promote action to restore original aliases. Static snapshot outside Git can rebuild the exact old artifact if needed. No database rollback/migration is part of this UI release. Separately restore only five flags to captured old values using exact post-update timestamps.
 
 Production database contents/Auth, schema, Edge Function deployments, Render services, Meta subscriptions/tokens and automatic replies are excluded from this release. A future real Messenger acceptance still needs Meta Account Confirmation and validated Khoroolol connection.
+
+## Selected Inbox contract and release limits
+
+The existing preview Phase9 adapter is reused behind phase9Messaging in ai-social mode for exactapproved production/sandbox project origins. The legacy v1 adapter remains available for explicit rollback. Current frontend-to-hosted-sandbox HTTP/JWT acceptance:22 PASS,0 FAIL,1 SKIPPED(native capabilities is absent; mapped status is tested),1 optional BLOCKED(unconfigured generic v1 mock). The SELECTED Phase9 adapter is PASS; no legacy success is invented. Human edit/approve is validated by local fixtures and contract tests, not claimed as a real Messenger send.
+
+Production Phase9 source v1 was read without modifying it. Read-only OPTIONS from erp.momoshop.mn returned503/user_disabled. This global backend control remains unchanged. The existing Khoroolol registry remains disconnected and the UI stops before requesting its chats. Thus this is a UI/readiness release, not a live Facebook messaging GO. Do not enable production Edge/worker/send controls under this release.
+
+Authorized Vercel browser verified the retained immutable previous deployment is reachable and presents its existing login form; raw unauthenticated302 protection was respected. See docs/evidence/two-module-rollback-browser.json.

@@ -1,0 +1,24 @@
+{
+  "checkedAt": "2026-12-01T08:53:56.211Z",
+  "scope": "read-only production metadata and OPTIONS; no auth impersonation/data mutation",
+  "projectRef": "lxjkkqypiwnnrjmnpick",
+  "pageId": "a2aadc9f-f481-4025-96ff-ce57ed9e1668",
+  "externalPageId": "390502957490832",
+  "connectionStatus": "disconnected",
+  "rlsTablesEnabled": true,
+  "requiredPermissionsRetained": true,
+  "productionPhase9Function": {
+    "version": 1,
+    "verifyJwt": true,
+    "sha256": "452dcf9048feec61043eec1eb6e63a1ffa072afa0504446c77454535ad7c46a6"
+  },
+  "phase9Preflight": {
+    "status": 503,
+    "code": "user_disabled",
+    "liveInboxStatus": "BLOCKED",
+    "controlsChanged": false
+  },
+  "realMetaSends": 0,
+  "productionSchemaChanges": 0,
+  "uiReleaseScope": "frontend plus five reversible organization read/draft/UI flags only; live messaging remains disabled"
+}

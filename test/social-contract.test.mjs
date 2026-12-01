@@ -9,9 +9,10 @@ const PAGE_A = '11111111-1111-4111-8111-111111111111';
 const PAGE_B = '22222222-2222-4222-8222-222222222222';
 const ORG = '10000000-0000-4000-8000-000000000001';
 const PRODUCT = '10000000-0000-4000-8000-000000000002';
-function exportsFor({ uiMode } = {}) {
-  const window = uiMode ? { __NEXERP_CONFIG__: { uiMode } } : {};
-  const context = { window, crypto: { randomUUID: () => '00000000-0000-4000-8000-000000000001' }, setTimeout };
+function exportsFor({ uiMode, phase9Messaging, url } = {}) {
+  const window = uiMode || phase9Messaging !== undefined || url ? { __NEXERP_CONFIG__: { uiMode, phase9Messaging, url } } : {};
+  let sequence = 0;
+  const context = { window, URL, crypto: { randomUUID: () => '00000000-0000-4000-8000-' + String(++sequence).padStart(12, '0') }, setTimeout };
   runInNewContext(coreScript, context);
   runInNewContext(script, context);
   return window;
@@ -265,4 +266,99 @@ test('authorized Page registry errors remain visible instead of becoming an empt
   };}};
   const service=new MomoSocialService({profile:{id:'u1',organizationId:'org1'},can:permission=>permission==='pages.read',client});
   await assert.rejects(service.loadWorkspace(),/registry permission changed/);
+});
+
+const SANDBOX_ORIGIN = 'https://mmvmvweitrhlgqtjadaz.supabase.co';
+const PRODUCTION_ORIGIN = 'https://lxjkkqypiwnnrjmnpick.supabase.co';
+function phase9Fixture({ origin = SANDBOX_ORIGIN, configuredOrigin = origin, enabled = true, uiMode = 'ai-social', respond } = {}) {
+  const { MomoSocialService } = exportsFor({ uiMode, phase9Messaging: enabled, url: configuredOrigin }), calls = [];
+  const client = { supabaseUrl: origin, functions: { invoke: async (name, options) => {
+    calls.push({ name, ...plain(options) });
+    if (respond) return respond(name, options);
+    return { error: null, data: { ok: true, binding: { erpPageId: options.body.pageId, pageId: '390502957490832' },
+      data: { apiVersion: '9', storageBackend: 'postgres', items: [], conversation: { id: PAGE_B, version: 2 }, reply: { id: PRODUCT, version: 3, state: 'draft' } } } };
+  } } };
+  return { service: new MomoSocialService({ client, profile: { organizationId: ORG, id: 'synthetic-user' } }), calls };
+}
+
+test('Phase9 adapter is explicit and review-only while absent/false/full keep legacy rollback', async () => {
+  for (const options of [{ enabled: undefined }, { enabled: false }, { uiMode: 'full' }]) {
+    const fixture = phase9Fixture(options);
+    // An explicitly undefined flag needs a separate blank runtime configuration.
+    if (Object.hasOwn(options, 'enabled') && options.enabled === undefined) {
+      const { MomoSocialService } = exportsFor({ uiMode: 'ai-social', url: SANDBOX_ORIGIN });
+      let name;
+      const service = new MomoSocialService({ profile: { organizationId: ORG }, client: { functions: { invoke: async target => { name = target; return { data: { ok: true, data: {} }, error: null }; } } } });
+      await service.invokeSocial({ pageId: PAGE_A, action: 'list' }); assert.equal(name, 'social-integration');
+    } else {
+      await fixture.service.invokeSocial({ pageId: PAGE_A, action: 'list' });
+      assert.equal(fixture.calls[0].name, 'social-integration');
+    }
+  }
+  for (const origin of [SANDBOX_ORIGIN, PRODUCTION_ORIGIN]) {
+    const fixture = phase9Fixture({ origin });
+    await fixture.service.invokeSocial({ pageId: PAGE_A, resource: 'messenger', action: 'list' });
+    assert.equal(fixture.calls[0].name, 'social-integration-phase9');
+  }
+});
+
+test('Phase9 list/history/detail map the existing Inbox contract and keep caller JWT transport Page-scoped', async () => {
+  const fixture = phase9Fixture();
+  await fixture.service.invokeSocial({ pageId: PAGE_A, resource: 'messenger', action: 'list', filters: { limit: 10, channel: 'comment' } });
+  assert.deepEqual(fixture.calls[0], { name: 'social-integration-phase9', body: { pageId: PAGE_A, operation: 'list', args: { limit: 10, channel: 'messenger' } } });
+  await fixture.service.invokeSocial({ pageId: PAGE_A, resource: 'comment', action: 'history', id: PAGE_B, filters: { limit: 10, conversationId: 'cannot-override' } });
+  assert.equal(fixture.calls[1].body.args.conversationId, PAGE_B);
+  const detail = await fixture.service.invokeSocial({ pageId: PAGE_A, resource: 'messenger', action: 'detail', id: PAGE_B });
+  assert.equal(detail.data.id, PAGE_B); assert.equal(detail.meta.pageId, PAGE_A);
+  assert.ok(fixture.calls.every(call => call.headers === undefined && !Object.hasOwn(call.body, 'subjectId') && !Object.hasOwn(call.body, 'namespace')));
+});
+
+test('Phase9 draft/edit/approve preserve basis/CAS and stable operation IDs for identical retries only', async () => {
+  const fixture = phase9Fixture(), base = { pageId: PAGE_A, resource: 'messenger' };
+  const suggest = { ...base, action: 'suggest', id: PAGE_B, basisId: ORG };
+  await fixture.service.invokeSocial(suggest); await fixture.service.invokeSocial(suggest);
+  assert.equal(fixture.calls[0].body.operation, 'suggest'); assert.equal(fixture.calls[0].body.args.basisId, ORG);
+  assert.equal(fixture.calls[0].body.args.operationId, fixture.calls[1].body.args.operationId);
+  await fixture.service.invokeSocial({ ...suggest, basisId: PRODUCT });
+  assert.notEqual(fixture.calls[0].body.args.operationId, fixture.calls[2].body.args.operationId);
+  const edit = { ...base, action: 'edit', reply: { id: PRODUCT, version: 2, text: 'SYNTHETIC human correction' } };
+  await fixture.service.invokeSocial(edit); await fixture.service.invokeSocial(edit);
+  assert.equal(fixture.calls[3].body.args.expectedVersion, 2); assert.equal(fixture.calls[3].body.args.text, edit.reply.text);
+  assert.equal(fixture.calls[3].body.args.operationId, fixture.calls[4].body.args.operationId);
+  await fixture.service.invokeSocial({ ...base, action: 'approve', reply: { id: PRODUCT, version: 3 } });
+  assert.equal(fixture.calls[5].body.operation, 'approve'); assert.equal(fixture.calls[5].body.args.expectedVersion, 3);
+  await fixture.service.invokeSocial({ ...base, action: 'update', id: PAGE_B, patch: { conversationId: 'cannot-override', operationId: 'cannot-override', expectedVersion: 2, paused: true } });
+  assert.equal(fixture.calls[6].body.operation, 'update_context'); assert.equal(fixture.calls[6].body.args.conversationId, PAGE_B);
+  assert.notEqual(fixture.calls[6].body.args.operationId, 'cannot-override'); assert.equal(fixture.calls[6].body.args.expectedVersion, 2);
+  const count = fixture.calls.length;
+  for (const resource of ['messenger', 'comment']) await assert.rejects(fixture.service.invokeSocial({ ...base, resource, action: 'send', reply: { id: PRODUCT, version: 4 } }), { code: 'send_disabled' });
+  assert.equal(fixture.calls.length, count);
+});
+
+test('Phase9 exact project/configuration binding rejects foreign URLs before network and mismatched ERP Pages after response', async () => {
+  for (const options of [{ origin: 'https://foreign.supabase.co' }, { configuredOrigin: PRODUCTION_ORIGIN },
+    { origin: SANDBOX_ORIGIN + '/unexpected' }, { origin: 'http://mmvmvweitrhlgqtjadaz.supabase.co' }]) {
+    const fixture = phase9Fixture(options);
+    await assert.rejects(fixture.service.invokeSocial({ pageId: PAGE_A, action: 'list' }), { code: 'phase9_configuration' });
+    assert.equal(fixture.calls.length, 0);
+  }
+  const mismatch = phase9Fixture({ respond: () => ({ data: { ok: true, binding: { erpPageId: PAGE_B, pageId: '12345' }, data: { items: [] } }, error: null }) });
+  await assert.rejects(mismatch.service.invokeSocial({ pageId: PAGE_A, action: 'list' }), { code: 'page_mapping_mismatch' });
+});
+
+test('Phase9 capabilities keep real provider metadata without inventing production sandbox or simulation success', async () => {
+  const production = phase9Fixture({ origin: PRODUCTION_ORIGIN });
+  const status = await production.service.invokeSocial({ pageId: PAGE_A, action: 'capabilities' });
+  assert.equal(status.data.apiVersion, '9'); assert.equal(status.data.storageBackend, 'postgres');
+  assert.equal(status.data.sending, false); assert.equal(status.data.commentSending, false); assert.equal(status.data.sandbox, false);
+  assert.equal(status.meta.mode, 'review'); assert.equal(Object.hasOwn(status.meta, 'simulationOnly'), false);
+  const provider = phase9Fixture({ respond: () => ({ error: null, data: { ok: true, binding: { erpPageId: PAGE_A, pageId: '12345' },
+    meta: { mode: 'mock', provider: 'rules-v1' }, data: { simulationOnly: true, llmConfigured: false } } }) });
+  const simulated = await provider.service.invokeSocial({ pageId: PAGE_A, action: 'capabilities' });
+  assert.equal(simulated.meta.mode, 'mock'); assert.equal(simulated.meta.provider, 'rules-v1'); assert.equal(simulated.meta.simulationOnly, true);
+});
+
+test('Phase9 revoked-session failures preserve safe structured error details', async () => {
+  const fixture = phase9Fixture({ respond: () => ({ data: null, error: { context: new Response(JSON.stringify({ ok: false, error: { code: 'session_revoked', outcomeUnknown: false }, requestId: 'synthetic-request' }), { status: 403 }) } }) });
+  await assert.rejects(fixture.service.invokeSocial({ pageId: PAGE_A, action: 'list' }), error => error.code === 'session_revoked' && error.status === 403 && error.requestId === 'synthetic-request' && error.outcomeUnknown === false);
 });

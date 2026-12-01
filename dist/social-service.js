@@ -12,9 +12,15 @@
       this.client = auth.client;
       this.organizationId = auth.profile.organizationId;
       this.userId = auth.profile.id;
+      this.phase9OperationIds = new Map();
     }
 
     async invokeSocial(body) {
+      const config = window.__NEXERP_CONFIG__;
+      if (config?.uiMode === 'ai-social' && body?.action === 'send') {
+        throw Object.assign(new Error('Бодит илгээлт идэвхгүй байна.'), { code: 'send_disabled', status: 503, outcomeUnknown: false });
+      }
+      if (config?.phase9Messaging === true && config.uiMode === 'ai-social') return this.invokePhase9(body);
       // Use the authenticated SDK directly: the older auth helper flattens
       // structured upstream failures into "[object Object]".
       const { data, error } = await this.client.functions.invoke('social-integration', { body });
@@ -36,6 +42,72 @@
         throw failure;
       }
       return envelope;
+    }
+
+    // Reuse the reviewed preview adapter: the same Inbox/session contract maps
+    // to the existing JWT/RLS Phase9 Edge Function. Legacy remains the fallback.
+    async invokePhase9(body) {
+      const config = window.__NEXERP_CONFIG__;
+      let origin;
+      try {
+        const endpoint = new URL(this.client.supabaseUrl);
+        origin = endpoint.origin;
+        if (config?.phase9Messaging !== true || config.uiMode !== 'ai-social' || config.url !== origin ||
+            !['https://mmvmvweitrhlgqtjadaz.supabase.co', 'https://lxjkkqypiwnnrjmnpick.supabase.co'].includes(origin) ||
+            endpoint.pathname !== '/' || endpoint.username || endpoint.password || endpoint.search || endpoint.hash) throw new Error();
+      } catch {
+        throw Object.assign(new Error('Phase9 тохиргооны төсөл эсвэл review горим зөрсөн байна.'), { code: 'phase9_configuration', status: 503 });
+      }
+      if (!body || !uuid.test(body.pageId || '') || !['messenger', 'comment'].includes(body.resource || 'messenger')) {
+        throw Object.assign(new Error('Page сонголт буруу.'), { code: 'page_required', status: 400 });
+      }
+      const channel = body.resource || 'messenger';
+      let operation, args = {}, unwrap = null;
+      switch (body.action) {
+        case 'capabilities': operation = 'status'; break;
+        case 'list': operation = 'list'; args = { ...(body.filters || {}), channel }; break;
+        case 'detail': operation = 'conversation'; args = { conversationId: body.id }; unwrap = 'conversation'; break;
+        case 'history': operation = 'messages'; args = { ...(body.filters || {}), conversationId: body.id }; break;
+        case 'reply': operation = 'reply'; args = { replyId: body.id }; unwrap = 'reply'; break;
+        case 'settings': operation = 'settings'; break;
+        case 'suggest': operation = 'suggest'; args = { conversationId: body.id, ...(body.basisId ? { basisId: body.basisId } : {}) }; unwrap = 'reply'; break;
+        case 'edit': operation = 'edit'; args = { replyId: body.reply?.id, expectedVersion: body.reply?.version, text: body.reply?.text }; unwrap = 'reply'; break;
+        case 'approve': operation = 'approve'; args = { replyId: body.reply?.id, expectedVersion: body.reply?.version }; unwrap = 'reply'; break;
+        case 'update': operation = 'update_context'; args = { ...body.patch, conversationId: body.id }; unwrap = 'conversation'; break;
+        case 'send': throw Object.assign(new Error('Бодит илгээлт идэвхгүй байна.'), { code: 'send_disabled', status: 503, outcomeUnknown: false });
+        default: throw Object.assign(new Error('Энэ үйлдэл Phase9-д зөвшөөрөгдөөгүй.'), { code: 'unsupported_action', status: 400 });
+      }
+      if (['suggest', 'edit', 'approve', 'update_context'].includes(operation)) {
+        const key = JSON.stringify([body.pageId, operation, args, body.idempotencyKey || null]);
+        if (!this.phase9OperationIds.has(key)) {
+          if (this.phase9OperationIds.size >= 512) this.phase9OperationIds.delete(this.phase9OperationIds.keys().next().value);
+          this.phase9OperationIds.set(key, crypto.randomUUID());
+        }
+        args = { ...args, operationId: this.phase9OperationIds.get(key) };
+      }
+      // SDK supplies only the signed-in employee's JWT. Backend credentials,
+      // subject/namespace choices and Meta tokens never originate in this UI.
+      const result = await this.client.functions.invoke('social-integration-phase9', { body: { pageId: body.pageId, operation, args } });
+      let envelope = result.data;
+      if (result.error?.context && typeof result.error.context.clone === 'function') {
+        try { envelope = await result.error.context.clone().json(); } catch { /* Generic failure below. */ }
+      }
+      if (result.error || envelope?.ok !== true) {
+        throw Object.assign(new Error('Сошиал үйлдлийг гүйцэтгэж чадсангүй. Эрх, холболтоо шалгана уу.'), {
+          code: envelope?.error?.code || 'phase9_request_failed', status: result.error?.context?.status || 0,
+          requestId: envelope?.requestId || null, outcomeUnknown: envelope?.error?.outcomeUnknown === true
+        });
+      }
+      if (envelope.binding?.erpPageId !== body.pageId || !/^[1-9]\d{0,31}$/u.test(envelope.binding?.pageId || '')) {
+        throw Object.assign(new Error('Хариуны Page сонголт таарахгүй.'), { code: 'page_mapping_mismatch' });
+      }
+      let data = unwrap ? envelope.data?.[unwrap] : envelope.data;
+      if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('Phase9 response бүтэц буруу байна.');
+      const sandbox = origin === 'https://mmvmvweitrhlgqtjadaz.supabase.co';
+      if (body.action === 'capabilities') data = { ...data, sending: false, commentSending: false, reviewOnly: true, sandbox };
+      return { ok: true, data, meta: { ...envelope.meta, mode: envelope.meta?.mode || data.mode || (sandbox ? 'sandbox' : 'review'),
+        pageId: body.pageId, externalPageId: envelope.binding.pageId, requestId: envelope.requestId,
+        ...(typeof data.simulationOnly === 'boolean' ? { simulationOnly: data.simulationOnly } : {}) } };
     }
 
     async loadWorkspace() {
