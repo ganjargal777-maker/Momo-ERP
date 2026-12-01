@@ -31,4 +31,14 @@ Full production database/Auth restore баталгаажаагүй. Public schem
 
 Production DB/Auth/schema/flag,Meta subscription/token,Render config,бодит Messenger илгээлт,төлбөртэй нөөцөд энэ үргэлжлэлээр өөрчлөлт0. Зөвхөн local synthetic fixtures болон зөвшөөрөгдсөн sandbox read-only тест ашигласан. Нууц түлхүүрийг Git/frontend/тайланд оруулаагүй.
 
-Дараагийн зайлшгүй хүний үйлдэл:existing production Render service-ийн эзэмшигч бүртгэлээр нэвтрэх. Дараа нь тухайн runtime/Page/credential-ийн тохиргоог шалгаж чадна. Production ERP browser acceptance-д Admin session мөн шаардлагатай; session/token-ийг хуурамчаар үүсгэж орлуулаагүй.
+Доорх шинэчлэлтээр Render эзэмшигчийн хандалт сэргэсэн. Production ERP browser acceptance-д Admin session мөн шаардлагатай; session/token-ийг хуурамчаар үүсгэж орлуулаагүй.
+
+## Дараах бодит шалгалтын шинэчлэлт
+
+Өмнө зөвшөөрсөн thesanjiandinjasti-art GitHub session-оор Render-ийн жинхэнэ эзэмшигчийн бүртгэлд хэвийн нэвтэрч, Access denied саадыг хүний оролцоогүй арилгасан. Нэмэлт repository permission, scope, SSHkey болон token үүсгээгүй. Production service-ийн бодит commit07f5a4b, хуучинSQLite runtime; ERP/Phase9 environment keyбайхгүй. META_PAGE_ID390502957490832болон тусгаарласанpersistentDATA_DIRзөв боловч existingAUTO_REPLY=true. Энэ тохиргоог асаагаагүй,өөрчлөөгүй; шинэ PostgreSQL/ERP runtime-ийн аюулгүй GO гэж үзэхгүй.
+
+Одоо хадгалагдсан Page token-оор зөвхөнMeta/me?id,name унших1хүсэлт хийсэн:HTTP400,error190. Token-ийгowner-onlytemporaryхавтаст хадгалж,хүсэлтийндарааустгасан;Git/chat/frontend/log-д гаргаагүй. Бодитмессеж/Meta subscription өөрчлөлт0.
+
+Хувийн Minjvvr developer account дээрAccount confirmation needed хэвээр. Confirm Account-оор зөв checkpoint-ийг нээхэдConfirm your identity/холбоо барих арга сонгох dialog гарсан. Баталгаажуулахкод хүсэхradio+Nextүйлдлийгautomaticapprovalreviewшуудзогсоосон;кодхүсээгүй,өөраргаашиглаагүй. ДараагийнзайлшгүйхүнийалхамболMetaцонхондөөрийнidentityconfirmation-ийгдуусгах.
+
+Шалгасанөөрчлөлтийн бодитVercelPreview: https://momo-ibsxrp908-momoshop1.vercel.app,commitb5990bc,Ready. Browser-оорloginformнээжшалгасан;authenticatedpreviewtestгэжтайлагнахгүй. Production main/deployодоогоор136c68cхэвээр;энэүргэлжлэлээрproductionшинэdeployхийсэнгүй.

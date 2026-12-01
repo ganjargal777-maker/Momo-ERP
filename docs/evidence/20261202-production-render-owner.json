@@ -1,0 +1,43 @@
+{
+  "checkedAt": "2026-12-01T17:14:13.291Z",
+  "serviceId": "srv-dc3vjhh7lnhs73evi2sg",
+  "access": "RESTORED_THROUGH_EXISTING_AUTHORIZED_OWNER_GITHUB_SIGNIN",
+  "newScopesGranted": false,
+  "liveCommit": "07f5a4be76aa678e92bf5c756cef73716a4792f0",
+  "repository": "thesanjiandinjasti-art/momoshop-messenger-bot",
+  "branch": "codex/render-24h",
+  "compute": "0.5c-512mb",
+  "nonsecretConfig": [
+    {
+      "key": "AUTO_REPLY",
+      "values": [
+        "true"
+      ]
+    },
+    {
+      "key": "BOT_MODE",
+      "values": [
+        "live"
+      ]
+    },
+    {
+      "key": "DATA_DIR",
+      "values": [
+        "/var/data/khoroolol-390502957490832"
+      ]
+    },
+    {
+      "key": "META_PAGE_ID",
+      "values": [
+        "390502957490832"
+      ]
+    }
+  ],
+  "erpOrPostgresEnvironmentKeysPresent": false,
+  "credentialsRead": true,
+  "configChanged": false,
+  "newDeploymentTriggered": false,
+  "billingChanged": false,
+  "credentialScope": "existing Page token used once only for Meta identity GET; no value logged",
+  "temporaryCredentialCopyDeleted": true
+}

@@ -1,0 +1,14 @@
+{
+  "checkedAt": "2026-12-01T17:09:53.113Z",
+  "status": "PASS",
+  "scope": "actual Vercel Preview deployment and browser login shell only",
+  "commit": "b5990bcf7d4db2bc7041abe384ba8e6a74793d98",
+  "deploymentId": "EzQsQBRhkoW61J81uCz9F8nAYfZh",
+  "url": "https://momo-ibsxrp908-momoshop1.vercel.app/",
+  "readyObserved": true,
+  "loginFormVisible": true,
+  "authenticatedPreviewAcceptance": "NOT_RUN",
+  "productionDeployment": false,
+  "productionDataWrites": 0,
+  "actualMetaSends": 0
+}

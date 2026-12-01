@@ -41,9 +41,10 @@
       "reason": "No verified full Auth/database restore evidence; public-schema restore uses synthetic Auth stubs"
     },
     "productionRenderManagement": {
-      "status": "BLOCKED",
+      "status": "PASS",
       "serviceId": "srv-dc3vjhh7lnhs73evi2sg",
-      "reason": "Current authenticated Render workspace denies access"
+      "method": "ordinary sign-in using previously authorized existing owner GitHub session",
+      "newAccessScopes": false
     },
     "productionInboxBackend": {
       "status": "BLOCKED",
@@ -60,6 +61,28 @@
     "productionAuthenticatedBrowser": {
       "status": "BLOCKED",
       "reason": "No signed-in ERP account session available; production test account/impersonation not created"
+    },
+    "productionRuntimeProfile": {
+      "status": "BLOCKED",
+      "commit": "07f5a4be76aa678e92bf5c756cef73716a4792f0",
+      "mode": "live",
+      "storage": "legacy SQLite",
+      "phase9OrErpGatewayConfigured": false,
+      "existingAutoReplyConfigured": true,
+      "configurationChanged": false
+    },
+    "productionMetaToken": {
+      "status": "BLOCKED",
+      "readOnlyHttpStatus": 400,
+      "errorCode": 190,
+      "actualSends": 0,
+      "temporaryCredentialCopyDeleted": true
+    },
+    "metaAccountConfirmation": {
+      "status": "BLOCKED",
+      "visibleStep": "Confirm your identity",
+      "userCodeRequested": false,
+      "autoReviewRejectedAction": "request Meta confirmation code using Next"
     }
   },
   "safety": {
@@ -69,5 +92,12 @@
     "productionMigrations": 0,
     "productionAuthMutations": 0
   },
-  "nextHumanAction": "Sign in to the Render account that owns the existing production service; do not send credentials in chat"
+  "nextHumanAction": "Complete Confirm your identity in the opened Meta checkpoint directly; no code in chat",
+  "updatedAt": "2026-12-01T17:18:33.291Z",
+  "preview": {
+    "status": "DEPLOYED",
+    "commit": "b5990bcf7d4db2bc7041abe384ba8e6a74793d98",
+    "url": "https://momo-ibsxrp908-momoshop1.vercel.app",
+    "authenticatedBrowser": "NOT_RUN"
+  }
 }

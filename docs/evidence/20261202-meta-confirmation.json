@@ -1,0 +1,16 @@
+{
+  "checkedAt": "2026-12-01T17:17:37.690Z",
+  "developerStatus": "Account confirmation needed",
+  "developerActor": "existing personal account",
+  "checkpointUrl": "https://www.facebook.com/checkpoint/1501092823525282/29006336819037659/?next=https%3A%2F%2Fdevelopers.facebook.com%2Fapps%2F",
+  "visibleDialog": "Confirm your identity",
+  "step": "Select existing contact to receive confirmation code",
+  "codeRequestedByAgent": false,
+  "accountOrPageSettingsChanged": false,
+  "automaticApprovalReview": {
+    "status": "REJECTED",
+    "action": "Select contact radio and Next to request Meta confirmation code",
+    "reason": "Account-security action requires explicit user involvement"
+  },
+  "nextStep": "User completes Meta identity confirmation directly in the browser; no code in chat"
+}
