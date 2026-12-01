@@ -30,8 +30,16 @@ Production database contents/Auth, schema, Edge Function deployments, Render ser
 
 ## Selected Inbox contract and release limits
 
-The existing preview Phase9 adapter is reused behind phase9Messaging in ai-social mode for exactapproved production/sandbox project origins. The legacy v1 adapter remains available for explicit rollback. Current frontend-to-hosted-sandbox HTTP/JWT acceptance:22 PASS,0 FAIL,1 SKIPPED(native capabilities is absent; mapped status is tested),1 optional BLOCKED(unconfigured generic v1 mock). The SELECTED Phase9 adapter is PASS; no legacy success is invented. Human edit/approve is validated by local fixtures and contract tests, not claimed as a real Messenger send.
+The existing preview Phase9 adapter is reused behind phase9Messaging in ai-social mode for exact approved production/sandbox project origins. The legacy v1 adapter remains available for explicit rollback. Current frontend-to-hosted-sandbox HTTP/JWT acceptance:22 PASS,0 FAIL,1 SKIPPED(native capabilities is absent; mapped status is tested),1 optional BLOCKED(unconfigured generic v1 mock). The SELECTED Phase9 adapter is PASS; no legacy success is invented. Human edit/approve is validated by local fixtures and contract tests, not claimed as a real Messenger send.
 
 Production Phase9 source v1 was read without modifying it. Read-only OPTIONS from erp.momoshop.mn returned503/user_disabled. This global backend control remains unchanged. The existing Khoroolol registry remains disconnected and the UI stops before requesting its chats. Thus this is a UI/readiness release, not a live Facebook messaging GO. Do not enable production Edge/worker/send controls under this release.
 
 Authorized Vercel browser verified the retained immutable previous deployment is reachable and presents its existing login form; raw unauthenticated302 protection was respected. See docs/evidence/two-module-rollback-browser.json.
+
+## Production rollout observed
+
+PR#1 merged normally as b4aa0ac517d7bda25aab4462c822d7bb13acd2b9; tree identical to reviewed1522ef8. Vercel deploymentD2jGVWhH2Mn8iUaRC2iRX8TLQV28 isReady/Current/Production and aliases erp.momoshop.mn. Exact12-file static HTTP acceptance PASS; runtimeproduction origin,ai-social andPhase9 binding verified. Five configflags were enabled at2026-12-01T08:59:53.964049Z only after compare-and-swap of the saved snapshot, exact Khoroolol binding,RLS and send-off preconditions. Both send/order flags remain false; backend/global worker/Meta controls unchanged.
+
+Production browser login/recovery navigation PASS without external email. Authenticated production menu session is SKIPPED because no existing production account session was available; no synthetic account/impersonation was created there. Local authenticated CUA19checks and source-identical production policy/static/no-sendchecks are recorded separately. Full database/Authrestore and liveMessengeracceptance are not claimed.
+
+Frontend rollback target retained; five-flag rollback is documented with exacttimestampCAS in docs/two-module-flags-rollback.sql. Production rollback was not executed merely to test the UI release. The isolated frontend restore/hashvalidation PASS establishes the artifact restore path.

@@ -1,0 +1,41 @@
+{
+  "checkedAt": "2026-12-01T09:00:48.944Z",
+  "projectRef": "lxjkkqypiwnnrjmnpick",
+  "organizationId": "6c8017d2-664b-4290-b8e5-c08067e23714",
+  "status": "PASS",
+  "scope": "five existing organization UI/read/draft booleans, no permission grants",
+  "changedRows": 5,
+  "enabledFlags": [
+    "momo_ai_grounded_search",
+    "momo_ai_ui",
+    "social_inbox_ai_draft",
+    "social_inbox_read",
+    "social_inbox_ui"
+  ],
+  "disabledFlags": [
+    "social_inbox_order_create",
+    "social_inbox_reply_send"
+  ],
+  "oldUpdatedAt": "2026-11-30T17:39:39.762991+00:00",
+  "appliedAt": "2026-12-01T08:59:53.964049+00:00",
+  "allSevenPreviouslyFalse": true,
+  "compareAndSwapPreconditionsPassed": true,
+  "requiredRlsEnabled": true,
+  "pageId": "a2aadc9f-f481-4025-96ff-ce57ed9e1668",
+  "externalPageId": "390502957490832",
+  "pageConnectionChanged": false,
+  "productionEdgeControlsChanged": false,
+  "metaOrRenderConfigChanged": false,
+  "schemaChanges": 0,
+  "authChanges": 0,
+  "realMessagesSent": 0,
+  "rollbackScript": "docs/two-module-flags-rollback.sql",
+  "productionRollbackExecuted": false,
+  "postflight": {
+    "reviewFlagsEnabled": 5,
+    "sendAndOrderDisabled": 2,
+    "pageStillDisconnected": true,
+    "rollbackSnapshotMatches": 5,
+    "migrationCount": 28
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "checkedAt": "2026-12-01T08:58:19.835Z",
+  "url": "https://erp.momoshop.mn/#ai-inbox",
+  "deploymentId": "D2jGVWhH2Mn8iUaRC2iRX8TLQV28",
+  "commit": "b4aa0ac517d7bda25aab4462c822d7bb13acd2b9",
+  "checks": [
+    {
+      "name": "Vercel Ready Current Production aliases erp.momoshop.mn",
+      "status": "PASS"
+    },
+    {
+      "name": "Production login and password recovery navigation (no email sent)",
+      "status": "PASS"
+    },
+    {
+      "name": "Production authenticated menu session",
+      "status": "SKIPPED",
+      "reason": "No existing production user session; no synthetic Auth account or impersonation created in production"
+    }
+  ],
+  "localAuthenticatedBrowserEvidence": "two-module-browser.json",
+  "realMetaSends": 0,
+  "productionAuthMutations": 0
+}
