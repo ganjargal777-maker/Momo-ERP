@@ -10,8 +10,18 @@ const PAGE_A='11111111-1111-4111-8111-111111111111',PAGE_B='22222222-2222-4222-8
 // Minimal deterministic DOM implementing the browser interactions this test
 // drives. No network, database, external package, browser account or secret.
 class Element {
-  constructor(document,tag='div',attributes={}){this.document=document;this.tagName=tag;this.attributes=attributes;this.id=attributes.id||'';this.dataset={};for(const[key,value]of Object.entries(attributes))if(key.startsWith('data-'))this.dataset[key.slice(5).replace(/-([a-z])/g,(_,c)=>c.toUpperCase())]=value;this.children=[];this.value='';this.disabled=false;this.hidden=false;this.textContent='';this.classList={toggle(){}};}
-  set innerHTML(value){for(const child of this.children)this.document.remove(child);this.children=[];this.html=value;for(const match of value.matchAll(/<([a-z][a-z0-9-]*)([^>]*)>/gi)){const attributes={};for(const attribute of match[2].matchAll(/([a-z][a-z0-9-]*)(?:="([^"]*)")?/gi))attributes[attribute[1]]=attribute[2]??'';const child=new Element(this.document,match[1],attributes);this.children.push(child);this.document.register(child);}}
+  constructor(document,tag='div',attributes={}){this.document=document;this.tagName=tag;this.attributes=attributes;this.id=attributes.id||'';this.dataset={};for(const[key,value]of Object.entries(attributes))if(key.startsWith('data-'))this.dataset[key.slice(5).replace(/-([a-z])/g,(_,c)=>c.toUpperCase())]=value;this.children=[];this.value='';this.disabled=Object.hasOwn(attributes,'disabled');this.hidden=Object.hasOwn(attributes,'hidden');this.textContent='';this.classList={toggle(){}};}
+  set innerHTML(value){
+    for(const child of this.children)this.document.remove(child);this.children=[];this.html=value;
+    const stack=[this],voidTags=new Set(['input','img','br','hr','meta','link','area','base','embed','source','track','wbr']);
+    for(const match of value.matchAll(/<\/?([a-z][a-z0-9-]*)([^>]*)>/gi)){
+      const tag=match[1].toLowerCase();
+      if(match[0][1]==='/'){for(let i=stack.length-1;i>0;i--)if(stack[i].tagName===tag){stack.length=i;break;}continue;}
+      const attributes={};for(const attribute of match[2].matchAll(/([a-z][a-z0-9-]*)(?:="([^"]*)")?/gi))attributes[attribute[1]]=attribute[2]??'';
+      const child=new Element(this.document,tag,attributes);stack.at(-1).children.push(child);this.document.register(child);
+      if(!voidTags.has(tag)&&!match[0].endsWith('/>'))stack.push(child);
+    }
+  }
   get innerHTML(){return this.html||'';}
   querySelector(selector){return this.querySelectorAll(selector)[0]||null;}
   querySelectorAll(selector){return this.document.match(this.children.flatMap(child=>[child,...child.descendants()]),selector);}
@@ -30,12 +40,16 @@ class Document {
   createElement(tag){return new Element(this,tag);}
 }
 const flush=()=>new Promise(resolve=>setImmediate(resolve));
-async function app({feature=true,online=false,assignment=false,permissions=null,configure=()=>{},localMock=false,uiMode,hostname}={}){
-  const document=new Document(),calls=[],errors=[],records=new Map(),events={},contexts=new Map(),intervals=new Map(),presenceCalls=[],routingCalls=[];let sequence=0,timerSequence=0;
+async function app({feature=true,online=false,assignment=false,permissions=null,configure=()=>{},localMock=false,uiMode,hostname,workspaceLoad,aiHooks={},promptTitle=null}={}){
+  const document=new Document(),aiCalls=[],calls=[],errors=[],records=new Map(),events={},contexts=new Map(),intervals=new Map(),presenceCalls=[],routingCalls=[];let sequence=0,timerSequence=0;
   const workspace={pages:[{id:PAGE_A,name:'Fake A',external_page_id:'12345',is_active:true,access:[]},{id:PAGE_B,name:'Fake B',external_page_id:'67890',is_active:true,access:[]}],teams:[],profiles:[],agents:online?[{id:'u1',status:'online',name:'Fake user',load:0}]:[],conversations:assignment?[{id:'erp-assignment',page_id:PAGE_A,external_conversation_id:'same-context',version:1,...(typeof assignment==='object'?assignment:{})}]:[],saved:[],knowledge:[],flags:{social_inbox_ui:feature,momo_ai_ui:true}};
   configure(workspace);
   class Service {
-    async loadWorkspace(){return workspace;}
+    async loadWorkspace(){if(workspaceLoad)await workspaceLoad();return workspace;}
+    async createThread(title){aiCalls.push({operation:'thread',title});return aiHooks.createThread?aiHooks.createThread(title):{id:'ai-thread-1',title};}
+    async appendMessage(threadId,role,content,sources=[]){aiCalls.push({operation:'message',threadId,role,content});return aiHooks.appendMessage?aiHooks.appendMessage(threadId,role,content,sources):{id:'ai-message-'+aiCalls.length,thread_id:threadId,role,content,sources};}
+    async searchCatalog(query){aiCalls.push({operation:'catalog',query});return aiHooks.searchCatalog?aiHooks.searchCatalog(query):[];}
+    async saveReply(input){aiCalls.push({operation:'save',...input});return aiHooks.saveReply?aiHooks.saveReply(input):{id:'saved-ai-1',...input};}
     async updatePresence(status){presenceCalls.push(status);return{status};}
     async smartAssign(pageId,id){routingCalls.push({operation:'smart',pageId,id});const row={id:'new-assignment',page_id:pageId,external_conversation_id:id,team_id:'primary',assignee_id:'auto-agent',version:1};workspace.conversations.push(row);return row;}
     async updateConversation(row,action,teamId,userId){routingCalls.push({operation:'update',id:row.id,action,teamId,userId});if(['assign','transfer'].includes(action)){row.team_id=teamId;row.assignee_id=userId;}row.version++;return row;}
@@ -56,13 +70,13 @@ async function app({feature=true,online=false,assignment=false,permissions=null,
     }
   }
   const window={__NEXERP_CONFIG__:{uiMode},sessionStorage:{getItem:key=>records.get(key)||null,setItem:(key,value)=>records.set(key,value)},addEventListener:(name,handler)=>{events[name]=handler;},showToast:message=>errors.push(message),nexerpAuth:{profile:{id:'u1',organizationId:'org1'},can:permission=>permissions===null||permissions.includes(permission)}};
-  const sandbox={window,document,location:{hostname:hostname||(localMock?'localhost':'erp.example.invalid'),search:localMock?'?socialMock=1':''},URLSearchParams,crypto:{randomUUID:()=> '00000000-0000-4000-8000-'+String(++sequence).padStart(12,'0')},setTimeout,setInterval:(callback,ms)=>{const id=++timerSequence;intervals.set(id,{callback,ms});return id;},clearInterval:id=>intervals.delete(id),structuredClone,alert:message=>errors.push(message),prompt:()=>null,confirm:()=>false};
+  const sandbox={window,document,location:{hostname:hostname||(localMock?'localhost':'erp.example.invalid'),search:localMock?'?socialMock=1':''},URLSearchParams,crypto:{randomUUID:()=> '00000000-0000-4000-8000-'+String(++sequence).padStart(12,'0')},setTimeout,setInterval:(callback,ms)=>{const id=++timerSequence;intervals.set(id,{callback,ms});return id;},clearInterval:id=>intervals.delete(id),structuredClone,alert:message=>errors.push(message),prompt:()=>promptTitle,confirm:()=>false};
   runInNewContext(serviceScript,sandbox);
   const Session=window.MomoSocialInboxSession;
   window.MomoSocialInboxSession=class extends Session {pollReply(id,options){return super.pollReply(id,{...options,delayMs:0});}};
   window.MomoSocialService=Service;
   runInNewContext(uiScript,sandbox);await flush();
-  return{document,calls,errors,events,contexts,records,workspace,intervals,presenceCalls,routingCalls};
+  return{document,aiCalls,calls,errors,events,contexts,records,workspace,intervals,presenceCalls,routingCalls,auth:window.nexerpAuth,replaceAuth:value=>{window.nexerpAuth=value;}};
 }
 
 test('UI never calls social Edge until an explicit ERP Page is selected, then scopes list/detail and clears old thread',async()=>{
@@ -244,4 +258,66 @@ test('production review UI never displays server mock fixtures or calls disconne
     assert.equal(calls.length,disconnected?0:1);
     assert.match(document.querySelector('#inbox-status').textContent,/бодит|Бодит/);
   }
+});
+
+
+const deferred=()=>{let resolve,reject;const promise=new Promise((yes,no)=>{resolve=yes;reject=no;});return{promise,resolve,reject};};
+const aiSubmit=(fixture,text)=>fixture.document.querySelector('#ai-form').onsubmit({preventDefault(){},currentTarget:{elements:{query:{value:text}},reset(){}}});
+const aiInputs=fixture=>{const controls=fixture.document.querySelector('#ai-form').querySelectorAll('input,button');assert.equal(controls.length,2,'Composer assertions must cover the real nested input and button');return controls;};
+
+test('AI composer stays disabled while workspace authorization is pending and after load failure',async()=>{
+  const waiting=deferred();const fixture=await app({workspaceLoad:()=>waiting.promise});
+  assert.ok(aiInputs(fixture).every(input=>input.disabled));
+  await aiSubmit(fixture,'before authorization');assert.equal(fixture.aiCalls.length,0);
+  waiting.reject(new Error('Synthetic workspace unavailable'));await flush();
+  assert.ok(aiInputs(fixture).every(input=>input.disabled));assert.equal(fixture.document.querySelector('#save-ai').disabled,true);
+  await aiSubmit(fixture,'after failure');assert.equal(fixture.aiCalls.length,0);
+  assert.match(fixture.document.querySelector('#ai-mode').textContent,/ачаалсангүй/);
+});
+
+test('AI serializes concurrent submissions into one thread and one transcript pair',async()=>{
+  const created=deferred();const fixture=await app({aiHooks:{createThread:()=>created.promise}});
+  const first=aiSubmit(fixture,'First synthetic query');await flush();
+  const second=aiSubmit(fixture,'Concurrent synthetic query');await flush();
+  assert.ok(aiInputs(fixture).every(input=>input.disabled));
+  assert.equal(fixture.aiCalls.filter(call=>call.operation==='thread').length,1);
+  created.resolve({id:'created-thread'});await Promise.all([first,second]);
+  assert.deepEqual(fixture.aiCalls.filter(call=>call.operation==='message').map(call=>[call.threadId,call.role]),[['created-thread','user'],['created-thread','assistant']]);
+  assert.ok(aiInputs(fixture).every(input=>!input.disabled));assert.equal(fixture.document.querySelector('#save-ai').disabled,false);
+});
+
+test('a new AI request invalidates the old save target and failed request recovers only authorized input',async()=>{
+  let pending=null;const fixture=await app({promptTitle:'Synthetic saved answer',aiHooks:{searchCatalog:()=>pending?pending.promise:[]}});
+  await aiSubmit(fixture,'Successful synthetic query');assert.equal(fixture.document.querySelector('#save-ai').disabled,false);
+  pending=deferred();const failed=aiSubmit(fixture,'New synthetic query');await flush();
+  assert.equal(fixture.document.querySelector('#save-ai').disabled,true);
+  pending.reject(new Error('Synthetic catalog unavailable'));await failed;
+  assert.ok(aiInputs(fixture).every(input=>!input.disabled));assert.equal(fixture.document.querySelector('#save-ai').disabled,true);
+  await fixture.document.querySelector('#save-ai').onclick();assert.equal(fixture.aiCalls.filter(call=>call.operation==='save').length,0);
+  pending=null;await aiSubmit(fixture,'Retry after explicit user action');assert.equal(fixture.aiCalls.filter(call=>call.operation==='thread').length,1);assert.equal(fixture.document.querySelector('#save-ai').disabled,false);
+});
+
+test('revoked AI grant during a pending failure cannot re-enable composer or save the previous response',async()=>{
+  const grants=['ai_assistant.use','social_inbox.read'];const pending=deferred();const fixture=await app({permissions:grants,aiHooks:{searchCatalog:()=>pending.promise}});
+  const request=aiSubmit(fixture,'Synthetic query');await flush();grants.splice(grants.indexOf('ai_assistant.use'),1);
+  pending.reject(new Error('Synthetic request failed'));await request;
+  assert.ok(aiInputs(fixture).every(input=>input.disabled));assert.equal(fixture.document.querySelector('#save-ai').disabled,true);
+  assert.equal(fixture.aiCalls.filter(call=>call.operation==='message'&&call.role==='assistant').length,0);
+});
+
+
+test('confirmed workspace flags enable composer after a delayed real authorization result',async()=>{
+  const waiting=deferred(),fixture=await app({workspaceLoad:()=>waiting.promise});assert.ok(aiInputs(fixture).every(input=>input.disabled));
+  waiting.resolve();await flush();assert.ok(aiInputs(fixture).every(input=>!input.disabled));
+  await aiSubmit(fixture,'Authorized synthetic query');assert.equal(fixture.aiCalls.filter(call=>call.operation==='message').length,2);
+});
+
+test('a late catalog response from a replaced actor cannot render or persist an assistant answer',async()=>{
+  const pending=deferred(),fixture=await app({aiHooks:{searchCatalog:()=>pending.promise}});
+  const request=aiSubmit(fixture,'Previous actor synthetic query');await flush();
+  fixture.replaceAuth({...fixture.auth,profile:{...fixture.auth.profile,id:'new-actor'}});
+  pending.resolve([{id:'synthetic-product',sku:'SYNTHETIC-1',name:'Previous actor private fixture',sale_price:10,verifiedQuantity:3}]);await request;
+  assert.equal(fixture.aiCalls.filter(call=>call.operation==='message'&&call.role==='assistant').length,0);
+  assert.ok(aiInputs(fixture).every(input=>input.disabled));assert.equal(fixture.document.querySelector('#save-ai').disabled,true);
+  assert.equal(fixture.document.querySelector('#ai-log').children.some(element=>element.textContent.includes('Previous actor private fixture')),false);
 });

@@ -54,7 +54,9 @@ try {
   stack=await startBrowserStack({dockerBin,uiOrigin});
   publicConfig={url:stack.apiUrl,publishableKey:stack.publicKey,uiMode:'ai-social'};
   database=new pg.Client({connectionString:stack.dbUrl});await database.connect();
-  const skip=new Set(['202609170003_bootstrap_momo_erp.sql','202609180001_verify_admin_auth_rls.sql','202609180002_set_admin_first_name.sql']);
+  // A real-Page bootstrap belongs to its separately reviewed production flow,
+  // not an empty synthetic schema before this harness creates its actors.
+  const skip=new Set(['202609170003_bootstrap_momo_erp.sql','202609180001_verify_admin_auth_rls.sql','202609180002_set_admin_first_name.sql','202612010002_bootstrap_khoroolol_social.sql']);
   const migrations=(await readdir(join(root,'supabase/migrations'))).filter(f=>f.endsWith('.sql')&&!skip.has(f)).sort();
   for(const file of migrations){await database.query('BEGIN');try{await database.query(await readFile(join(root,'supabase/migrations',file),'utf8'));await database.query('COMMIT');}catch(e){await database.query('ROLLBACK');throw Object.assign(new Error('Local migration failed: '+file),{code:e.code});}}
   const org=randomUUID(), role=randomUUID(), limitedRole=randomUUID();

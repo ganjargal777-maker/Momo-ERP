@@ -1,0 +1,64 @@
+{
+  "checkedAt": "2026-12-01T17:05:12.761Z",
+  "currentWorkspace": "My Workspace",
+  "productionService": {
+    "id": "srv-dc3vjhh7lnhs73evi2sg",
+    "dashboardAccess": "DENIED",
+    "publicHealth": 200,
+    "configurationVerified": false
+  },
+  "originalSandbox": {
+    "id": "srv-dc42pjl9el5s73a2d890",
+    "liveCommit": "0c0d82cdd93205be204430e8b7a56ac45602fa73",
+    "plan": "Free",
+    "configurationChanged": false
+  },
+  "phase6cSandbox": {
+    "id": "srv-dc6iamlg1s2s73cm0800",
+    "liveCommit": "e8989528b9423a7cb563f5dfe714077cea05c533",
+    "plan": "Free",
+    "flags": [
+      {
+        "key": "AUTO_REPLY",
+        "value": [
+          "false"
+        ]
+      },
+      {
+        "key": "BOT_MODE",
+        "value": [
+          "demo"
+        ]
+      },
+      {
+        "key": "ERP_SEND_ENABLED",
+        "value": [
+          "false"
+        ]
+      },
+      {
+        "key": "PHASE9_ENABLED",
+        "value": [
+          "true"
+        ]
+      },
+      {
+        "key": "PHASE9_SEND_ENABLED",
+        "value": [
+          "false"
+        ]
+      },
+      {
+        "key": "PHASE9_WORKER_ENABLED",
+        "value": [
+          "false"
+        ]
+      }
+    ],
+    "configurationChanged": false
+  },
+  "paidActions": 0,
+  "deploysTriggered": 0,
+  "credentialValuesRead": 0,
+  "nonsecretFlagValuesRead": 6
+}
