@@ -17,7 +17,8 @@ begin
   join public.roles r on r.id = ur.role_id and r.organization_id = p.organization_id
   where p.status::text = 'active' and lower(r.name) = 'admin';
 
-  if cardinality(admin_ids) <> 1 or cardinality(organization_ids) <> 1 then
+  if coalesce(cardinality(admin_ids), 0) <> 1
+    or coalesce(cardinality(organization_ids), 0) <> 1 then
     raise exception 'Expected exactly one active bootstrap Admin and organization';
   end if;
   target_admin := admin_ids[1];

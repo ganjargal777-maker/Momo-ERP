@@ -1,0 +1,57 @@
+{
+  "status": "PASS",
+  "validatedAt": "2026-12-02T02:06:36+08:00",
+  "projectRef": "lxjkkqypiwnnrjmnpick",
+  "sourceCommit": "136c68c2a6e0ec6f7e0d1216f784aea9f7c9190b",
+  "productionWrites": 0,
+  "backupCustody": "protected temporary directory outside Git worktree",
+  "restoreTarget": "ephemeral isolated PostgreSQL 17.6.1.166",
+  "restoredPublicTables": 33,
+  "restoredMigrationCount": 30,
+  "restoredAuthTables": 26,
+  "restoredAuthRows": 49,
+  "profileAuthIdentitiesMatched": 4,
+  "pendingMigrationsRollbackRehearsed": 2,
+  "pendingMigrationsAppliedToRestore": 2,
+  "preservedBusinessTables": 26,
+  "rollbackDatabaseRestored": true,
+  "productionMigrationApplied": false,
+  "semanticMigrationEquivalents": [
+    {
+      "local": "202612010002_bootstrap_khoroolol_social.sql",
+      "remoteVersion": "20261130183911",
+      "remoteName": "bootstrap_khoroolol_social"
+    },
+    {
+      "local": "202612010003_enable_bot_nonce_rls.sql",
+      "remoteVersion": "20261201092645",
+      "remoteName": "enable_bot_nonce_rls"
+    }
+  ],
+  "nonceLedgerSecurity": {
+    "rlsEnabled": true,
+    "anonHasDml": false,
+    "authenticatedHasDml": false,
+    "serviceRoleHasDml": false
+  },
+  "backupHashes": {
+    "schema.sql": "cf37f423833678eb902c08904e50de0a2311cdd6e27e2545f650c4dc4ef3759d",
+    "public_data.sql": "660277026c8b9b975dc69a00a45f8db91f577a608978fbaaf4c00081656e19e6",
+    "history_schema.sql": "ae56295c7e66a8b46ab50df6f00cf57f7866f2478a17fbe3910d9def39e836ab",
+    "history_data.sql": "5ac626816d3289812cedc490050bba6a9ac9b8c83983a72e97e9f3042de768a9",
+    "auth_schema.sql": "cd22d2f3777a8f7d29cc1d86b644b6196a11b76a8d5946d139ae01193fd36973",
+    "auth_data.sql": "2e5d91eb9bffa59e958b5b4b881566e3d1f742519006d3b53d7c93838e1f486e"
+  },
+  "regression": {
+    "unitIntegration": { "pass": 193, "fail": 0, "skipped": 2 },
+    "postgresqlRlsConcurrency": { "pass": 261, "fail": 0, "skipped": 2 },
+    "productionBoundBuild": "PASS",
+    "syntax": "PASS",
+    "diffCheck": "PASS"
+  },
+  "notes": [
+    "Auth secrets and user rows were restored only inside the ephemeral database and were not printed or committed.",
+    "The identity-specific Khoroolol bootstrap is validated against the protected production backup, not a schema-only synthetic cluster.",
+    "No production migration was replayed because both local migration effects already exist remotely under hosted ledger versions."
+  ]
+}

@@ -62,7 +62,9 @@ test('isolated PostgreSQL: RLS, primary/backup routing and concurrent assignment
     t.diagnostic('Real database: PostgreSQL '+serverVersion+'; fresh '+(dockerBin?'Docker':'native')+' loopback-only cluster.');
     await admin.query('CREATE PUBLICATION supabase_realtime');
     await admin.query("CREATE ROLE anon NOLOGIN; CREATE ROLE authenticated NOLOGIN; CREATE ROLE service_role NOLOGIN BYPASSRLS; CREATE SCHEMA auth; CREATE TABLE auth.users(id uuid PRIMARY KEY,email text,raw_user_meta_data jsonb DEFAULT '{}'::jsonb,raw_app_meta_data jsonb DEFAULT '{}'::jsonb,email_confirmed_at timestamptz,created_at timestamptz DEFAULT now()); CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$ SELECT coalesce(nullif(current_setting('request.jwt.claim.sub',true),''),nullif(current_setting('request.jwt.claims',true),'')::jsonb->>'sub')::uuid $$; GRANT USAGE ON SCHEMA auth TO authenticated,anon; GRANT EXECUTE ON FUNCTION auth.uid() TO authenticated,anon;");
-    const skip=new Set(['202609170003_bootstrap_momo_erp.sql','202609180001_verify_admin_auth_rls.sql','202609180002_set_admin_first_name.sql']);
+    // Identity-specific bootstrap migrations are validated against the protected
+    // production logical backup, not a schema-only cluster with no real Admin.
+    const skip=new Set(['202609170003_bootstrap_momo_erp.sql','202609180001_verify_admin_auth_rls.sql','202609180002_set_admin_first_name.sql','202612010002_bootstrap_khoroolol_social.sql']);
     const migrationDirectory=join(erpRoot,'supabase','migrations');
     const files=(await readdir(migrationDirectory)).filter(f=>f.endsWith('.sql')&&!skip.has(f)&&!(alignmentSql&&f.endsWith('_social_contract_alignment.sql'))).sort();
     for(const file of files){
