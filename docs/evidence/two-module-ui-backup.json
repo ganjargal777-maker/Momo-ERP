@@ -1,0 +1,48 @@
+{
+  "scope": "frontend-only",
+  "databaseBackup": false,
+  "authBackup": false,
+  "startedAt": "2026-12-01T08:35:23.970Z",
+  "baselineCommit": "9893185b8cc9563d34b24af220dad4933cc2069c",
+  "productionOrigin": "https://erp.momoshop.mn",
+  "previousDeploymentOrigin": "https://momo-15urd9pjl-momoshop1.vercel.app",
+  "previousDeploymentId": "JujZefmHFdnVdhcPkpsoRD2vebiQ",
+  "projectRef": "lxjkkqypiwnnrjmnpick",
+  "checks": [
+    {
+      "name": "baseline_public_allowlist",
+      "status": "PASS",
+      "files": 11,
+      "excludedLegacyCatalogs": true
+    },
+    {
+      "name": "production_static_snapshot_matches_baseline",
+      "status": "PASS",
+      "files": 11,
+      "runtimeProjectBinding": "lxjkkqypiwnnrjmnpick"
+    },
+    {
+      "name": "isolated_frontend_restore_matches_manifest",
+      "status": "PASS",
+      "files": 11
+    },
+    {
+      "name": "restored_runtime_stays_bound_to_reviewed_project",
+      "status": "PASS"
+    },
+    {
+      "name": "immutable_previous_deployment_matches_snapshot",
+      "status": "BLOCKED",
+      "reason": "The immutable deployment is access-protected. Validate through an authorized Vercel session; this script does not bypass deployment protection."
+    },
+    {
+      "name": "owned_isolated_restore_cleanup",
+      "status": "PASS"
+    }
+  ],
+  "status": "BLOCKED",
+  "snapshotDirectory": "C:\\Users\\begii\\.codex\\visualizations\\2026\\11\\25\\01a2119d-cbed-7211-8706-3306ae25bb07\\two-module-erp-20261201\\production-ui-backup\\07574de2-591b-426e-bf83-b6a9f7b2add6",
+  "manifestSha256": "dbe5275fae24bd1932ceb00b9ed884f9ad619d29b7920f658df0cc847ac1925c",
+  "frontendBackupRestore": "PASS",
+  "finishedAt": "2026-12-01T08:35:26.320Z"
+}

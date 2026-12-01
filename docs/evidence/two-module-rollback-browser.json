@@ -1,0 +1,12 @@
+{
+  "checkedAt": "2026-12-01T08:42:26.184Z",
+  "status": "PASS",
+  "scope": "frontend rollback target only",
+  "previousDeploymentId": "JujZefmHFdnVdhcPkpsoRD2vebiQ",
+  "baselineCommit": "9893185b8cc9563d34b24af220dad4933cc2069c",
+  "authorizedImmutablePage": "https://momo-15urd9pjl-momoshop1.vercel.app/",
+  "loginFormVisible": true,
+  "vercelDeploymentReadyAndCurrentPreviouslyObserved": true,
+  "rawUnauthenticatedHttpProtectionBypassed": false,
+  "databaseAuthRestoreClaimed": false
+}
