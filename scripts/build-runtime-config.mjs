@@ -54,11 +54,17 @@ export function resolveRuntimeConfig(env = {}, localEnv = {}) {
   if (expected && (!/^[a-z0-9]{20}$/u.test(expected) || url.hostname !== `${expected}.supabase.co`)) {
     throw new Error('Supabase URL does not match the explicitly expected project.');
   }
-  const uiMode=env.MOMO_UI_MODE??localEnv.MOMO_UI_MODE??'ai-social';
+  // The production Vercel project may safely default to the complete ERP only
+  // when its public client is bound to the approved production Supabase
+  // origin. Explicit environment values always win, preserving an immediate
+  // ai-social rollback without a code change.
+  const productionOrigin = 'https://lxjkkqypiwnnrjmnpick.supabase.co';
+  const vercelProductionRollout = env.VERCEL === '1' && url.origin === productionOrigin;
+  const uiMode=env.MOMO_UI_MODE??localEnv.MOMO_UI_MODE??(vercelProductionRollout?'full':'ai-social');
   if(!['ai-social','full'].includes(uiMode))throw new Error('MOMO_UI_MODE must be ai-social or full.');
   const phase9Origins = new Set(['https://mmvmvweitrhlgqtjadaz.supabase.co', 'https://lxjkkqypiwnnrjmnpick.supabase.co']);
   const phase9 = env.MOMO_PHASE9_MESSAGING_ENABLED ?? localEnv.MOMO_PHASE9_MESSAGING_ENABLED
-    ?? (uiMode === 'ai-social' && phase9Origins.has(url.origin) ? 'true' : 'false');
+    ?? ((uiMode === 'ai-social' || vercelProductionRollout) && phase9Origins.has(url.origin) ? 'true' : 'false');
   if (!['true','false'].includes(phase9)) throw new Error('MOMO_PHASE9_MESSAGING_ENABLED must be true or false.');
   if (phase9 === 'true' && !phase9Origins.has(url.origin)) {
     throw new Error('Phase9 review requires an explicitly approved Supabase project.');

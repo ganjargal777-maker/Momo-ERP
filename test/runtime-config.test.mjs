@@ -36,6 +36,25 @@ test('two-module release is default and full-mode rollback is explicit', () => {
   assert.throws(() => resolveRuntimeConfig(settings({ MOMO_UI_MODE: 'unsafe' })), /MOMO_UI_MODE/);
 });
 
+test('Vercel production project defaults to full ERP with an explicit rollback override', () => {
+  const production = settings({
+    VITE_SUPABASE_URL: 'https://lxjkkqypiwnnrjmnpick.supabase.co',
+    VERCEL: '1',
+  });
+  assert.deepEqual(resolveRuntimeConfig(production), {
+    url: production.VITE_SUPABASE_URL,
+    publishableKey: KEY,
+    uiMode: 'full',
+    phase9Messaging: true,
+  });
+  assert.deepEqual(resolveRuntimeConfig({ ...production, MOMO_UI_MODE: 'ai-social', MOMO_PHASE9_MESSAGING_ENABLED: 'false' }), {
+    url: production.VITE_SUPABASE_URL,
+    publishableKey: KEY,
+    uiMode: 'ai-social',
+  });
+  assert.equal(resolveRuntimeConfig(settings({ VERCEL: '1' })).uiMode, 'ai-social');
+});
+
 test('runtime configuration rejects missing, malformed, redirected or insecure URL configuration', () => {
   assert.throws(() => resolveRuntimeConfig({}), /required/);
   for (const value of ['http://erp.example.invalid', URL + '/rest/v1', URL + '?key=unsafe', URL + '#fragment',
