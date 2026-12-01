@@ -1,0 +1,267 @@
+{
+  "schemaVersion": 1,
+  "scope": "HOSTED_READ_ONLY_AUTH_RLS_PAGE_AND_EXISTING_INBOX",
+  "projectRef": "mmvmvweitrhlgqtjadaz",
+  "startedAt": "2026-12-01T08:51:39.947Z",
+  "checks": [
+    {
+      "name": "Hosted individual JWT and active organization: primary",
+      "status": "PASS",
+      "requiredForSelectedAdapter": true,
+      "details": {
+        "getUser": 200,
+        "profile": 200,
+        "individualJwt": true
+      }
+    },
+    {
+      "name": "Hosted individual JWT and active organization: backup",
+      "status": "PASS",
+      "requiredForSelectedAdapter": true,
+      "details": {
+        "getUser": 200,
+        "profile": 200,
+        "individualJwt": true
+      }
+    },
+    {
+      "name": "Hosted individual JWT and active organization: reader",
+      "status": "PASS",
+      "requiredForSelectedAdapter": true,
+      "details": {
+        "getUser": 200,
+        "profile": 200,
+        "individualJwt": true
+      }
+    },
+    {
+      "name": "Hosted individual JWT and active organization: foreign",
+      "status": "PASS",
+      "requiredForSelectedAdapter": true,
+      "details": {
+        "getUser": 200,
+        "profile": 200,
+        "individualJwt": true
+      }
+    },
+    {
+      "name": "Organization-scoped safe Page registry RPC",
+      "status": "PASS",
+      "requiredForSelectedAdapter": true,
+      "details": {
+        "actors": 4,
+        "safeColumns": true
+      }
+    },
+    {
+      "name": "Current UI/read/draft feature flags stay organization-scoped with send disabled",
+      "status": "PASS",
+      "requiredForSelectedAdapter": true,
+      "details": {
+        "ui": true,
+        "inboxRead": true,
+        "draft": true,
+        "send": false,
+        "orderCreate": false,
+        "orderCreateFlagPresent": false,
+        "missingFlagsDefaultDeny": true
+      }
+    },
+    {
+      "name": "Anonymous table and Page-registry access is denied",
+      "status": "PASS",
+      "requiredForSelectedAdapter": true,
+      "details": {
+        "tableStatus": 401,
+        "registryStatus": 401,
+        "edgeStatus": 401
+      }
+    },
+    {
+      "name": "Cross-organization profile and Page data remain invisible",
+      "status": "PASS",
+      "requiredForSelectedAdapter": true,
+      "details": {
+        "foreignProfileRows": 0,
+        "foreignPageRows": 0
+      }
+    },
+    {
+      "name": "Primary/backup team and explicit Page read-only rights",
+      "status": "PASS",
+      "requiredForSelectedAdapter": true,
+      "details": {
+        "decisions": 8
+      }
+    },
+    {
+      "name": "Actual hosted Inbox list preserves Page binding: primary/A",
+      "status": "PASS",
+      "requiredForSelectedAdapter": true,
+      "details": {
+        "httpStatus": 200,
+        "itemCount": 5
+      }
+    },
+    {
+      "name": "Actual hosted Inbox list preserves Page binding: primary/C",
+      "status": "PASS",
+      "requiredForSelectedAdapter": true,
+      "details": {
+        "httpStatus": 200,
+        "itemCount": 5
+      }
+    },
+    {
+      "name": "Actual hosted Inbox list preserves Page binding: backup/A",
+      "status": "PASS",
+      "requiredForSelectedAdapter": true,
+      "details": {
+        "httpStatus": 200,
+        "itemCount": 5
+      }
+    },
+    {
+      "name": "Actual hosted Inbox list preserves Page binding: reader/A",
+      "status": "PASS",
+      "requiredForSelectedAdapter": true,
+      "details": {
+        "httpStatus": 200,
+        "itemCount": 5
+      }
+    },
+    {
+      "name": "Actual hosted Inbox list preserves Page binding: foreign/B",
+      "status": "PASS",
+      "requiredForSelectedAdapter": true,
+      "details": {
+        "httpStatus": 200,
+        "itemCount": 3
+      }
+    },
+    {
+      "name": "Hosted Edge rejects unauthorized other-team and other-organization Page reads",
+      "status": "PASS",
+      "requiredForSelectedAdapter": true,
+      "details": {
+        "otherTeam": 403,
+        "otherOrganization": 403
+      }
+    },
+    {
+      "name": "Actual hosted existing conversation detail and message history",
+      "status": "PASS",
+      "requiredForSelectedAdapter": true,
+      "details": {
+        "detailStatus": 200,
+        "historyStatus": 200,
+        "messageCount": 1
+      }
+    },
+    {
+      "name": "Hosted Page settings retain automatic Messenger/comment sending disabled",
+      "status": "PASS",
+      "requiredForSelectedAdapter": true,
+      "details": {
+        "autoSendMessenger": false,
+        "autoSendComments": false
+      }
+    },
+    {
+      "name": "Actual current frontend Phase9 adapter maps read actions over hosted employee JWT",
+      "status": "PASS",
+      "requiredForSelectedAdapter": true,
+      "details": {
+        "adapter": "phase9",
+        "source": "current dist/social-service.js",
+        "actualHostedReadActions": [
+          "capabilities",
+          "list",
+          "detail",
+          "history",
+          "settings"
+        ],
+        "readHttpRequests": 5,
+        "crossPageDenied": true,
+        "sendGuardNetworkRequests": 0,
+        "sessionSendGuardNetworkRequests": 0
+      }
+    },
+    {
+      "name": "Phase9 capabilities endpoint",
+      "status": "SKIPPED",
+      "reason": "not_in_actual_contract_settings_checked_instead"
+    },
+    {
+      "name": "Legacy UI social-integration read-only capabilities/list mapping",
+      "status": "BLOCKED",
+      "requiredForSelectedAdapter": false,
+      "reason": "legacy_capabilities_503_mock_not_configured"
+    },
+    {
+      "name": "Close only this synthetic acceptance Auth session: primary",
+      "status": "PASS",
+      "requiredForSelectedAdapter": true,
+      "details": {
+        "status": 204
+      }
+    },
+    {
+      "name": "Close only this synthetic acceptance Auth session: backup",
+      "status": "PASS",
+      "requiredForSelectedAdapter": true,
+      "details": {
+        "status": 204
+      }
+    },
+    {
+      "name": "Close only this synthetic acceptance Auth session: reader",
+      "status": "PASS",
+      "requiredForSelectedAdapter": true,
+      "details": {
+        "status": 204
+      }
+    },
+    {
+      "name": "Close only this synthetic acceptance Auth session: foreign",
+      "status": "PASS",
+      "requiredForSelectedAdapter": true,
+      "details": {
+        "status": 204
+      }
+    }
+  ],
+  "networkRequests": 51,
+  "productionRequests": 0,
+  "productionWrites": 0,
+  "realMetaSends": 0,
+  "fixtureMutations": 0,
+  "credentialSource": "owner-only local synthetic sandbox files",
+  "authentication": "public anon key plus current individual employee JWT; service role not used",
+  "releaseSelectedAdapter": "phase9",
+  "selectedAdapterStatus": "PASS",
+  "notes": [
+    "Ordinary password sign-in/logout affects only the dedicated synthetic Auth sessions.",
+    "Read endpoints may append their normal server-side security audit records.",
+    "No suggest/edit/approve/send/enqueue/worker/configuration endpoint is invoked.",
+    "This is HTTP integration evidence, independent of localhost browser mock UI evidence.",
+    "The current frontend service executes in a VM with a thin SDK invoke transport over actual HTTPS/JWT; UI DOM is not claimed.",
+    "The optional unconfigured generic-v1 adapter is outside the selected Phase9 release contract."
+  ],
+  "blockers": [
+    {
+      "name": "Legacy UI social-integration read-only capabilities/list mapping",
+      "reason": "legacy_capabilities_503_mock_not_configured",
+      "requiredForSelectedAdapter": false
+    }
+  ],
+  "frontendServiceSha256": "47b9984e00fdbd6896d25d1fdd081899a1df3f4b3b6ad695f3149d6fcea49cd8",
+  "finishedAt": "2026-12-01T08:51:55.921Z",
+  "counts": {
+    "pass": 22,
+    "fail": 0,
+    "skipped": 1,
+    "blocked": 1
+  },
+  "status": "PARTIAL"
+}

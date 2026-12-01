@@ -1,0 +1,15 @@
+(() => {
+  const permissions = Object.freeze({dashboard:['dashboard.view'],leads:['leads.read'],orders:['orders.read'],delivery:['deliveries.read'],products:['products.read'],warehouse:['inventory.read'],finance:['finance.view'],reports:['reports.view'],customers:['orders.read','leads.read'],settings:['users.read','users.manage','settings.manage'],'ai-assistant':['ai_assistant.use'],'ai-inbox':['social_inbox.read']});
+  window.MomoNavigationPolicy = {
+    create({mode='full',can=()=>false,localMock=false}={}) {
+      if(!['full','ai-social'].includes(mode))throw new Error('Unknown ERP UI mode.');
+      const active=new Set(['ai-assistant','ai-inbox']);
+      const comingSoon=view=>mode==='ai-social'&&Object.hasOwn(permissions,view)&&!active.has(view);
+      const allowed=view=>Object.hasOwn(permissions,view)&&!comingSoon(view)&&((localMock&&active.has(view))||permissions[view].some(can));
+      const initial=requested=>mode==='ai-social'
+        ? ['ai-inbox','ai-assistant'].find(allowed)||null
+        : allowed(requested)?requested:Object.keys(permissions).find(allowed)||null;
+      return Object.freeze({mode,comingSoon,allowed,initial});
+    }
+  };
+})();

@@ -17,7 +17,7 @@ const legacy = (claims = {}) => [
 const settings = extra => ({ VITE_SUPABASE_URL: URL, VITE_SUPABASE_PUBLISHABLE_KEY: KEY, ...extra });
 
 test('runtime configuration accepts public publishable/anon keys and canonical HTTPS origins', () => {
-  assert.deepEqual(resolveRuntimeConfig(settings()), { url: URL, publishableKey: KEY });
+  assert.deepEqual(resolveRuntimeConfig(settings()), { url: URL, publishableKey: KEY, uiMode: 'ai-social' });
   assert.equal(resolveRuntimeConfig(settings({ VITE_SUPABASE_URL: URL + '/', VITE_SUPABASE_PUBLISHABLE_KEY: legacy() })).url, URL);
   assert.equal(resolveRuntimeConfig(settings({ VITE_SUPABASE_URL: 'http://127.0.0.1:54321', VITE_SUPABASE_PUBLISHABLE_KEY: legacy() })).url, 'http://127.0.0.1:54321');
 });
@@ -25,9 +25,15 @@ test('runtime configuration accepts public publishable/anon keys and canonical H
 test('Vercel public aliases work and runtime values override local configuration', () => {
   const alternate = { NEXT_PUBLIC_SUPABASE_URL: URL, NEXT_PUBLIC_SUPABASE_ANON_KEY: legacy() };
   assert.equal(resolveRuntimeConfig(alternate).publishableKey, legacy());
-  assert.deepEqual(resolveRuntimeConfig(settings(), { VITE_SUPABASE_URL: 'https://other.example.invalid', VITE_SUPABASE_PUBLISHABLE_KEY: 'stale-local-value' }), { url: URL, publishableKey: KEY });
+  assert.deepEqual(resolveRuntimeConfig(settings(), { VITE_SUPABASE_URL: 'https://other.example.invalid', VITE_SUPABASE_PUBLISHABLE_KEY: 'stale-local-value' }), { url: URL, publishableKey: KEY, uiMode: 'ai-social' });
   assert.throws(() => resolveRuntimeConfig(settings({ NEXT_PUBLIC_SUPABASE_URL: 'https://stale.example.invalid' })), /Conflicting/);
   assert.throws(() => resolveRuntimeConfig(settings({ NEXT_PUBLIC_SUPABASE_ANON_KEY: legacy() })), /Conflicting/);
+});
+
+test('two-module release is default and full-mode rollback is explicit', () => {
+  assert.equal(resolveRuntimeConfig(settings()).uiMode, 'ai-social');
+  assert.equal(resolveRuntimeConfig(settings({ MOMO_UI_MODE: 'full' })).uiMode, 'full');
+  assert.throws(() => resolveRuntimeConfig(settings({ MOMO_UI_MODE: 'unsafe' })), /MOMO_UI_MODE/);
 });
 
 test('runtime configuration rejects missing, malformed, redirected or insecure URL configuration', () => {
@@ -88,4 +94,20 @@ test('source Auth redirect allowlist admits the exact frontend recovery URL whil
     assert.ok(!value.includes('*') && !target.username && !target.password);
     assert.ok(target.origin === siteUrl || target.origin === 'http://localhost:4173');
   }
+});
+
+
+test('Phase9 review adapter is bound to the approved projects and cannot enable sending or expand project access',()=>{
+  for(const ref of ['mmvmvweitrhlgqtjadaz','lxjkkqypiwnnrjmnpick']){
+    const config=resolveRuntimeConfig(settings({VITE_SUPABASE_URL:'https://'+ref+'.supabase.co'}));
+    assert.equal(config.phase9Messaging,true);assert.equal(config.uiMode,'ai-social');
+    assert.equal(Object.hasOwn(config,'send'),false);
+    const rollback=resolveRuntimeConfig(settings({VITE_SUPABASE_URL:'https://'+ref+'.supabase.co',MOMO_UI_MODE:'full'}));
+    assert.equal(Object.hasOwn(rollback,'phase9Messaging'),false);
+    const legacy=resolveRuntimeConfig(settings({VITE_SUPABASE_URL:'https://'+ref+'.supabase.co',MOMO_PHASE9_MESSAGING_ENABLED:'false'}));
+    assert.equal(Object.hasOwn(legacy,'phase9Messaging'),false);
+  }
+  assert.throws(()=>resolveRuntimeConfig(settings({MOMO_PHASE9_MESSAGING_ENABLED:'true'})),/approved Supabase/);
+  assert.throws(()=>resolveRuntimeConfig(settings({VITE_SUPABASE_URL:'https://lxjkkqypiwnnrjmnpick.supabase.co',MOMO_UI_MODE:'full',MOMO_PHASE9_MESSAGING_ENABLED:'true'})),/two-module/);
+  assert.throws(()=>resolveRuntimeConfig(settings({MOMO_PHASE9_MESSAGING_ENABLED:'yes'})),/true or false/);
 });

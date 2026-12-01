@@ -1,0 +1,84 @@
+{
+  "checkedAt": "2026-12-01T08:36:10.861Z",
+  "scope": "local real GoTrue/PostgREST/PG15; explicit localhost-only Inbox mock",
+  "realMetaSends": 0,
+  "productionDataWrites": 0,
+  "checks": [
+    {
+      "name": "Login defaults to Inbox despite bookmarked Orders",
+      "status": "PASS"
+    },
+    {
+      "name": "Exactly ten inactive business menus are marked Soon",
+      "status": "PASS"
+    },
+    {
+      "name": "dashboard is preserved but cannot open",
+      "status": "PASS"
+    },
+    {
+      "name": "leads is preserved but cannot open",
+      "status": "PASS"
+    },
+    {
+      "name": "orders is preserved but cannot open",
+      "status": "PASS"
+    },
+    {
+      "name": "delivery is preserved but cannot open",
+      "status": "PASS"
+    },
+    {
+      "name": "products is preserved but cannot open",
+      "status": "PASS"
+    },
+    {
+      "name": "warehouse is preserved but cannot open",
+      "status": "PASS"
+    },
+    {
+      "name": "finance is preserved but cannot open",
+      "status": "PASS"
+    },
+    {
+      "name": "reports is preserved but cannot open",
+      "status": "PASS"
+    },
+    {
+      "name": "customers is preserved but cannot open",
+      "status": "PASS"
+    },
+    {
+      "name": "settings is preserved but cannot open",
+      "status": "PASS"
+    },
+    {
+      "name": "Synthetic Inbox edit and approve completes",
+      "status": "PASS"
+    },
+    {
+      "name": "Approved reply cannot be sent",
+      "status": "PASS"
+    },
+    {
+      "name": "Changing Page clears private thread",
+      "status": "PASS"
+    },
+    {
+      "name": "AI reads actual synthetic catalog and confirmed stock from local PostgREST",
+      "status": "PASS"
+    },
+    {
+      "name": "Logout removes the authorized shell",
+      "status": "PASS"
+    },
+    {
+      "name": "Missing module permissions deny AI and Inbox",
+      "status": "PASS"
+    },
+    {
+      "name": "No legacy module activates when user lacks both grants",
+      "status": "PASS"
+    }
+  ]
+}
