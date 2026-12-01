@@ -1,3 +1,15 @@
+## FAST TRACK preview completed — 2026-12-01
+
+Live isolated URL: https://momoshop-messenger-bot-sandbox.onrender.com/erp-preview/#ai-inbox
+
+Existing ERP source commit be34950ebffa59c21a18b504f10590faa97ffcdd is bundled
+without a new UI system; default feature/RBAC/Page gates remain intact.
+Sandbox runtime commit 0c0d82cdd93205be204430e8b7a56ac45602fa73 deployed on the
+existing Free service. Hosted browser 8 PASS, HTTP 9 PASS, bot API smoke 2 PASS.
+Synthetic reviewer scope is retained for the owner trial; no production access.
+The private local login instructions contain no server credential. Production
+remains NO-GO and no real Meta send, paid upgrade or production deploy occurred.
+
 ## Current priority: Чат шүүх menu — 2026-12-01
 
 Existing ai-inbox route is now a single sidebar item directly below Orders. Existing Social Inbox, Page scoping, feature flags and review workflow are reused. Actual local browser with hosted synthetic Auth/Edge/Postgres passed 10 checks including staff assignment, edited approved v2 and send-disabled. Production deployment remains blocked by the full production backup/Auth restore and current hosted tenant-policy gaps. A temporary synthetic UI test role awaits provider-confirmed cleanup; original role assignment remains intact.
