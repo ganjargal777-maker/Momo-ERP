@@ -1,0 +1,164 @@
+{
+  "schemaVersion": 1,
+  "checkedAtUtc": "2026-11-28T06:19:10.202Z",
+  "scope": "real-local-Chromium-GoTrue-PostgREST-PG15-Mailpit",
+  "checks": [
+    {
+      "name": "Dependency-ordered local migrations compile without production bootstrap data",
+      "status": "PASS"
+    },
+    {
+      "name": "Wrong password is rejected and submit recovers",
+      "status": "PASS"
+    },
+    {
+      "name": "Real Auth login and PostgREST profile/RBAC load show empty real dashboard",
+      "status": "PASS"
+    },
+    {
+      "name": "Invalid invitation date is rejected by actual local handler before email",
+      "status": "PASS"
+    },
+    {
+      "name": "Employee form sends a local invitation and provisions exact organization and role",
+      "status": "PASS"
+    },
+    {
+      "name": "Invited employee sets a password and receives only the permitted ERP capabilities",
+      "status": "PASS"
+    },
+    {
+      "name": "Warehouse and product forms persist to actual PostgreSQL",
+      "status": "PASS"
+    },
+    {
+      "name": "Inventory form changes durable stock, not a local counter",
+      "status": "PASS"
+    },
+    {
+      "name": "Order form atomically writes order/items/delivery and reserves stock",
+      "status": "PASS"
+    },
+    {
+      "name": "Lead creation and call outcome forms persist actual customer numbers",
+      "status": "PASS"
+    },
+    {
+      "name": "Reload preserves actual records and ignores legacy demo localStorage",
+      "status": "PASS"
+    },
+    {
+      "name": "Delivery and cashflow forms update server-calculated dashboard",
+      "status": "PASS"
+    },
+    {
+      "name": "Catalog stock includes balances outside the latest 500 inventory rows",
+      "status": "PASS"
+    },
+    {
+      "name": "Dashboard and warehouse count active SKUs across all stock locations, including missing balances",
+      "status": "PASS"
+    },
+    {
+      "name": "Catalog pages and searches all 506 equal-name active SKUs with stable order and stock",
+      "status": "PASS"
+    },
+    {
+      "name": "Order and lead pickers find an older SKU and retain its discounted price through conversion",
+      "status": "PASS"
+    },
+    {
+      "name": "Inventory picker posts an older SKU to the selected warehouse and preserves stock elsewhere",
+      "status": "PASS"
+    },
+    {
+      "name": "Downloaded order CSV matches every permitted non-demo order across the 500-row boundary",
+      "status": "PASS"
+    },
+    {
+      "name": "Order pages cover every permitted non-demo row and preserve bigint order numbers",
+      "status": "PASS"
+    },
+    {
+      "name": "Order search finds pre-snapshot rows by literal customer, phone, address, product and exact number",
+      "status": "PASS"
+    },
+    {
+      "name": "Late real order responses cannot replace newer search or changed actor/organization context",
+      "status": "PASS"
+    },
+    {
+      "name": "Order-only reader gets full filtered counts and no misleading capped status totals",
+      "status": "PASS"
+    },
+    {
+      "name": "Delivery CSV includes every permitted non-demo delivery without order read access",
+      "status": "PASS"
+    },
+    {
+      "name": "Delivery export view enforces tenant and revoked grants on direct authenticated reads",
+      "status": "PASS"
+    },
+    {
+      "name": "Cashflow CSV matches all permitted non-demo receipts and expenses in ledger order",
+      "status": "PASS"
+    },
+    {
+      "name": "Revoking finance.view removes ledger access on the active authenticated session",
+      "status": "PASS"
+    },
+    {
+      "name": "Inventory CSV matches tenant balances across warehouse and product page boundaries",
+      "status": "PASS"
+    },
+    {
+      "name": "Permission revocation is enforced by PostgREST/RPC despite stale UI grants",
+      "status": "PASS"
+    },
+    {
+      "name": "Logout removes authorized shell and private client state",
+      "status": "PASS"
+    },
+    {
+      "name": "Password recovery email stays in Mailpit and reset completes through real Auth",
+      "status": "PASS"
+    },
+    {
+      "name": "No unhandled browser error or backend mutation mock",
+      "status": "PASS"
+    }
+  ],
+  "hostedProductionVerified": false,
+  "productionWrites": 0,
+  "externalEmails": 0,
+  "backendMocks": false,
+  "iconMockOnly": true,
+  "localInviteHandlerAdapter": true,
+  "hostedEdgeGatewayVerified": false,
+  "stack": {
+    "projectId": "momo-browser-5d4c13e6-122",
+    "host": "127.0.0.1",
+    "postgresMajor": 15,
+    "auth": "real-local-GoTrue",
+    "rest": "real-local-PostgREST",
+    "mail": "local-Mailpit-no-external-email"
+  },
+  "appliedMigrationCount": 17,
+  "exportedOrderCount": 1008,
+  "orderPaginationComparison": {
+    "actualCount": 1010,
+    "expectedCount": 1010
+  },
+  "paginatedOrderCount": 1010,
+  "bigintOrderNumberPreserved": true,
+  "exportedDeliveryCount": 1010,
+  "exportedFinanceCount": 1006,
+  "exportedInventoryCount": 1021,
+  "status": "PASS",
+  "counts": {
+    "pass": 31,
+    "fail": 0
+  },
+  "ownedStackCleaned": true,
+  "cleanupFailures": []
+}

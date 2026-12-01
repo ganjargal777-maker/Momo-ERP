@@ -20,7 +20,7 @@ function fixture({ permissions = [], rows = {}, errors = {}, rpcError, productSt
     select(columns, options) { this.columns = columns; this.options = options; return this; }
     eq(key, value) { this.filters.push([key, value]); return this; }
     order(key, options) { this.sort = key; (this.ordering ??= []).push([key, options.ascending]); return this; }
-    or(expression) { this.expression = expression; return this; }
+    or(expression, options) { (this.expressions ??= []).push([expression, options]); this.expression = expression; return this; }
     is(key, value) { this.filters.push([key, 'is', value]); return this; }
     range(first, last) { this.rangeValues = [first, last]; return this; }
     limit(limit) { this.limitValue = limit; return this; }
@@ -58,6 +58,7 @@ test('production reads enforce organization, explicit demo exclusion and safe Pa
   await service.loadSnapshot();
   for (const query of queries) assert.deepEqual(query.filters[0], ['organization_id', ORG]);
   for (const table of ['orders', 'leads', 'finance_entries']) assert.ok(queries.find(query => query.table === table).filters.some(([key, value]) => key === 'is_demo' && value === false));
+  assert.match(queries.find(query => query.table === 'orders').columns, /order_number::text/u);
   assert.doesNotMatch(queries.find(query => query.table === 'facebook_pages').columns, /credential|token|secret|\*/i);
   assert.equal(queries.find(query => query.table === 'inventory_balances').sort, 'updated_at');
 });
@@ -129,6 +130,44 @@ test('catalog preserves unknown stock, revoked access, null category and query e
   assert.deepEqual(plain(partial.productStock), {});
   const stale = fixture({ permissions: ['products.read'], errors: { products: { code: 'PGRST103' } } });
   await assert.rejects(stale.service.loadCatalogPage(), { code: 'PGRST103' });
+});
+
+test('order pages search all authorized non-demo rows before stable pagination', async () => {
+  const rows = { orders: [{ id: ORDER, order_number: '9007199254740993', updated_at: TIME }] };
+  const { service, queries } = fixture({ rows, permissions: ['orders.read'] });
+  const result = await service.loadOrderPage({ page: 23, pageSize: 25, search: 'a%_*,"\\)', status: 'preparing' });
+  const [query] = queries;
+  assert.deepEqual(query.filters, [['organization_id', ORG], ['is_demo', false], ['status', 'preparing']]);
+  assert.deepEqual(query.ordering, [['order_number', false], ['id', false]]);
+  assert.deepEqual(query.rangeValues, [550, 574]);
+  assert.equal(query.options.count, 'exact');
+  assert.match(query.columns, /order_number::text/u);
+  assert.match(query.columns, /order_items\(id,product_id,quantity,unit_price,line_total,products\(name,sku\)\)/u);
+  assert.match(query.columns, /order_product_match:order_items\(products!inner\(\)\)/u);
+  const literal = '"(?q)a%_*,\\"\\\\)"';
+  assert.deepEqual(query.expressions.map(([expression, options]) => [expression, options && plain(options)]), [
+    ['name.imatch.' + literal + ',sku.imatch.' + literal, { referencedTable: 'order_product_match.products' }],
+    [['customer_name', 'phone_normalized', 'delivery_address'].map(key => key + '.imatch.' + literal).concat('order_product_match.not.is.null').join(','), undefined],
+  ]);
+  assert.deepEqual(plain(result), { rows: rows.orders, total: 1 });
+  await service.loadOrderPage({ search: 'ORD-9007199254740993' });
+  assert.match(queries.at(-1).expression, /order_number\.eq\.9007199254740993/u);
+});
+
+test('order pages deny missing grants and invalid filters before reading and surface database errors', async () => {
+  const denied = fixture();
+  await assert.rejects(denied.service.loadOrderPage(), { code: '42501' });
+  assert.equal(denied.queries.length, 0);
+  const allowed = fixture({ permissions: ['orders.read'] });
+  for (const input of [{ page: 0 }, { pageSize: 501 }, { page: 1.5 }, { page: Number.MAX_SAFE_INTEGER }, { status: 'Шинэ' }, { search: 'x'.repeat(301) }]) {
+    await assert.rejects(allowed.service.loadOrderPage(input));
+  }
+  assert.equal(allowed.queries.length, 0);
+  await allowed.service.loadOrderPage();
+  assert.deepEqual(allowed.queries[0].filters, [['organization_id', ORG], ['is_demo', false]]);
+  assert.doesNotMatch(allowed.queries[0].columns, /order_product_match/u);
+  const failed = fixture({ permissions: ['orders.read'], errors: { orders: { code: '42501', message: 'PRIVATE SQL' } } });
+  await assert.rejects(failed.service.loadOrderPage(), error => error.code === '42501' && !error.message.includes('PRIVATE'));
 });
 
 test('all snapshot query sort fields exist in the actual SQL table schema', async () => {

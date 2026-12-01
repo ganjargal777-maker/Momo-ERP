@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "scope": "read-only-production-metadata-no-record-content",
+  "projectRef": "lxjkkqypiwnnrjmnpick",
+  "organizationPlan": "pro",
+  "databaseVersion": "17.6.1.166",
+  "backupInventory": {
+    "status": "PASS",
+    "completedPhysicalBackups": 6,
+    "latestCompletedAtUtc": "2026-11-30T22:45:11.565Z",
+    "walGEnabled": true,
+    "pitrEnabled": false,
+    "fullDatabaseAuthExport": "BLOCKED_EXISTING_DATABASE_PASSWORD_UNAVAILABLE",
+    "isolatedProductionRestore": "BLOCKED_NOT_EXECUTED",
+    "recheckedOnLocalDate": "2026-12-01"
+  },
+  "productionMigrations": 9,
+  "security": {
+    "status": "FAIL",
+    "userRolesManageOrganizationScoped": false,
+    "rolePermissionsManageOrganizationScoped": false,
+    "publicAuthSignupDisabled": false,
+    "triggerHelpersExecutableByAnon": [
+      "handle_new_auth_user",
+      "protect_profile_security_fields",
+      "rls_auto_enable"
+    ],
+    "directTriggerRpcExploitProven": false
+  },
+  "productionMutations": 0
+}

@@ -109,6 +109,55 @@ export async function runCoreProductionChecks({ t, admin, actor, rpc, withRestor
       'public.current_organization_id()', 'public.has_permission(text)',
       'public.has_assigned_role(uuid)', 'public.protect_profile_security_fields()',
     ];
+    await check('trigger RPC hardening denies anon and authenticated, survives rollback and preserves Auth inserts', async () => {
+      const hardening = await readFile(new URL('../../supabase/migrations/20261127045507_harden_security_definer_execute.sql', import.meta.url), 'utf8');
+      const signatures = ['public.handle_new_auth_user()', 'public.protect_profile_security_fields()'];
+      const privileges = async () => (await admin.query(`select p.oid::regprocedure::text signature,
+        has_function_privilege('anon',p.oid,'execute') anon,
+        has_function_privilege('authenticated',p.oid,'execute') authenticated
+        from pg_proc p where p.oid=any($1::regprocedure[]) order by signature`, [signatures])).rows;
+      const before = await privileges();
+      assert.equal(before.length, 2);
+      assert.ok(before.every(row => !row.anon && !row.authenticated));
+      await admin.query('BEGIN');
+      try {
+        await admin.query('grant execute on function public.handle_new_auth_user(), public.protect_profile_security_fields() to public, anon, authenticated');
+        const legacy = await privileges();
+        assert.ok(legacy.every(row => row.anon && row.authenticated));
+        await admin.query('SAVEPOINT trigger_rpc_hardening');
+        await admin.query(hardening);
+        await admin.query(hardening);
+        assert.deepEqual(await privileges(), before);
+        await admin.query('ROLLBACK TO SAVEPOINT trigger_rpc_hardening');
+        assert.deepEqual(await privileges(), legacy);
+      } finally { await admin.query('ROLLBACK'); }
+      for (const role of ['anon', 'authenticated']) for (const signature of signatures) {
+        await assert.rejects(() => actor(owner, async client => {
+          await client.query('SET LOCAL ROLE '+role);
+          await client.query('select '+signature);
+        }), {code:'42501'});
+      }
+      // The users inserted above were provisioned through this trigger after
+      // migration: removing direct RPC rights must not break the Auth trigger.
+      assert.equal((await admin.query('select count(*)::int n from public.profiles where id=any($1::uuid[])', [[owner,operator,reader,foreign]])).rows[0].n, 4);
+    });
+    await check('hosted-only RLS event helper is hardened when present without changing its definition', async () => {
+      const hardening = await readFile(new URL('../../supabase/migrations/20261127045507_harden_security_definer_execute.sql', import.meta.url), 'utf8');
+      await admin.query('BEGIN');
+      try {
+        await admin.query("create function public.rls_auto_enable() returns event_trigger language plpgsql security definer as $$begin return; end;$$");
+        await admin.query('grant execute on function public.rls_auto_enable() to public,anon,authenticated');
+        const snapshot = async () => (await admin.query("select pg_get_functiondef('public.rls_auto_enable()'::regprocedure) definition,has_function_privilege('anon','public.rls_auto_enable()','execute') anon,has_function_privilege('authenticated','public.rls_auto_enable()','execute') authenticated")).rows[0];
+        const before = await snapshot();
+        assert.equal(before.anon,true);assert.equal(before.authenticated,true);
+        await admin.query('SAVEPOINT hosted_event_hardening');
+        await admin.query(hardening);await admin.query(hardening);
+        assert.deepEqual(await snapshot(),{...before,anon:false,authenticated:false});
+        await admin.query('ROLLBACK TO SAVEPOINT hosted_event_hardening');
+        assert.deepEqual(await snapshot(),before);
+      } finally { await admin.query('ROLLBACK'); }
+      assert.equal((await admin.query("select to_regprocedure('public.rls_auto_enable()')::text value")).rows[0].value,null);
+    });
     const authHelperPrivileges = async () => (await admin.query(`
       select p.oid::regprocedure::text signature,
         has_function_privilege('anon',p.oid,'execute') anon,
@@ -497,6 +546,16 @@ export async function runCoreProductionChecks({ t, admin, actor, rpc, withRestor
       await denied(()=>actor(owner,c=>c.query("select momo_core_private.require_permission('orders.create')")));
       assert.equal((await admin.query("select has_function_privilege('anon','public.core_create_order(jsonb)','execute') allowed")).rows[0].allowed,false);
       assert.equal((await admin.query("select has_function_privilege('authenticated','public.handle_new_auth_user()','execute') allowed")).rows[0].allowed,false);
+      const helperAcl=(await admin.query("select has_function_privilege('anon','public.current_organization_id()','execute') current_org_anon,has_function_privilege('anon','public.has_permission(text)','execute') permission_anon,has_function_privilege('anon','public.has_assigned_role(uuid)','execute') role_anon,has_function_privilege('anon','public.protect_profile_security_fields()','execute') profile_trigger_anon,has_function_privilege('authenticated','public.protect_profile_security_fields()','execute') profile_trigger_employee,has_function_privilege('authenticated','public.current_organization_id()','execute') current_org_employee,has_function_privilege('authenticated','public.has_permission(text)','execute') permission_employee")).rows[0];
+      assert.deepEqual(helperAcl,{
+        current_org_anon:false,
+        permission_anon:false,
+        role_anon:false,
+        profile_trigger_anon:false,
+        profile_trigger_employee:false,
+        current_org_employee:true,
+        permission_employee:true,
+      });
     });
     await check('full core backup restores synthetic order, inventory, cash, audit and idempotency into a fresh DB',{skip:!withRestoredDatabase},async()=>{
       const snapshot=async client=>({

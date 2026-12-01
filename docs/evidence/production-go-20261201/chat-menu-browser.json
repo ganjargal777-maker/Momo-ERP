@@ -1,0 +1,61 @@
+{
+  "schemaVersion": 1,
+  "scope": "LOCAL_ERP_BROWSER_WITH_REAL_HOSTED_SANDBOX_AUTH_EDGE_POSTGRES",
+  "projectRef": "mmvmvweitrhlgqtjadaz",
+  "syntheticOnly": true,
+  "productionWrites": 0,
+  "realMetaSends": 0,
+  "frontendHosted": false,
+  "checks": [
+    {
+      "name": "Synthetic Auth login",
+      "status": "PASS"
+    },
+    {
+      "name": "Single Chat filtering menu directly after Orders",
+      "status": "PASS"
+    },
+    {
+      "name": "Explicit allowed Page selection",
+      "status": "PASS"
+    },
+    {
+      "name": "Persisted synthetic inbound conversation",
+      "status": "PASS"
+    },
+    {
+      "name": "ERP Smart assignment to current employee",
+      "status": "PASS"
+    },
+    {
+      "name": "Rules-only suggestion identified without claiming configured AI",
+      "status": "PASS"
+    },
+    {
+      "name": "Employee edit and approval v2 persisted",
+      "status": "PASS"
+    },
+    {
+      "name": "Real send disabled",
+      "status": "PASS"
+    },
+    {
+      "name": "Switching Page clears previous private thread",
+      "status": "PASS"
+    },
+    {
+      "name": "Reload preserves authorized chat route and approved reply",
+      "status": "PASS"
+    }
+  ],
+  "counts": {
+    "pass": 10,
+    "fail": 0,
+    "skipped": 0
+  },
+  "status": "PASS_WITH_CLEANUP_BLOCKED",
+  "temporaryFixtureRole": "8bdd86ea-a3f4-4b58-94b2-4aa9b90f87dc",
+  "temporaryRoleCleanup": "BLOCKED_PROVIDER_CONFIRMATION_EXPIRED",
+  "checkedAtUtc": "2026-12-01T06:00:51.167Z",
+  "originalRoleAssignmentPreserved": true
+}

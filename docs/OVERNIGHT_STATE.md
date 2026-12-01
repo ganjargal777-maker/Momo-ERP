@@ -1,3 +1,11 @@
+## Current priority: Чат шүүх menu — 2026-12-01
+
+Existing ai-inbox route is now a single sidebar item directly below Orders. Existing Social Inbox, Page scoping, feature flags and review workflow are reused. Actual local browser with hosted synthetic Auth/Edge/Postgres passed 10 checks including staff assignment, edited approved v2 and send-disabled. Production deployment remains blocked by the full production backup/Auth restore and current hosted tenant-policy gaps. A temporary synthetic UI test role awaits provider-confirmed cleanup; original role assignment remains intact.
+
+# Active production GO validation — 2026-12-01
+
+Production changes remain gated on a verified full database/Auth restore and rollback. Current read-only inventory confirms six completed physical production backups, latest 2026-11-30T22:45:11.565Z; this does not prove restore. Older backup/access statements below are historical. Merge integrates latest order pagination and RPC hardening while preserving Phase 9 default-off Social UI and strict curated deployment evidence. No production migration, deploy or send is authorized by this log itself.
+
 # MOMO ERP overnight state
 
 ## Interactive isolated-server continuation — 2026-11-27
@@ -47,6 +55,104 @@ Do not repeat completed local drills without a new change or unresolved concern.
 Updated: 2026-11-27, Asia/Ulaanbaatar. Owner requests hourly independent safe
 development until **2026-11-27 08:00 +08:00**; no production deployment, secret
 changes, paid service, database reset or real customer test data.
+
+## Additional readiness branch history (historical)
+
+Updated: 2026-11-30, Asia/Ulaanbaatar. The owner resumed local ERP and bot work
+in the current conversation. The earlier hourly schedule ended at
+**2026-11-27 08:00 +08:00**; this continuation does not reactivate it.
+No production deployment, secret changes, paid service, database reset or real
+customer test data.
+
+## Phase 6C hosted staging validation · 2026-11-30, Улаанбаатар
+
+Тусгаарласан Supabase branch `phase6c-hosted` (`ronbbmspyipchlxnanra`) нь
+`with_data=false` тохиргоотой үүсэж, зөвхөн synthetic fixture ашигласан.
+Production project `lxjkkqypiwnnrjmnpick`-ийн Auth болон business өгөгдлийг
+хуулбарлаагүй. Branch-ийн 20 migration бүртгэл, JWT шалгалттай
+`social-integration` Edge Function v2, Page/team RLS болон audit урсгалыг
+hosted орчинд баталгаажуулсан.
+
+- **PASS**: hosted Supabase read-only/RLS probe — 79 HTTP хүсэлт; synthetic
+  JWT/profile, байгууллагын тусгаарлалт, inactive/permission/Page deny,
+  feature flag, CORS, malformed/missing JWT болон Edge→Bot read-only үйлдэл.
+- **PASS**: `npm run test:phase6c:staging` — 8/8. ERP Edge→Render хүсэлт,
+  шууд dry-run 201, ижил replay 200, өөр payload бүхий ижил idempotency key
+  409; Supabase-аас баталгаатай 9,900₮ үнэ, 12 үлдэгдэл уншиж, human-only
+  review үүсгэсэн. Production write, external ERP write, Meta send бүгд 0.
+- **PASS**: тусдаа Render Free service
+  `https://momoshop-messenger-bot-phase6c-sandbox.onrender.com` — 13/13
+  hosted security/dry-run check. Phase 6A service өөрчлөгдөөгүй.
+- **PASS**: локал PostgreSQL 15.20 regression — 232 нийт, 230 PASS,
+  0 FAIL, 2 SKIPPED. Migration rollback, backup/restore, RLS, primary→backup
+  routing, дөрвөн зэрэгцээ assignment, audit, AI history, saved replies болон
+  cleanup ажилласан. SKIPPED хоёр нь nested suite-ээр ажилласан entrypoint ба
+  одоогийн Page-wide гэрээнд зориуд байхгүй assignee-only policy.
+- Security advisor-ийн 17 `SECURITY DEFINER` warning нь authenticated RPC
+  endpoint-уудыг илрүүлсэн; эдгээр нь дотроо tenant/permission guard-тай бөгөөд
+  deny тестүүд PASS. Leaked-password protection staging Auth дээр унтраалттай
+  байсан. Health advisor warningгүй. Performance advisor-ийн index/RLS
+  optimization саналууд production rollout-аас өмнөх тусдаа ажлын жагсаалт.
+- Эцсийн branch өгөгдөл: 7 synthetic Auth/profile, 4 synthetic organization,
+  9 Page, 1 бараа, 0 захиалга, 4 audit event. Branch-ийг тестийн дараа бүрэн
+  устгасан; бодит хугацаа 0.4268 цаг, тооцоолсон compute зардал **$0.005737**.
+  Production Supabase, Meta subscription, бодит Messenger хэрэглэгч болон
+  Vercel deployment-д өөрчлөлт 0.
+
+Production rollout одоогоор тусдаа зөвшөөрөл шаардана. Бодит Meta send,
+production migration/deploy, leaked-password/Auth policy өөрчлөлт болон
+durable hosted queue/storage acceptance энэ validation-д хийгдээгүй.
+
+## Захиалгын сервер хайлт ба хуудаслалт · 2026-11-28, Улаанбаатар
+
+Одоогийн readiness checkout-ийн суурь `9e9f20f` (detached). Захиалгын жагсаалт
+25 мөрөөр серверээс хуудаслаж, зөвшөөрөгдсөн байгууллагын демо бус бүх
+захиалгаас нэр, утас, хаяг, барааны нэр/SKU болон яг `ORD-` дугаараар хайна.
+Төлөвийн шүүлт серверт хэрэгжинэ. Хайлтын тусгай тэмдэгтийг literal утгаар
+дамжуулж, нийт үр дүнгийн тоог серверээс авна.
+
+- Хоцорсон хүсэлт шинэ хайлт болон ажилтан/байгууллага өөрчлөгдсөн UI-г
+  дарж бичихгүй. Хуудаснаас нээсэн хуучин захиалгыг өөрийн UUID, хадгалсан
+  `updated_at` хувилбараар засна. Dashboard-ийн сүүлийн захиалгууд тусдаа
+  хэвээр; хоёр projection-д `order_number::text` ашигласнаар JavaScript-ийн
+  аюулгүй бүхэл тооны хязгаараас том дугаар тоймлогдохгүй.
+- Зөвхөн `orders.read` эрхтэй ажилтанд 500 мөрөөр хязгаарлагдсан snapshot-ийн
+  дэд тоог нийт төлөвийн тоо мэт харуулахгүй; authoritative summary байхгүй
+  үед төлөвийн тоонд `—` харуулна. Бүрэн хайлтын үр дүнгийн тоо харагдана.
+- **PASS**: `node --test test/core-service.test.mjs` 20/20; бүрэн
+  `node --test test/*.test.mjs` 163 нийт, 161 PASS, 0 FAIL, 2 SKIPPED.
+  Хоёр тусдаа DB entrypoint нь энэ unit гүйлтэд зориуд ажиллаагүй.
+  Нотолгоо: [erp-regression-20261128.log](evidence/erp-regression-20261128.log).
+- **PASS**: exported `runBrowserAcceptance`-ийг суусан Chromium болон зөвхөн
+  шинэ localhost Docker stack-тай ажиллуулахад 31/31. Бодит GoTrue,
+  PostgREST, PostgreSQL15, Mailpit ашигласан; backend business success mock
+  байхгүй. 17 migration зөвхөн шинэ synthetic локал DB-д хэрэгжсэн.
+  Нотолгоо: [order-pagination-20261128-browser.json](evidence/order-pagination-20261128-browser.json).
+- Браузер бүх 1,010 захиалгын UUID/дугаар/дарааллыг PG-ийн тоон дараалалтай
+  тулгав. Snapshot-оос өмнөх мөрийг literal нэр, утас, хаяг, барааны нэр/SKU,
+  яг дугаараар хайж, зөв UUID-г засав. Хуучин болон сүүлийн үеийн хоёр bigint
+  дугаар, хоцорсон бодит REST хариу, actor/org солилт, order-only reader ба
+  session-ийн эрх цуцлалтын дараах шууд REST 0 мөрийг шалгав. Өмнөх CSV,
+  санхүү, хүргэлт, үлдэгдэл, нэвтрэх/урилгын шалгалтууд мөн тэнцсэн.
+- **FAIL → fixed test evidence**: эхний browser гүйлтийн SQL oracle текстээр
+  cast хийсэн alias-аар эрэмбэлж байсныг `o.order_number` тоон талбараар
+  qualified болгосон. Дараагийн гүйлтийн `00000008` нь утас болон 8-р
+  захиалгад зэрэг таарах зөв OR хайлтыг тест буруу ганц мөр гэж үзсэнийг
+  PG-ийн scoped union-тай тулгадаг болгосон. Эхний sandbox build rename
+  болон loopback эрхийн алдаа нь энгийн локал тестэд давтагдаагүй.
+- Өөрчилсөн код: `dist/core-service.js`, `dist/core-ui.js`, `dist/index.html`,
+  `test/core-service.test.mjs`, `scripts/browser-erp-acceptance.mjs`; энэ state
+  болон дээрх шинэ нотолгоонууд нэмэгдсэн. Урьд байсан гурван dirty file-ийн
+  агуулгыг хадгалсан. Production schema/config/data өөрчлөлт 0, гадаад имэйл
+  0. Зөвхөн өөрийн synthetic stack цэвэрлэгдсэн. Commit/push/deploy хийгээгүй.
+- **SKIPPED/BLOCKED**: production болон hosted acceptance, production
+  backup/restore, rollback баталгаажаагүй тул нэвтрүүлэлт хаалттай хэвээр.
+  Live offset хуудаслалт нь transaction snapshot биш: зэрэг шинэчлэгдсэн
+  мөр хуудасны заагийг хөдөлгөж болно. Гүн хуудас болон олон өгөгдөлтэй
+  хайлтын гүйцэтгэлийг production түвшинд хэмжээгүй.
+- Дараагийн аюулгүй ажил: дугаар/lead жагсаалтын 500 мөрийн хязгаарыг мөн
+  сервер хайлттай болгох, ERP–ботын versioned access-check гэрээг зөвхөн
+  тусгаарласан synthetic тестээр тулгах. Production gate-ийг алгасахгүй.
 
 ## Агуулахын үлдэгдлийн бүрэн CSV · 2026-11-27 07:04, Улаанбаатар
 

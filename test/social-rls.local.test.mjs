@@ -190,10 +190,24 @@ test('isolated PostgreSQL: RLS, primary/backup routing and concurrent assignment
     const withRestoredDatabase=dockerCluster?async check=>{
       const name='momo_core_restore_'+randomUUID().replaceAll('-','');let restored;
       try{
+        const authFingerprint = async client => {
+          const tables = (await client.query("select tablename from pg_tables where schemaname='auth' order by tablename")).rows;
+          const rows = [];
+          for (const {tablename} of tables) {
+            assert.match(tablename, /^[a-z_][a-z0-9_]*$/u);
+            const data = (await client.query('select to_jsonb(t)::text payload from auth."'+tablename+'" t order by to_jsonb(t)::text')).rows;
+            rows.push({table:tablename,count:data.length,sha256:createHash('sha256').update(JSON.stringify(data)).digest('hex')});
+          }
+          return rows;
+        };
+        const authBefore = await authFingerprint(admin);
+        assert.ok(authBefore.some(row=>row.table==='users'&&row.count>0));
         dockerCluster.execInContainer(['pg_dump','-h','/tmp','-U','momo_local','--format=custom','--file=/tmp/core-readiness.dump','postgres']);
         dockerCluster.execInContainer(['createdb','-h','/tmp','-U','momo_local',name]);
         dockerCluster.execInContainer(['pg_restore','-h','/tmp','-U','momo_local','--exit-on-error','--dbname',name,'/tmp/core-readiness.dump']);
-        restored=await connect(name);await check(restored);evidence.coreBackupRestore={status:'PASS',freshDatabase:true,syntheticDataAndReceiptsPreserved:true};
+        restored=await connect(name);
+        assert.deepEqual(await authFingerprint(restored),authBefore,'Every synthetic Auth table must be restored exactly, not only public business data.');
+        await check(restored);evidence.coreBackupRestore={status:'PASS',freshDatabase:true,syntheticDataAndReceiptsPreserved:true,syntheticAuthTablesVerified:true,productionAuthRestoreVerified:false};
       }finally{if(restored)await restored.end();await admin.query('DROP DATABASE IF EXISTS '+name+' WITH (FORCE)');}
     }:undefined;
     await runCoreProductionChecks({t,admin,actor,rpc,withRestoredDatabase});evidence.coreProduction={status:'PASS',realPostgres:true,syntheticOnly:true};

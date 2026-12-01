@@ -44,6 +44,7 @@
     const literal = '"(?q)' + term.replace(/["\\]/gu, '\\$&') + '"';
     return query.or('name.imatch.' + literal + ',sku.imatch.' + literal);
   }
+  const orderColumns = '*,order_number::text,order_items(id,product_id,quantity,unit_price,line_total,products(name,sku))';
   const pickerColumns = 'id,name,sku,sale_price,discount_price,is_active';
   class MomoCoreService {
     constructor(auth) {
@@ -154,6 +155,33 @@
       catch (stockError) { result.stockError = { code: stockError.code, message: stockError.message }; }
       return result;
     }
+    async loadOrderPage({ page = 1, pageSize = 25, search = '', status = '' } = {}) {
+      if (!this.can('orders.read')) throw friendly({ code: '42501' });
+      const offset = (page - 1) * pageSize, term = text(search);
+      if (!Number.isSafeInteger(page) || page < 1 || !Number.isSafeInteger(pageSize) || pageSize < 1 || pageSize > 500 || !Number.isSafeInteger(offset + pageSize)) {
+        fail('Хуудасны дугаар эсвэл хэмжээ буруу байна.');
+      }
+      if ((status && !Object.hasOwn(orderLabels, status)) || term.length > 300) fail('Хайлтын утга эсвэл төлөв буруу байна.');
+      // The extra left embed is an EXISTS predicate inside OR. It filters matches
+      // without pruning the separate order_items displayed/used for the order.
+      let query = this.client.from('orders').select(orderColumns + (term ? ',order_product_match:order_items(products!inner())' : ''), { count: 'exact' })
+        .eq('organization_id', this.organizationId).eq('is_demo', false);
+      if (status) query = query.eq('status', status);
+      if (term) {
+        const literal = '"(?q)' + term.replace(/["\\]/gu, '\\$&') + '"';
+        query = query.or('name.imatch.' + literal + ',sku.imatch.' + literal, { referencedTable: 'order_product_match.products' });
+        const expressions = ['customer_name', 'phone_normalized', 'delivery_address'].map(key => key + '.imatch.' + literal);
+        expressions.push('order_product_match.not.is.null');
+        const numeric = /^(?:ORD-)?(\d+)$/iu.exec(term)?.[1];
+        if (numeric && BigInt(numeric) <= 9223372036854775807n) expressions.push('order_number.eq.' + BigInt(numeric));
+        query = query.or(expressions.join(','));
+      }
+      const { data, count, error } = await query.order('order_number', { ascending: false }).order('id', { ascending: false })
+        .range(offset, offset + pageSize - 1);
+      if (error) throw friendly(error);
+      if (!Array.isArray(data) || !Number.isSafeInteger(count) || count < 0) throw friendly({ code: 'invalid_response' });
+      return { rows: data, total: count };
+    }
     async loadSnapshot() {
       const definitions = [
         ['products', 'products.read', 'products', '*'],
@@ -161,7 +189,7 @@
         ['warehouses', 'inventory.read', 'warehouses', '*'],
         ['balances', 'inventory.read', 'inventory_balances', '*'],
         ['movements', 'inventory.read', 'inventory_movements', '*'],
-        ['orders', 'orders.read', 'orders', '*,order_items(id,product_id,quantity,unit_price,line_total,products(name,sku))', true],
+        ['orders', 'orders.read', 'orders', orderColumns, true],
         ['leads', 'leads.read', 'leads', this.can('products.read') ? `*,product:products(${pickerColumns})` : '*', true],
         ['calls', 'leads.read', 'call_logs', '*'],
         ['deliveries', 'deliveries.read', 'deliveries', '*'],

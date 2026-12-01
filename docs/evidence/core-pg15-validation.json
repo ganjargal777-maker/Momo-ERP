@@ -40,7 +40,7 @@
     },
     {
       "name": "202611260004_social_real_data.sql",
-      "sha256": "87a9285a05273ab7e7ed4cb36b5d9fdd572232382cf4b4c918c18a115e137a97"
+      "sha256": "11bff78bcff0ce186f8fe91320bf8dcce2ca14f1252da9316b3fc290c3c449eb"
     },
     {
       "name": "20261126111223_social_contract_alignment.sql",
@@ -52,27 +52,31 @@
     },
     {
       "name": "20261126142430_invitation_tenant_and_cleanup_guards.sql",
-      "sha256": "0a32e70773ee8b04125aadc1a8a4cc78e1c38caf6412ef30133ed080ee62f5a2"
+      "sha256": "c37b1eb5b16ecd65dc767889b04708d5ce40bc110b696f37fa2adff411318f6e"
     },
     {
       "name": "20261126150430_core_product_stock.sql",
-      "sha256": "42e9190581781ff77ce57c85c0beeec13ca46fca0f5012c19504519bd507b1df"
+      "sha256": "437585e1c50ae9e0268b81fdeee5c36b81f956d92a6f3a136960462df2c0e495"
     },
     {
       "name": "20261126155806_dashboard_stock_by_product.sql",
-      "sha256": "cad71c5ba154c84ccdea3971b29265c7375ae4caaa17ed32eef34a175b765962"
+      "sha256": "ac6b55541f51202f8c298e89bdb20fc2ec08db73062487f965183fd97df6c535"
     },
     {
       "name": "20261126210330_core_delivery_export.sql",
-      "sha256": "8f199cab8b78f3ec04dd5732c0478532dc66422f4d8cbdfaf68dcf30022fada9"
+      "sha256": "82ed1cbe1107dbc5725b848f9daa63376d8f242247da814dd061796fd239c0fb"
     },
     {
       "name": "20261127044305_social_delivery_access_recheck.sql",
-      "sha256": "ba83e891984cb916ff55e093c9e24abcf785d5a3063c934fe40abc3f835b2311"
+      "sha256": "e341597635fc2d92c05a4fda93e8b1d8e4a75b6ae14482dd0b649c34033ac2a8"
+    },
+    {
+      "name": "20261127045507_harden_security_definer_execute.sql",
+      "sha256": "14f11252f9e45bb36933264a9e0b2e012cea2ba70bd79235a2b1804a0f852bfb"
     },
     {
       "name": "20261127051607_harden_public_auth_helper_execution.sql",
-      "sha256": "333540624b3b082bafd31415b1fe099a2506e552cefb33ec27b084696e538ae2"
+      "sha256": "2c83dbc79228522b4ec4554e712e3d5bd90d915f7285331b8a16b80e4a673320"
     }
   ],
   "checks": {},
@@ -80,11 +84,11 @@
     "serverVersion": "15.20",
     "serverVersionNumber": 150020,
     "host": "127.0.0.1",
-    "port": 63193,
+    "port": 60237,
     "mode": "docker",
     "imageTag": "public.ecr.aws/supabase/postgres:15.20.0.004",
     "imageId": "sha256:49653bf383f8e932839ae2b4723c5d7b367b00b5f507a24267eee39352030e58",
-    "containerName": "momo-phase4-pg15-5a93e011-65b"
+    "containerName": "momo-phase4-pg15-beb06469-4f2"
   },
   "transactionRollback": {
     "files": [
@@ -100,7 +104,9 @@
   "coreBackupRestore": {
     "status": "PASS",
     "freshDatabase": true,
-    "syntheticDataAndReceiptsPreserved": true
+    "syntheticDataAndReceiptsPreserved": true,
+    "syntheticAuthTablesVerified": true,
+    "productionAuthRestoreVerified": false
   },
   "coreProduction": {
     "status": "PASS",
@@ -113,7 +119,7 @@
     "assignedUserCanRead": true,
     "differentAuthorizedPageMemberCanRead": true,
     "explanation": "Current assignments_read is Page-wide; there is no assignee-only predicate.",
-    "assignmentId": "e84afe0c-2794-4c53-add9-ddcc495fc2a3",
+    "assignmentId": "2236027d-2bc4-4899-9205-53c8d7f30e02",
     "assigneeId": "00000000-0000-4000-8000-000000000013",
     "observingUserId": "00000000-0000-4000-8000-000000000014",
     "implemented": false,
@@ -140,8 +146,8 @@
   "testRun": {
     "status": "PASS",
     "exitCode": 0,
-    "startedAtUtc": "2026-11-27T05:19:18.953Z",
-    "finishedAtUtc": "2026-11-27T05:19:32.721Z",
+    "startedAtUtc": "2026-12-01T05:59:50.899Z",
+    "finishedAtUtc": "2026-12-01T06:00:03.798Z",
     "freshEvidence": true
   }
 }

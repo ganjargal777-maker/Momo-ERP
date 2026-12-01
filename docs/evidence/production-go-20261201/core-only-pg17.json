@@ -1,0 +1,100 @@
+{
+  "schemaVersion": 1,
+  "scope": "LOCAL_SYNTHETIC_CORE_ONLY_PG17",
+  "syntheticOnly": true,
+  "productionChanges": 0,
+  "productionDataCopied": 0,
+  "fullProductionAuthRestoreVerified": false,
+  "checks": [
+    {
+      "name": "Reviewed six-file core baseline compiles without Phase2 Social tables or personal bootstrap seeds",
+      "status": "PASS"
+    },
+    {
+      "name": "Seven pending core migrations roll back atomically without schema/grant/Auth drift",
+      "status": "PASS"
+    },
+    {
+      "name": "Core-only release applies in order and leaves Social feature deployment separate",
+      "status": "PASS"
+    },
+    {
+      "name": "Core permissions remain tenant-scoped; anonymous SECURITY DEFINER execution is denied",
+      "status": "PASS"
+    },
+    {
+      "name": "Pre-release full synthetic database/Auth backup restores into a fresh rollback database",
+      "status": "PASS"
+    }
+  ],
+  "migrations": [
+    {
+      "name": "202609170001_core_schema.sql",
+      "sha256": "43296033ed61ea58f4d02b67f48721cf7594307f9db95f7a09c1a6677aa36845"
+    },
+    {
+      "name": "202609170002_auth_rbac_rls.sql",
+      "sha256": "068aefab6fbe66e18c9703c8764a6d50d20d0340a8e44a18920703315708ed38"
+    },
+    {
+      "name": "202609180003_user_invitation_provisioning.sql",
+      "sha256": "bd461dbe3fbf9013da451356d4d0bd885dcc467754fd301fce1f465c1cf6b705"
+    },
+    {
+      "name": "202609180004_create_custom_role.sql",
+      "sha256": "4482da46b456c356b5239dde66e02deaefdb19f4e8c45f20cd31b22fe69b2462"
+    },
+    {
+      "name": "202609180005_harden_user_role_visibility.sql",
+      "sha256": "ac67eedbe19161bd10df7390b4b914417b76121cad61f7cfd4870c973a1e7f3e"
+    },
+    {
+      "name": "202609250001_role_management.sql",
+      "sha256": "cf9009ef865fdb8095603ed16ffccfb1a7ce3f4de97efe1962d550c60e86ef25"
+    },
+    {
+      "name": "20261126133809_core_production_readiness.sql",
+      "sha256": "4c63257b3ab5eb7bf63bde3f1f3eb87faa6e53f0c791cd8896b64504a6495fc9"
+    },
+    {
+      "name": "20261126142430_invitation_tenant_and_cleanup_guards.sql",
+      "sha256": "c37b1eb5b16ecd65dc767889b04708d5ce40bc110b696f37fa2adff411318f6e"
+    },
+    {
+      "name": "20261126150430_core_product_stock.sql",
+      "sha256": "437585e1c50ae9e0268b81fdeee5c36b81f956d92a6f3a136960462df2c0e495"
+    },
+    {
+      "name": "20261126155806_dashboard_stock_by_product.sql",
+      "sha256": "ac6b55541f51202f8c298e89bdb20fc2ec08db73062487f965183fd97df6c535"
+    },
+    {
+      "name": "20261126210330_core_delivery_export.sql",
+      "sha256": "82ed1cbe1107dbc5725b848f9daa63376d8f242247da814dd061796fd239c0fb"
+    },
+    {
+      "name": "20261127045507_harden_security_definer_execute.sql",
+      "sha256": "14f11252f9e45bb36933264a9e0b2e012cea2ba70bd79235a2b1804a0f852bfb"
+    },
+    {
+      "name": "20261127051607_harden_public_auth_helper_execution.sql",
+      "sha256": "2c83dbc79228522b4ec4554e712e3d5bd90d915f7285331b8a16b80e4a673320"
+    }
+  ],
+  "postgres": {
+    "version": 170006,
+    "image": "public.ecr.aws/supabase/postgres:17.6.1.166",
+    "imageId": "sha256:b3bfedb107413abb3b8cb0d0874b0414a1dceb3d55bc0c778de6ad22d1f7dc86",
+    "network": "none",
+    "publishedPorts": []
+  },
+  "status": "PASS",
+  "cleanup": {
+    "ownedContainerRemoved": true
+  },
+  "counts": {
+    "pass": 5,
+    "fail": 0
+  },
+  "checkedAtUtc": "2026-12-01T05:50:43.892Z"
+}

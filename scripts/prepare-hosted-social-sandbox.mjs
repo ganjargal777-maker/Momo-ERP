@@ -24,6 +24,7 @@ export const HOSTED_SOCIAL_MIGRATIONS = Object.freeze([
   '20261126155806_dashboard_stock_by_product.sql',
   '20261126210330_core_delivery_export.sql',
   '20261127044305_social_delivery_access_recheck.sql',
+  '20261127045507_harden_security_definer_execute.sql',
   '20261127051607_harden_public_auth_helper_execution.sql',
 ]);
 export const EXCLUDED_HOSTED_MIGRATIONS = Object.freeze([
@@ -126,6 +127,7 @@ export async function prepareHostedSandboxBundle({sourceRoot=resolve(dirname(fil
   let evidence;try{evidence=JSON.parse(evidenceBytes);}catch{throw new Error('Migration evidence must be valid JSON');}
   requirePassedEvidence(evidence);
   const files=[];
+  let previousEvidenceIndex=-1;
   for(let i=0;i<HOSTED_SOCIAL_MIGRATIONS.length;i++){
     const expected=HOSTED_SOCIAL_MIGRATIONS[i],item=evidence.migrations[i];
     if(item?.name!==expected||typeof item.sha256!=='string'||!/\b[a-fA-F0-9]{64}\b/u.test(item.sha256)||item.sha256.length!==64)throw new Error('Migration evidence order/name/hash is invalid');

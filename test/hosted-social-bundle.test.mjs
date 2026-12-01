@@ -35,11 +35,11 @@ async function fixture(t,{templates=true,nested=false}={}){
 
 test('offline bundle copies all current curated migrations and transitive Edge sources without seeds, links or credentials',async t=>{
   const f=await fixture(t),bundle=await prepareHostedSandboxBundle({sourceRoot:f.sourceRoot,outputDir:f.target});
-  assert.equal(bundle.status,'PREPARED_NOTDEPLOYED');assert.equal(bundle.migrationCount,18);assert.equal(bundle.fileCount,29);
+  assert.equal(bundle.status,'PREPARED_NOTDEPLOYED');assert.equal(bundle.migrationCount,19);assert.equal(bundle.fileCount,30);
   const bytes=await readFile(join(bundle.outputDir,'bundle-manifest.json')),manifest=JSON.parse(bytes);
   assert.equal(bundle.manifestSha256,hash(bytes));assert.equal(manifest.targetProjectRef,null);assert.deepEqual(manifest.protectedProjectRefs,['lxjkkqypiwnnrjmnpick']);assert.equal(manifest.credentialsIncluded,false);
   assert.deepEqual(manifest.migrationOrder,[...HOSTED_SOCIAL_MIGRATIONS]);assert.deepEqual(manifest.excludedMigrations,[...EXCLUDED_HOSTED_MIGRATIONS]);
-  assert.deepEqual(manifest.sourceEvidence.testRun,{status:'PASS',exitCode:0});assert.equal(manifest.files.length,29);
+  assert.deepEqual(manifest.sourceEvidence.testRun,{status:'PASS',exitCode:0});assert.equal(manifest.files.length,30);
   assert.equal(manifest.hostedAcceptanceVerified,false);assert.equal(manifest.hostedDatabaseMajorVerified,false);assert.equal(manifest.expectedHostedDatabaseMajor,17);assert.equal(manifest.localRehearsalDatabaseMajor,15);
   for(const file of manifest.files){const value=await readFile(join(bundle.outputDir,file.path));assert.equal(value.length,file.bytes);assert.equal(hash(value),file.sha256);assert.ok(!value.toString().includes('PERSONAL_DATA_MUST_NOT_COPY'));assert.ok(!value.toString().includes('CREDENTIAL_OR_LINK_MUST_NOT_COPY'));}
   for(const file of ['.env','.env.local','supabase/.env','supabase/.temp/project-ref','supabase/seed.sql','package.json','node_modules/private-fixture'])assert.equal(existsSync(join(bundle.outputDir,file)),false,file);
@@ -59,11 +59,12 @@ test('migration source hash drift and a missing transitive Edge file fail before
   await assert.rejects(()=>prepareHostedSandboxBundle({sourceRoot:g.sourceRoot,outputDir:g.target}));assert.equal(existsSync(g.target),false);
 });
 
-test('stale eleven/seventeen-migration, reordered, injected or incomplete evidence cannot produce a release bundle',async t=>{
+test('stale eleven/seventeen/eighteen-migration, reordered, injected or incomplete evidence cannot produce a release bundle',async t=>{
   const f=await fixture(t),original=structuredClone(f.evidence);
   for(const changed of [
     {...original,migrations:original.migrations.slice(0,11)},
     {...original,migrations:original.migrations.slice(0,17)},
+    {...original,migrations:original.migrations.slice(0,18)},
     {...original,migrations:original.migrations.slice(1)},
     {...original,migrations:[...original.migrations,{name:'../../.env',sha256:'a'.repeat(64)}]},
     {...original,migrations:[original.migrations[1],original.migrations[0],...original.migrations.slice(2)]},
@@ -96,7 +97,7 @@ test('explicit fresh evidence report stays contained under docs/evidence',async 
 
 test('optional public templates may be absent without copying any substitute',async t=>{
   const f=await fixture(t,{templates:false}),bundle=await prepareHostedSandboxBundle({sourceRoot:f.sourceRoot,outputDir:f.target});
-  assert.equal(bundle.fileCount,26);assert.equal(existsSync(join(f.target,'.env.hosted-sandbox.example')),false);
+  assert.equal(bundle.fileCount,27);assert.equal(existsSync(join(f.target,'.env.hosted-sandbox.example')),false);
 });
 
 test('existing output and ERP/bot descendants or ancestors are refused without overwrite',async t=>{

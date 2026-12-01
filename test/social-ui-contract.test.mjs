@@ -30,12 +30,12 @@ class Document {
   createElement(tag){return new Element(this,tag);}
 }
 const flush=()=>new Promise(resolve=>setImmediate(resolve));
-async function app({feature=true,online=false,assignment=false,permissions=null,configure=()=>{},localMock=false}={}){
+async function app({feature=true,online=false,assignment=false,permissions=null,configure=()=>{},localMock=false,workspaceError=null}={}){
   const document=new Document(),calls=[],errors=[],records=new Map(),events={},contexts=new Map(),intervals=new Map(),presenceCalls=[],routingCalls=[];let sequence=0,timerSequence=0;
   const workspace={pages:[{id:PAGE_A,name:'Fake A',external_page_id:'12345',is_active:true,access:[]},{id:PAGE_B,name:'Fake B',external_page_id:'67890',is_active:true,access:[]}],teams:[],profiles:[],agents:online?[{id:'u1',status:'online',name:'Fake user',load:0}]:[],conversations:assignment?[{id:'erp-assignment',page_id:PAGE_A,external_conversation_id:'same-context',version:1,...(typeof assignment==='object'?assignment:{})}]:[],saved:[],knowledge:[],flags:{social_inbox_ui:feature,momo_ai_ui:true}};
   configure(workspace);
   class Service {
-    async loadWorkspace(){return workspace;}
+    async loadWorkspace(){if(workspaceError)throw workspaceError;return workspace;}
     async updatePresence(status){presenceCalls.push(status);return{status};}
     async smartAssign(pageId,id){routingCalls.push({operation:'smart',pageId,id});const row={id:'new-assignment',page_id:pageId,external_conversation_id:id,team_id:'primary',assignee_id:'auto-agent',version:1};workspace.conversations.push(row);return row;}
     async updateConversation(row,action,teamId,userId){routingCalls.push({operation:'update',id:row.id,action,teamId,userId});if(['assign','transfer'].includes(action)){row.team_id=teamId;row.assignee_id=userId;}row.version++;return row;}
@@ -106,6 +106,21 @@ test('feature-off UI does not fetch inbox and leaves grounded assistant shell in
   const {document,calls}=await app({feature:false});
   assert.equal(calls.length,0);assert.match(document.querySelector('#social-pane').innerHTML,/feature flag идэвхгүй/);
   assert.ok(document.querySelector('#ai-form'));assert.match(document.querySelector('#ai-mode').textContent,/Grounded ERP/);
+  assert.equal(document.querySelector('#social-mode').textContent,'Чат холболт идэвхгүй');
+});
+
+test('Chat filtering with no registered Page never fabricates an inbox or claims a live connection',async()=>{
+  const {document,calls}=await app({configure:workspace=>{workspace.pages=[];}});
+  assert.equal(document.querySelector('#social-mode').textContent,'Page холбоогүй');
+  assert.equal(document.querySelectorAll('[data-context-id]').length,0);assert.equal(calls.length,0);
+  assert.match(document.social.innerHTML,/<h1>Чат шүүх<\/h1>/u);
+});
+
+test('Workspace failure stays visibly unverified with no fallback chat fixtures',async()=>{
+  const {document,calls}=await app({workspaceError:new Error('Integration unavailable')});
+  assert.equal(document.querySelector('#social-mode').textContent,'Холболт баталгаажаагүй');
+  assert.match(document.querySelector('#social-pane').innerHTML,/Бодит Facebook чат холбогдсон гэж баталгаажаагүй/u);
+  assert.equal(document.querySelectorAll('[data-context-id]').length,0);assert.equal(calls.length,0);
 });
 
 test('online presence heartbeats every minute and cleans up across pagehide/pageshow',async()=>{
