@@ -1,0 +1,25 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {readFileSync} from 'node:fs';import {runInNewContext} from 'node:vm';
+const window={};runInNewContext(readFileSync(new URL('../dist/navigation-policy.js',import.meta.url),'utf8'),{window});
+const create=window.MomoNavigationPolicy.create;
+test('two-module release defaults to Inbox even with a bookmarked legacy module',()=>{
+  const p=create({mode:'ai-social',can:()=>true});assert.equal(p.initial('orders'),'ai-inbox');assert.equal(p.initial('ai-assistant'),'ai-inbox');
+  for(const name of ['dashboard','leads','orders','delivery','products','warehouse','finance','reports','customers','settings']){assert.equal(p.comingSoon(name),true);assert.equal(p.allowed(name),false);}
+  assert.equal(p.allowed('ai-assistant'),true);assert.equal(p.allowed('ai-inbox'),true);
+});
+test('two-module navigation never grants a missing permission and rejects unknown/deep-link targets',()=>{
+  const inbox=create({mode:'ai-social',can:p=>p==='social_inbox.read'});assert.equal(inbox.allowed('ai-assistant'),false);assert.equal(inbox.initial('dashboard'),'ai-inbox');
+  const ai=create({mode:'ai-social',can:p=>p==='ai_assistant.use'});assert.equal(ai.initial(),'ai-assistant');assert.equal(ai.allowed('ai-inbox'),false);
+  const none=create({mode:'ai-social',can:()=>false});assert.equal(none.initial(),null);for(const p of [none,inbox,ai]){assert.equal(p.allowed('__proto__'),false);assert.equal(p.allowed('constructor'),false);assert.equal(p.allowed('orders'),false);}
+});
+test('full-mode rollback preserves legacy permissions and valid requested views',()=>{
+  const p=create({mode:'full',can:p=>['orders.read','social_inbox.read'].includes(p)});assert.equal(p.initial('ai-inbox'),'ai-inbox');assert.equal(p.allowed('orders'),true);assert.equal(p.allowed('settings'),false);assert.equal(p.comingSoon('orders'),false);assert.throws(()=>create({mode:'unknown'}));
+});
+
+
+test('paused core modules perform zero CRUD initialization even for an all-permission actor',()=>{
+  let handler,constructed=0,hidden=false;
+  const window={__NEXERP_CONFIG__:{uiMode:'ai-social'},addEventListener(name,callback){assert.equal(name,'momo:core-ready');handler=callback;},MomoCoreService:class{constructor(){constructed++;throw new Error('Paused core must not initialize');}}};
+  const document={querySelector(selector){assert.equal(selector,'#core-data-status');return{closest(tag){assert.equal(tag,'section');return{setAttribute(name){assert.equal(name,'hidden');hidden=true;}};}};}};
+  runInNewContext(readFileSync(new URL('../dist/core-ui.js',import.meta.url),'utf8'),{window,document});
+  handler();assert.equal(constructed,0);assert.equal(hidden,true);
+});

@@ -54,7 +54,9 @@ export function resolveRuntimeConfig(env = {}, localEnv = {}) {
   if (expected && (!/^[a-z0-9]{20}$/u.test(expected) || url.hostname !== `${expected}.supabase.co`)) {
     throw new Error('Supabase URL does not match the explicitly expected project.');
   }
-  return { url: url.origin, publishableKey };
+  const uiMode=env.MOMO_UI_MODE??localEnv.MOMO_UI_MODE??'ai-social';
+  if(!['ai-social','full'].includes(uiMode))throw new Error('MOMO_UI_MODE must be ai-social or full.');
+  return { url: url.origin, publishableKey, uiMode };
 }
 
 export function buildRuntimeConfig({ rootDirectory = root, env = process.env } = {}) {

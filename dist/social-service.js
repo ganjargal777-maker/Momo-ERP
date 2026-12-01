@@ -51,7 +51,7 @@
         this.client.from('social_conversation_assignments').select('*').order('last_activity_at', { ascending: false }),
         this.client.from('social_saved_replies').select('*').order('updated_at', { ascending: false }),
         this.client.from('social_knowledge_entries').select('*').eq('is_active', true).order('updated_at', { ascending: false }),
-        this.client.from('feature_flags').select('key,enabled').in('key', ['momo_ai_ui', 'social_inbox_ui'])
+        this.client.from('feature_flags').select('key,enabled').eq('organization_id', this.organizationId).in('key', ['momo_ai_ui', 'social_inbox_ui'])
       ]);
       for (const [label, result] of Object.entries({ pages, teams, members, pageTeams, access, presence, profiles, conversations, replies, knowledge, flags })) fail(label, result.error);
       const profileMap = new Map(profiles.data.map(p => [p.id, p]));
@@ -136,12 +136,19 @@
     }
 
     async searchCatalog(query) {
-      const q = String(query || '').trim().replace(/[%_,()]/g, ' ');
+      const q = String(query || '').trim();
       if (q.length < 2) return [];
-      const products = one(await this.client.from('products').select('id,sku,name,sale_price,discount_price,is_active').eq('is_active', true).or(`name.ilike.%${q}%,sku.ilike.%${q}%`).limit(8), 'Бараа хайх');
+      // ai_assistant.erp_read is a legacy permission label, not a product or
+      // inventory RLS grant. Reuse the existing catalog contract without
+      // broadening database permissions or treating hidden stock as zero.
+      if (this.auth.can?.('ai_assistant.use') !== true) {
+        throw Object.assign(new Error('AI туслах ашиглах эрх байхгүй.'), { code: '42501' });
+      }
+      const core = new window.MomoCoreService(this.auth);
+      const products = (await core.searchProducts(q)).slice(0, 8);
       if (!products.length) return [];
-      const balances = one(await this.client.from('inventory_balances').select('product_id,quantity').in('product_id', products.map(x => x.id)), 'Үлдэгдэл унших');
-      return products.map(product => ({ ...product, verifiedQuantity: balances.filter(x => x.product_id === product.id).reduce((sum, x) => sum + x.quantity, 0) }));
+      const stock = await core.loadProductStock(products);
+      return products.map(product => ({ ...product, verifiedQuantity: Object.hasOwn(stock, product.id) ? stock[product.id] : null }));
     }
 
     async saveReply(input) {
@@ -195,6 +202,7 @@
     }
 
     sendReply(reply) {
+      if(window.__NEXERP_CONFIG__?.uiMode==='ai-social')return Promise.reject(Object.assign(new Error('Энэ хувилбарт илгээлт идэвхгүй.'),{code:'send_disabled'}));
       if (!this.pageId) return Promise.reject(Object.assign(new Error('Эхлээд Page сонгоно уу.'), { code: 'page_required' }));
       if (!reply || typeof reply.id !== 'string' || !Number.isSafeInteger(reply.version) || reply.version < 1) {
         return Promise.reject(new Error('Баталсан хариуны ID/хувилбар шаардлагатай.'));

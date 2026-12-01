@@ -7,6 +7,12 @@
   const q = selector => document.querySelector(selector);
   const set = (selector, value) => { const element = q(selector); if (element) element.textContent = value ?? '—'; };
   window.addEventListener('momo:core-ready', () => {
+    // Temporarily suspended modules retain their code and data, but must not
+    // start background CRUD loads while the release exposes only AI/Inbox.
+    if(window.__NEXERP_CONFIG__?.uiMode==='ai-social') {
+      q('#core-data-status')?.closest('section')?.setAttribute('hidden','');
+      return;
+    }
     const service = new window.MomoCoreService(window.nexerpAuth);
     const format = window.MomoCoreFormat;
     let state = null, loading = false;

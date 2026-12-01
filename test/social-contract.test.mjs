@@ -4,11 +4,16 @@ import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 
 const script = readFileSync(new URL('../dist/social-service.js', import.meta.url), 'utf8');
+const coreScript = readFileSync(new URL('../dist/core-service.js', import.meta.url), 'utf8');
 const PAGE_A = '11111111-1111-4111-8111-111111111111';
 const PAGE_B = '22222222-2222-4222-8222-222222222222';
-function exportsFor() {
-  const window = {};
-  runInNewContext(script, { window, crypto: { randomUUID: () => '00000000-0000-4000-8000-000000000001' }, setTimeout });
+const ORG = '10000000-0000-4000-8000-000000000001';
+const PRODUCT = '10000000-0000-4000-8000-000000000002';
+function exportsFor({ uiMode } = {}) {
+  const window = uiMode ? { __NEXERP_CONFIG__: { uiMode } } : {};
+  const context = { window, crypto: { randomUUID: () => '00000000-0000-4000-8000-000000000001' }, setTimeout };
+  runInNewContext(coreScript, context);
+  runInNewContext(script, context);
   return window;
 }
 const plain = value => JSON.parse(JSON.stringify(value));
@@ -78,6 +83,19 @@ test('unavailable or corrupted operation storage fails closed before send', asyn
   assert.equal(calls,0);
 });
 
+test('two-module release denies Messenger and comment send before invoking transport or operation storage', async () => {
+  const { MomoSocialInboxSession } = exportsFor({ uiMode: 'ai-social' });
+  let calls = 0, storageCalls = 0;
+  const inbox = new MomoSocialInboxSession({ invoke: async () => { calls++; }, storage: {
+    getItem() { storageCalls++; }, setItem() { storageCalls++; }
+  } });
+  for (const resource of ['messenger', 'comment']) {
+    inbox.selectPage(PAGE_A, resource);
+    await assert.rejects(inbox.sendReply({ id: 'approved-reply', version: 3, state: 'approved' }), error => error.code === 'send_disabled');
+  }
+  assert.equal(calls, 0); assert.equal(storageCalls, 0);
+});
+
 test('polling waits for actual reply states and stops on Page switch', async () => {
   const states=['queued','sending','sent'],seen=[],calls=[];
   const inbox=session(async body=>{calls.push(body);return envelope(body.pageId,{id:'reply-1',state:states.shift(),remoteId:states.length?null:'mock-remote'});});
@@ -139,8 +157,8 @@ test('workspace uses safe Page registry RPC and never selects raw Page rows', as
     {page_id:PAGE_A,team_id:'backup-b',assignment_type:'backup',priority:2},
     {page_id:PAGE_B,team_id:'other-page-team',assignment_type:'backup',priority:1}
   ]};
-  const client={async rpc(name,args){rpcs.push({name,args});assert.equal(name,'list_social_page_registry');return{data:[page],error:null};},from(table){const query={table,columns:null};queries.push(query);const builder={
-    select(columns){query.columns=columns;return this;},order(){return this;},eq(){return this;},in(){return this;},
+  const client={async rpc(name,args){rpcs.push({name,args});assert.equal(name,'list_social_page_registry');return{data:[page],error:null};},from(table){const query={table,columns:null,filters:[]};queries.push(query);const builder={
+    select(columns){query.columns=columns;return this;},order(){return this;},eq(key,value){query.filters.push([key,value]);return this;},in(){return this;},
     then(resolve,reject){return Promise.resolve({data:rows[table]||[],error:null}).then(resolve,reject);}
   };return builder;}};
   const workspace=await new MomoSocialService({profile:{id:'u1',organizationId:'org1'},can:permission=>permission==='social_inbox.read',client}).loadWorkspace();
@@ -152,9 +170,10 @@ test('workspace uses safe Page registry RPC and never selects raw Page rows', as
   assert.deepEqual(plain(workspace.pages[0].teamLinks.at(-1)),{team_id:'backup-b',assignment_type:'backup',priority:2});
   assert.equal(Object.hasOwn(workspace.pages[0],'credential_reference'),false);assert.equal(Object.hasOwn(workspace.pages[0],'settings'),false);
   assert.ok(queries.some(query=>query.table==='social_teams'));assert.ok(queries.some(query=>query.table==='social_conversation_assignments'));
+  assert.deepEqual(queries.find(query=>query.table==='feature_flags').filters,[['organization_id','org1']]);
 });
 
-test('AI-only staff skip Page registry RPC while saved replies, AI history and catalog remain usable', async () => {
+test('AI-only staff skip Page registry RPC and retain saved replies/history without inventing catalog grants', async () => {
   const {MomoSocialService}=exportsFor(),queries=[];
   const fixtures={
     social_saved_replies:[{id:'saved-1',page_id:null,title:'Personal reply',content:'Saved fake text'}],
@@ -166,12 +185,76 @@ test('AI-only staff skip Page registry RPC while saved replies, AI history and c
     select(){return this;},order(){return this;},eq(){return this;},in(){return this;},or(){return this;},limit(){return this;},
     then(resolve,reject){return Promise.resolve({data:fixtures[table]||[],error:null}).then(resolve,reject);}
   };}};
-  const service=new MomoSocialService({profile:{id:'u1',organizationId:'org1'},can:permission=>['ai_assistant.use','ai_assistant.erp_read'].includes(permission),client});
+  const service=new MomoSocialService({profile:{id:'u1',organizationId:ORG},can:permission=>['ai_assistant.use','ai_assistant.erp_read'].includes(permission),client});
   const workspace=await service.loadWorkspace();
   assert.equal(workspace.pages.length,0);assert.equal(workspace.saved[0].id,'saved-1');
   assert.equal((await service.listThreads())[0].id,'thread-1');
-  assert.equal((await service.searchCatalog('хайрцаг'))[0].verifiedQuantity,2);
-  for(const table of ['social_saved_replies','ai_threads','products','inventory_balances'])assert.ok(queries.includes(table),table);
+  await assert.rejects(service.searchCatalog('хайрцаг'),error=>error.code==='42501');
+  for(const table of ['social_saved_replies','ai_threads'])assert.ok(queries.includes(table),table);
+  assert.equal(queries.includes('products'),false);assert.equal(queries.includes('inventory_balances'),false);
+});
+
+function catalogFixture({ permissions = ['ai_assistant.use', 'products.read', 'inventory.read'],
+  products = [{ id: PRODUCT, sku: 'SYNTHETIC-1', name: 'Synthetic product', sale_price: 10, is_active: true }],
+  stock = [], stockError = null } = {}) {
+  const { MomoSocialService } = exportsFor(), queries = [], calls = [];
+  const client = {
+    from(table) {
+      const query = { table, filters: [], ordering: [] }; queries.push(query);
+      return {
+        select(columns) { query.columns = columns; return this; },
+        eq(key, value) { query.filters.push([key, value]); return this; },
+        or(value) { query.expression = value; return this; },
+        order(key, options) { query.ordering.push([key, options.ascending]); return this; },
+        limit(value) { query.limit = value; return this; },
+        then(resolve, reject) { return Promise.resolve({ data: table === 'products' ? products : [], error: null }).then(resolve, reject); }
+      };
+    },
+    async rpc(name, parameters) {
+      calls.push({ name, parameters: plain(parameters) });
+      assert.equal(name, 'core_product_stock');
+      return { data: stock, error: stockError };
+    }
+  };
+  const auth = { profile: { id: 'synthetic-user', organizationId: ORG }, can: permission => permissions.includes(permission), client };
+  return { service: new MomoSocialService(auth), queries, calls };
+}
+
+test('AI catalog shares tenant-scoped literal search and verifies stock through the existing authorized RPC', async () => {
+  const fixture = catalogFixture({ stock: [{ product_id: PRODUCT, quantity: 0 }] });
+  const rows = await fixture.service.searchCatalog('a%_*,"\\)');
+  assert.equal(rows[0].verifiedQuantity, 0);
+  assert.equal(fixture.queries.length, 1); assert.equal(fixture.queries[0].table, 'products');
+  assert.deepEqual(fixture.queries[0].filters, [['organization_id', ORG], ['is_active', true]]);
+  assert.equal(fixture.queries[0].expression, 'name.imatch."(?q)a%_*,\\"\\\\)",sku.imatch."(?q)a%_*,\\"\\\\)"');
+  assert.deepEqual(fixture.calls, [{ name: 'core_product_stock', parameters: { product_ids: [PRODUCT] } }]);
+  assert.equal(fixture.queries.some(query => query.table === 'inventory_balances'), false);
+});
+
+test('AI catalog marks unreturned or unauthorized stock unknown and never infers zero from absent balances', async () => {
+  for (const options of [{}, { permissions: ['ai_assistant.use', 'products.read'] }]) {
+    const fixture = catalogFixture(options);
+    assert.equal((await fixture.service.searchCatalog('Synthetic'))[0].verifiedQuantity, null);
+    assert.equal(fixture.calls.length, options.permissions ? 0 : 1);
+  }
+  for (const permissions of [['ai_assistant.use', 'ai_assistant.erp_read'], ['products.read', 'inventory.read']]) {
+    const fixture = catalogFixture({ permissions });
+    await assert.rejects(fixture.service.searchCatalog('Synthetic'), error => error.code === '42501');
+    assert.equal(fixture.queries.length, 0); assert.equal(fixture.calls.length, 0);
+  }
+});
+
+test('AI catalog surfaces revoked/malformed stock failures and skips stock work without matching products', async () => {
+  for (const options of [{ stockError: { code: '42501' } }, { stock: [{ product_id: PRODUCT, quantity: -1 }] }]) {
+    const fixture = catalogFixture(options);
+    await assert.rejects(fixture.service.searchCatalog('Synthetic'));
+  }
+  const empty = catalogFixture({ products: [] });
+  assert.deepEqual(plain(await empty.service.searchCatalog('Synthetic')), []);
+  assert.equal(empty.calls.length, 0);
+  const short = catalogFixture();
+  assert.deepEqual(plain(await short.service.searchCatalog('x')), []);
+  assert.equal(short.queries.length, 0);
 });
 
 test('authorized Page registry errors remain visible instead of becoming an empty Page list', async () => {

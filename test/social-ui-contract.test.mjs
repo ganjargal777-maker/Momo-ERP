@@ -30,7 +30,7 @@ class Document {
   createElement(tag){return new Element(this,tag);}
 }
 const flush=()=>new Promise(resolve=>setImmediate(resolve));
-async function app({feature=true,online=false,assignment=false,permissions=null,configure=()=>{},localMock=false}={}){
+async function app({feature=true,online=false,assignment=false,permissions=null,configure=()=>{},localMock=false,uiMode,hostname}={}){
   const document=new Document(),calls=[],errors=[],records=new Map(),events={},contexts=new Map(),intervals=new Map(),presenceCalls=[],routingCalls=[];let sequence=0,timerSequence=0;
   const workspace={pages:[{id:PAGE_A,name:'Fake A',external_page_id:'12345',is_active:true,access:[]},{id:PAGE_B,name:'Fake B',external_page_id:'67890',is_active:true,access:[]}],teams:[],profiles:[],agents:online?[{id:'u1',status:'online',name:'Fake user',load:0}]:[],conversations:assignment?[{id:'erp-assignment',page_id:PAGE_A,external_conversation_id:'same-context',version:1,...(typeof assignment==='object'?assignment:{})}]:[],saved:[],knowledge:[],flags:{social_inbox_ui:feature,momo_ai_ui:true}};
   configure(workspace);
@@ -55,8 +55,8 @@ async function app({feature=true,online=false,assignment=false,permissions=null,
       return{ok:true,data:structuredClone(data),meta:{mode:'mock',pageId:body.pageId,externalPageId:context.pageId}};
     }
   }
-  const window={sessionStorage:{getItem:key=>records.get(key)||null,setItem:(key,value)=>records.set(key,value)},addEventListener:(name,handler)=>{events[name]=handler;},showToast:message=>errors.push(message),nexerpAuth:{profile:{id:'u1',organizationId:'org1'},can:permission=>permissions===null||permissions.includes(permission)}};
-  const sandbox={window,document,location:{hostname:localMock?'localhost':'erp.example.invalid',search:localMock?'?socialMock=1':''},URLSearchParams,crypto:{randomUUID:()=> '00000000-0000-4000-8000-'+String(++sequence).padStart(12,'0')},setTimeout,setInterval:(callback,ms)=>{const id=++timerSequence;intervals.set(id,{callback,ms});return id;},clearInterval:id=>intervals.delete(id),structuredClone,alert:message=>errors.push(message),prompt:()=>null,confirm:()=>false};
+  const window={__NEXERP_CONFIG__:{uiMode},sessionStorage:{getItem:key=>records.get(key)||null,setItem:(key,value)=>records.set(key,value)},addEventListener:(name,handler)=>{events[name]=handler;},showToast:message=>errors.push(message),nexerpAuth:{profile:{id:'u1',organizationId:'org1'},can:permission=>permissions===null||permissions.includes(permission)}};
+  const sandbox={window,document,location:{hostname:hostname||(localMock?'localhost':'erp.example.invalid'),search:localMock?'?socialMock=1':''},URLSearchParams,crypto:{randomUUID:()=> '00000000-0000-4000-8000-'+String(++sequence).padStart(12,'0')},setTimeout,setInterval:(callback,ms)=>{const id=++timerSequence;intervals.set(id,{callback,ms});return id;},clearInterval:id=>intervals.delete(id),structuredClone,alert:message=>errors.push(message),prompt:()=>null,confirm:()=>false};
   runInNewContext(serviceScript,sandbox);
   const Session=window.MomoSocialInboxSession;
   window.MomoSocialInboxSession=class extends Session {pollReply(id,options){return super.pollReply(id,{...options,delayMs:0});}};
@@ -104,7 +104,7 @@ test('UI human edit invalidates approval, sends stable operation once, and polls
 
 test('feature-off UI does not fetch inbox and leaves grounded assistant shell intact',async()=>{
   const {document,calls}=await app({feature:false});
-  assert.equal(calls.length,0);assert.match(document.querySelector('#social-pane').innerHTML,/feature flag идэвхгүй/);
+  assert.equal(calls.length,0);assert.match(document.querySelector('#social-pane').innerHTML,/Чат шүүх хэсгийг идэвхжүүлээгүй/);
   assert.ok(document.querySelector('#ai-form'));assert.match(document.querySelector('#ai-mode').textContent,/Grounded ERP/);
 });
 
@@ -208,4 +208,40 @@ test('explicit local mock Smart assignment never borrows a different Page team w
   assert.equal(fixture.document.querySelector('#smart-assign').disabled,true);
   assert.equal(fixture.errors.length,0);
   assert.equal(fixture.calls.length,0,'Local mock must not call the authenticated Edge adapter');
+});
+
+
+test('two-module UI supports human review but denies send even with all grants and approved draft',async()=>{
+  const {document,calls,errors}=await app({uiMode:'ai-social',hostname:'localhost'});
+  await document.querySelector('#fp').onchange({target:{value:PAGE_A}});
+  await document.querySelectorAll('[data-context-id]')[0].onclick();
+  await document.querySelector('#suggest').onclick();
+  const area=document.querySelector('#thread').querySelector('textarea');area.value='Засварласан synthetic хариулт';area.oninput();
+  await document.querySelector('#approve').onclick();
+  assert.equal(document.querySelector('#send').disabled,true);
+  await document.querySelector('#send').onclick();
+  assert.equal(calls.filter(x=>x.action==='send'||x.action==='reply').length,0);
+  assert.ok(calls.some(x=>x.action==='edit'&&x.reply.text==='Засварласан synthetic хариулт'));
+  assert.ok(calls.some(x=>x.action==='approve'));
+  assert.ok(errors.some(x=>/илгээлт идэвхгүй/.test(x)));
+});
+
+test('AI composer refuses absent permission and disabled feature before any synthetic data write',async()=>{
+  for(const settings of [{permissions:['social_inbox.read']},{configure:w=>{w.flags.momo_ai_ui=false;}}]){
+    const {document,calls,errors}=await app(settings);
+    await document.querySelector('#ai-form').onsubmit({preventDefault(){},currentTarget:{elements:{query:{value:'synthetic'}},reset(){throw new Error('must not enter form workflow');}}});
+    assert.ok(errors.some(x=>/эрх эсвэл тохиргоо идэвхгүй/.test(x)));assert.equal(calls.length,0);
+  }
+});
+
+
+test('production review UI never displays server mock fixtures or calls disconnected Pages',async()=>{
+  for(const disconnected of [false,true]){
+    const {document,calls}=await app({uiMode:'ai-social',configure:w=>{if(disconnected)w.pages[0].connection_status='disconnected';}});
+    await document.querySelector('#fp').onchange({target:{value:PAGE_A}});
+    assert.equal(document.querySelectorAll('[data-context-id]').length,0);
+    assert.equal(calls.filter(c=>c.action==='list').length,0);
+    assert.equal(calls.length,disconnected?0:1);
+    assert.match(document.querySelector('#inbox-status').textContent,/бодит|Бодит/);
+  }
 });
