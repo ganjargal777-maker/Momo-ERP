@@ -115,7 +115,7 @@
     if(!mockMode&&page?.connection_status==='disconnected'){inboxItems=[];nextCursor=null;inboxStatus='Facebook холболт бэлэн биш. Бодит чат хараахан холбогдоогүй байна.';document.querySelector('#social-mode').textContent='Meta холбоогүй';drawInbox();return;}
     try{
       const capabilities=await inbox.request('capabilities');inboxCapabilities=capabilities.data;
-      if(window.__NEXERP_CONFIG__?.uiMode==='ai-social'&&!['localhost','127.0.0.1'].includes(location.hostname)&&inboxCapabilities.mode==='mock'){inboxItems=[];nextCursor=null;inboxStatus='Туршилтын горим · бодит Facebook чат холбогдоогүй байна.';document.querySelector('#social-mode').textContent='Бодит чат холбоогүй';drawInbox();return;}
+      if((window.__NEXERP_CONFIG__?.uiMode==='ai-social'||window.__NEXERP_CONFIG__?.phase9Messaging===true)&&!['localhost','127.0.0.1'].includes(location.hostname)&&inboxCapabilities.mode==='mock'){inboxItems=[];nextCursor=null;inboxStatus='Туршилтын горим · бодит Facebook чат холбогдоогүй байна.';document.querySelector('#social-mode').textContent='Бодит чат холбоогүй';drawInbox();return;}
       const result=await inbox.request('list',{filters:{limit:25,...(append&&nextCursor?{cursor:nextCursor}:{})}});
       inboxItems=append?[...new Map([...inboxItems,...result.data.items].map(item=>[item.id,item])).values()]:result.data.items;
       nextCursor=result.data.nextCursor;const mode=result.meta?.mode||inboxCapabilities.mode||'unknown';
@@ -153,7 +153,7 @@
       textarea.disabled=busy||awaitingCheck||Boolean(draft&&!editable);
       thread.querySelector('#suggest').disabled=busy||awaitingCheck||!auth.can('social_inbox.reply_draft');
       thread.querySelector('#approve').disabled=busy||awaitingCheck||!auth.can('social_inbox.reply_draft')||!editable||(!dirty&&draft.state==='approved');
-      thread.querySelector('#send').disabled=window.__NEXERP_CONFIG__?.uiMode==='ai-social'||busy||awaitingCheck||!auth.can('social_inbox.reply_send')||draft?.state!=='approved'||dirty||(!isMock&&(!inboxCapabilities?.sending||(selectedResource==='comment'&&!inboxCapabilities?.commentSending)))||context.paused||context.deleted||context.status==='done'||(selectedResource==='messenger'&&context.replyAllowed===false);
+      thread.querySelector('#send').disabled=window.__NEXERP_CONFIG__?.uiMode==='ai-social'||window.__NEXERP_CONFIG__?.phase9Messaging===true||busy||awaitingCheck||!auth.can('social_inbox.reply_send')||draft?.state!=='approved'||dirty||(!isMock&&(!inboxCapabilities?.sending||(selectedResource==='comment'&&!inboxCapabilities?.commentSending)))||context.paused||context.deleted||context.status==='done'||(selectedResource==='messenger'&&context.replyAllowed===false);
       thread.querySelector('#knowledge').disabled=busy||!auth.can('ai_suggestions.create')||!draft||!['approved','sent'].includes(draft.state)||dirty;
       thread.querySelector('#reply-refresh').disabled=busy||!draft?.id;
       const target=targets.find(item=>item.key===thread.querySelector('#agent').value);

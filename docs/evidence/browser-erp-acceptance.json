@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "checkedAtUtc": "2026-11-26T23:02:52.829Z",
+  "checkedAtUtc": "2026-12-01T18:23:38.223Z",
   "scope": "real-local-Chromium-GoTrue-PostgREST-PG15-Mailpit",
   "checks": [
     {
@@ -76,6 +76,22 @@
       "status": "PASS"
     },
     {
+      "name": "Order pages cover every permitted non-demo row and preserve bigint order numbers",
+      "status": "PASS"
+    },
+    {
+      "name": "Order search finds pre-snapshot rows by literal customer, phone, address, product and exact number",
+      "status": "PASS"
+    },
+    {
+      "name": "Late real order responses cannot replace newer search or changed actor/organization context",
+      "status": "PASS"
+    },
+    {
+      "name": "Order-only reader gets full filtered counts and no misleading capped status totals",
+      "status": "PASS"
+    },
+    {
       "name": "Delivery CSV includes every permitted non-demo delivery without order read access",
       "status": "PASS"
     },
@@ -120,21 +136,27 @@
   "localInviteHandlerAdapter": true,
   "hostedEdgeGatewayVerified": false,
   "stack": {
-    "projectId": "momo-browser-d1dc71df-b21",
+    "projectId": "momo-browser-ac5b883e-70b",
     "host": "127.0.0.1",
     "postgresMajor": 15,
     "auth": "real-local-GoTrue",
     "rest": "real-local-PostgREST",
     "mail": "local-Mailpit-no-external-email"
   },
-  "appliedMigrationCount": 16,
+  "appliedMigrationCount": 19,
   "exportedOrderCount": 1008,
-  "exportedDeliveryCount": 1008,
+  "orderPaginationComparison": {
+    "actualCount": 1010,
+    "expectedCount": 1010
+  },
+  "paginatedOrderCount": 1010,
+  "bigintOrderNumberPreserved": true,
+  "exportedDeliveryCount": 1010,
   "exportedFinanceCount": 1006,
-  "exportedInventoryCount": 1020,
+  "exportedInventoryCount": 1021,
   "status": "PASS",
   "counts": {
-    "pass": 27,
+    "pass": 31,
     "fail": 0
   },
   "ownedStackCleaned": true,

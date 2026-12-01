@@ -60,8 +60,8 @@ export function resolveRuntimeConfig(env = {}, localEnv = {}) {
   const phase9 = env.MOMO_PHASE9_MESSAGING_ENABLED ?? localEnv.MOMO_PHASE9_MESSAGING_ENABLED
     ?? (uiMode === 'ai-social' && phase9Origins.has(url.origin) ? 'true' : 'false');
   if (!['true','false'].includes(phase9)) throw new Error('MOMO_PHASE9_MESSAGING_ENABLED must be true or false.');
-  if (phase9 === 'true' && (uiMode !== 'ai-social' || !phase9Origins.has(url.origin))) {
-    throw new Error('Phase9 review requires the two-module UI and an explicitly approved Supabase project.');
+  if (phase9 === 'true' && !phase9Origins.has(url.origin)) {
+    throw new Error('Phase9 review requires an explicitly approved Supabase project.');
   }
   return { url: url.origin, publishableKey, uiMode, ...(phase9 === 'true' ? { phase9Messaging: true } : {}) };
 }

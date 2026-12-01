@@ -17,10 +17,10 @@
 
     async invokeSocial(body) {
       const config = window.__NEXERP_CONFIG__;
-      if (config?.uiMode === 'ai-social' && body?.action === 'send') {
+      if ((config?.uiMode === 'ai-social' || config?.phase9Messaging === true) && body?.action === 'send') {
         throw Object.assign(new Error('Бодит илгээлт идэвхгүй байна.'), { code: 'send_disabled', status: 503, outcomeUnknown: false });
       }
-      if (config?.phase9Messaging === true && config.uiMode === 'ai-social') return this.invokePhase9(body);
+      if (config?.phase9Messaging === true) return this.invokePhase9(body);
       // Use the authenticated SDK directly: the older auth helper flattens
       // structured upstream failures into "[object Object]".
       const { data, error } = await this.client.functions.invoke('social-integration', { body });
@@ -52,7 +52,7 @@
       try {
         const endpoint = new URL(this.client.supabaseUrl);
         origin = endpoint.origin;
-        if (config?.phase9Messaging !== true || config.uiMode !== 'ai-social' || config.url !== origin ||
+        if (config?.phase9Messaging !== true || config.url !== origin ||
             !['https://mmvmvweitrhlgqtjadaz.supabase.co', 'https://lxjkkqypiwnnrjmnpick.supabase.co'].includes(origin) ||
             endpoint.pathname !== '/' || endpoint.username || endpoint.password || endpoint.search || endpoint.hash) throw new Error();
       } catch {
@@ -274,7 +274,7 @@
     }
 
     sendReply(reply) {
-      if(window.__NEXERP_CONFIG__?.uiMode==='ai-social')return Promise.reject(Object.assign(new Error('Энэ хувилбарт илгээлт идэвхгүй.'),{code:'send_disabled'}));
+      if(window.__NEXERP_CONFIG__?.uiMode==='ai-social'||window.__NEXERP_CONFIG__?.phase9Messaging===true)return Promise.reject(Object.assign(new Error('Энэ хувилбарт илгээлт идэвхгүй.'),{code:'send_disabled'}));
       if (!this.pageId) return Promise.reject(Object.assign(new Error('Эхлээд Page сонгоно уу.'), { code: 'page_required' }));
       if (!reply || typeof reply.id !== 'string' || !Number.isSafeInteger(reply.version) || reply.version < 1) {
         return Promise.reject(new Error('Баталсан хариуны ID/хувилбар шаардлагатай.'));

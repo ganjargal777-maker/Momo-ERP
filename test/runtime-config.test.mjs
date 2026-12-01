@@ -97,17 +97,18 @@ test('source Auth redirect allowlist admits the exact frontend recovery URL whil
 });
 
 
-test('Phase9 review adapter is bound to the approved projects and cannot enable sending or expand project access',()=>{
+test('Phase9 review adapter is bound to approved projects and supports full ERP without enabling send',()=>{
   for(const ref of ['mmvmvweitrhlgqtjadaz','lxjkkqypiwnnrjmnpick']){
     const config=resolveRuntimeConfig(settings({VITE_SUPABASE_URL:'https://'+ref+'.supabase.co'}));
     assert.equal(config.phase9Messaging,true);assert.equal(config.uiMode,'ai-social');
     assert.equal(Object.hasOwn(config,'send'),false);
     const rollback=resolveRuntimeConfig(settings({VITE_SUPABASE_URL:'https://'+ref+'.supabase.co',MOMO_UI_MODE:'full'}));
     assert.equal(Object.hasOwn(rollback,'phase9Messaging'),false);
+    const combined=resolveRuntimeConfig(settings({VITE_SUPABASE_URL:'https://'+ref+'.supabase.co',MOMO_UI_MODE:'full',MOMO_PHASE9_MESSAGING_ENABLED:'true'}));
+    assert.equal(combined.uiMode,'full');assert.equal(combined.phase9Messaging,true);assert.equal(Object.hasOwn(combined,'send'),false);
     const legacy=resolveRuntimeConfig(settings({VITE_SUPABASE_URL:'https://'+ref+'.supabase.co',MOMO_PHASE9_MESSAGING_ENABLED:'false'}));
     assert.equal(Object.hasOwn(legacy,'phase9Messaging'),false);
   }
   assert.throws(()=>resolveRuntimeConfig(settings({MOMO_PHASE9_MESSAGING_ENABLED:'true'})),/approved Supabase/);
-  assert.throws(()=>resolveRuntimeConfig(settings({VITE_SUPABASE_URL:'https://lxjkkqypiwnnrjmnpick.supabase.co',MOMO_UI_MODE:'full',MOMO_PHASE9_MESSAGING_ENABLED:'true'})),/two-module/);
   assert.throws(()=>resolveRuntimeConfig(settings({MOMO_PHASE9_MESSAGING_ENABLED:'yes'})),/true or false/);
 });
