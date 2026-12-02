@@ -10,8 +10,18 @@ const PAGE_A='11111111-1111-4111-8111-111111111111',PAGE_B='22222222-2222-4222-8
 // Minimal deterministic DOM implementing the browser interactions this test
 // drives. No network, database, external package, browser account or secret.
 class Element {
-  constructor(document,tag='div',attributes={}){this.document=document;this.tagName=tag;this.attributes=attributes;this.id=attributes.id||'';this.dataset={};for(const[key,value]of Object.entries(attributes))if(key.startsWith('data-'))this.dataset[key.slice(5).replace(/-([a-z])/g,(_,c)=>c.toUpperCase())]=value;this.children=[];this.value='';this.disabled=false;this.hidden=false;this.textContent='';this.classList={toggle(){}};}
-  set innerHTML(value){for(const child of this.children)this.document.remove(child);this.children=[];this.html=value;for(const match of value.matchAll(/<([a-z][a-z0-9-]*)([^>]*)>/gi)){const attributes={};for(const attribute of match[2].matchAll(/([a-z][a-z0-9-]*)(?:="([^"]*)")?/gi))attributes[attribute[1]]=attribute[2]??'';const child=new Element(this.document,match[1],attributes);this.children.push(child);this.document.register(child);}}
+  constructor(document,tag='div',attributes={}){this.document=document;this.tagName=tag;this.attributes=attributes;this.id=attributes.id||'';this.dataset={};for(const[key,value]of Object.entries(attributes))if(key.startsWith('data-'))this.dataset[key.slice(5).replace(/-([a-z])/g,(_,c)=>c.toUpperCase())]=value;this.children=[];this.value='';this.disabled=Object.hasOwn(attributes,'disabled');this.hidden=Object.hasOwn(attributes,'hidden');this.textContent='';this.classList={toggle(){}};}
+  set innerHTML(value){
+    for(const child of this.children)this.document.remove(child);this.children=[];this.html=value;
+    const stack=[this],voidTags=new Set(['input','img','br','hr','meta','link','area','base','embed','source','track','wbr']);
+    for(const match of value.matchAll(/<\/?([a-z][a-z0-9-]*)([^>]*)>/gi)){
+      const tag=match[1].toLowerCase();
+      if(match[0][1]==='/'){for(let i=stack.length-1;i>0;i--)if(stack[i].tagName===tag){stack.length=i;break;}continue;}
+      const attributes={};for(const attribute of match[2].matchAll(/([a-z][a-z0-9-]*)(?:="([^"]*)")?/gi))attributes[attribute[1]]=attribute[2]??'';
+      const child=new Element(this.document,tag,attributes);stack.at(-1).children.push(child);this.document.register(child);
+      if(!voidTags.has(tag)&&!match[0].endsWith('/>'))stack.push(child);
+    }
+  }
   get innerHTML(){return this.html||'';}
   querySelector(selector){return this.querySelectorAll(selector)[0]||null;}
   querySelectorAll(selector){return this.document.match(this.children.flatMap(child=>[child,...child.descendants()]),selector);}
@@ -30,17 +40,24 @@ class Document {
   createElement(tag){return new Element(this,tag);}
 }
 const flush=()=>new Promise(resolve=>setImmediate(resolve));
-async function app({feature=true,online=false,assignment=false,permissions=null,configure=()=>{},localMock=false,uiMode,phase9Messaging=false,hostname}={}){
-  const document=new Document(),calls=[],errors=[],records=new Map(),events={},contexts=new Map(),intervals=new Map(),presenceCalls=[],routingCalls=[];let sequence=0,timerSequence=0;
+const inboxDeferred=()=>{let resolve,reject;const promise=new Promise((yes,no)=>{resolve=yes;reject=no;});return{promise,resolve,reject};};
+async function app({feature=true,online=false,assignment=false,permissions=null,configure=()=>{},localMock=false,uiMode,phase9Messaging=false,hostname,workspaceLoad,aiHooks={},promptTitle=null,socialHook=null}={}){
+  const document=new Document(),aiCalls=[],calls=[],errors=[],records=new Map(),events={},contexts=new Map(),intervals=new Map(),presenceCalls=[],routingCalls=[];let sequence=0,timerSequence=0;
   const workspace={pages:[{id:PAGE_A,name:'Fake A',external_page_id:'12345',is_active:true,access:[]},{id:PAGE_B,name:'Fake B',external_page_id:'67890',is_active:true,access:[]}],teams:[],profiles:[],agents:online?[{id:'u1',status:'online',name:'Fake user',load:0}]:[],conversations:assignment?[{id:'erp-assignment',page_id:PAGE_A,external_conversation_id:'same-context',version:1,...(typeof assignment==='object'?assignment:{})}]:[],saved:[],knowledge:[],flags:{social_inbox_ui:feature,momo_ai_ui:true}};
   configure(workspace);
   class Service {
-    async loadWorkspace(){return workspace;}
+    async loadWorkspace(){if(workspaceLoad)await workspaceLoad();return workspace;}
+    async createThread(title){aiCalls.push({operation:'thread',title});return aiHooks.createThread?aiHooks.createThread(title):{id:'ai-thread-1',title};}
+    async appendMessage(threadId,role,content,sources=[]){aiCalls.push({operation:'message',threadId,role,content});return aiHooks.appendMessage?aiHooks.appendMessage(threadId,role,content,sources):{id:'ai-message-'+aiCalls.length,thread_id:threadId,role,content,sources};}
+    async searchCatalog(query){aiCalls.push({operation:'catalog',query});return aiHooks.searchCatalog?aiHooks.searchCatalog(query):[];}
+    async saveReply(input){aiCalls.push({operation:'save',...input});return aiHooks.saveReply?aiHooks.saveReply(input):{id:'saved-ai-1',...input};}
     async updatePresence(status){presenceCalls.push(status);return{status};}
     async smartAssign(pageId,id){routingCalls.push({operation:'smart',pageId,id});const row={id:'new-assignment',page_id:pageId,external_conversation_id:id,team_id:'primary',assignee_id:'auto-agent',version:1};workspace.conversations.push(row);return row;}
     async updateConversation(row,action,teamId,userId){routingCalls.push({operation:'update',id:row.id,action,teamId,userId});if(['assign','transfer'].includes(action)){row.team_id=teamId;row.assignee_id=userId;}row.version++;return row;}
     async invokeSocial(body){
-      calls.push(structuredClone(body));const key=body.pageId+':'+body.resource;
+      calls.push(structuredClone(body));
+      if(socialHook){const response=await socialHook(body,{workspace,contexts});if(response!==undefined)return structuredClone(response);}
+      const key=body.pageId+':'+body.resource;
       if(!contexts.has(key))contexts.set(key,{id:'same-context',pageId:body.pageId===PAGE_A?'12345':'67890',channel:body.resource,participant:{id:'fake-customer'},author:{name:'Fake author'},text:'Fake comment',status:'review',paused:false,replyAllowed:true,version:1,basisId:'basis-1',messages:[{id:'m-1',seq:1,direction:'in',text:body.pageId===PAGE_A?'Page A fixture':'Page B fixture'}],replies:[]});
       const context=contexts.get(key);let data;
       if(body.action==='capabilities')data={mode:'mock',sending:false,commentSending:false,llmConfigured:false};
@@ -56,13 +73,32 @@ async function app({feature=true,online=false,assignment=false,permissions=null,
     }
   }
   const window={__NEXERP_CONFIG__:{uiMode,phase9Messaging},sessionStorage:{getItem:key=>records.get(key)||null,setItem:(key,value)=>records.set(key,value)},addEventListener:(name,handler)=>{events[name]=handler;},showToast:message=>errors.push(message),nexerpAuth:{profile:{id:'u1',organizationId:'org1'},can:permission=>permissions===null||permissions.includes(permission)}};
-  const sandbox={window,document,location:{hostname:hostname||(localMock?'localhost':'erp.example.invalid'),search:localMock?'?socialMock=1':''},URLSearchParams,crypto:{randomUUID:()=> '00000000-0000-4000-8000-'+String(++sequence).padStart(12,'0')},setTimeout,setInterval:(callback,ms)=>{const id=++timerSequence;intervals.set(id,{callback,ms});return id;},clearInterval:id=>intervals.delete(id),structuredClone,alert:message=>errors.push(message),prompt:()=>null,confirm:()=>false};
+  const sandbox={window,document,location:{hostname:hostname||(localMock?'localhost':'erp.example.invalid'),search:localMock?'?socialMock=1':''},URLSearchParams,crypto:{randomUUID:()=> '00000000-0000-4000-8000-'+String(++sequence).padStart(12,'0')},setTimeout,setInterval:(callback,ms)=>{const id=++timerSequence;intervals.set(id,{callback,ms});return id;},clearInterval:id=>intervals.delete(id),structuredClone,alert:message=>errors.push(message),prompt:()=>promptTitle,confirm:()=>false};
   runInNewContext(serviceScript,sandbox);
   const Session=window.MomoSocialInboxSession;
   window.MomoSocialInboxSession=class extends Session {pollReply(id,options){return super.pollReply(id,{...options,delayMs:0});}};
   window.MomoSocialService=Service;
   runInNewContext(uiScript,sandbox);await flush();
-  return{document,calls,errors,events,contexts,records,workspace,intervals,presenceCalls,routingCalls};
+  return{document,aiCalls,calls,errors,events,contexts,records,workspace,intervals,presenceCalls,routingCalls,auth:window.nexerpAuth,replaceAuth:value=>{window.nexerpAuth=value;}};
+}
+
+const filterAssignment=(externalId,assigneeId,teamId='team-a')=>({id:'assignment-'+externalId,page_id:PAGE_A,external_conversation_id:externalId,team_id:teamId,assignee_id:assigneeId,version:1});
+const filterItem=(id,text='Synthetic inbox row',status='review')=>({id,pageId:'12345',channel:'messenger',participant:{id},text,status,paused:false,replyAllowed:true,version:1,basisId:'basis-'+id,messages:[],replies:[]});
+const filterEnvelope=(items,nextCursor=null)=>({ok:true,data:{items,nextCursor},meta:{mode:'live',pageId:PAGE_A,externalPageId:'12345'}});
+function configureInboxFilters(workspace,assignments=[]){
+  Object.assign(workspace.pages[0],{primary:'team-a',teamIds:['team-a']});
+  Object.assign(workspace.pages[1],{primary:'team-b',teamIds:['team-b']});
+  workspace.teams=[
+    {id:'team-a',name:'Page A team',is_active:true,members:['u1','u2']},
+    {id:'team-b',name:'Page B team',is_active:true,members:['u3']}
+  ];
+  workspace.agents=[
+    {id:'u1',status:'online',name:'Assigned employee',load:0},
+    {id:'u2',status:'online',name:'Other employee',load:0},
+    {id:'u3',status:'online',name:'Foreign employee',load:0}
+  ];
+  workspace.profiles=workspace.agents.map(agent=>({id:agent.id,first_name:agent.name,status:'active'}));
+  workspace.conversations=assignments;
 }
 
 test('UI never calls social Edge until an explicit ERP Page is selected, then scopes list/detail and clears old thread',async()=>{
@@ -80,6 +116,117 @@ test('UI never calls social Edge until an explicit ERP Page is selected, then sc
   assert.equal(calls.at(-1).pageId,PAGE_B);
   await document.querySelector('#fr').onchange({target:{value:'comment'}});
   assert.equal(calls.at(-1).resource,'comment');assert.equal(calls.at(-1).pageId,PAGE_B);
+  assert.deepEqual(calls.map(call=>[call.pageId,call.resource,call.action]),[
+    [PAGE_A,'messenger','capabilities'],[PAGE_A,'messenger','list'],[PAGE_A,'messenger','detail'],
+    [PAGE_B,'messenger','capabilities'],[PAGE_B,'messenger','list'],[PAGE_B,'messenger','detail'],
+    [PAGE_B,'comment','capabilities'],[PAGE_B,'comment','list']
+  ]);
+  assert.equal(fixture.errors.length,0);
+});
+
+test('Page selection scopes team and employee filter options to the linked Page only',async()=>{
+  const fixture=await app({configure:configureInboxFilters});
+  await fixture.document.querySelector('#fp').onchange({target:{value:PAGE_A}});
+  assert.deepEqual(fixture.document.querySelector('#ft').children.map(option=>option.attributes.value),['','team-a']);
+  assert.deepEqual(fixture.document.querySelector('#fa').children.map(option=>option.attributes.value),['','u1','u2']);
+  await fixture.document.querySelector('#fp').onchange({target:{value:PAGE_B}});
+  assert.deepEqual(fixture.document.querySelector('#ft').children.map(option=>option.attributes.value),['','team-b']);
+  assert.deepEqual(fixture.document.querySelector('#fa').children.map(option=>option.attributes.value),['','u3']);
+  assert.ok(fixture.calls.every(call=>call.pageId===PAGE_A||call.pageId===PAGE_B));
+  assert.equal(fixture.errors.length,0);
+});
+
+test('status filter restarts server pagination without a cursor and ignores the stale append response',async()=>{
+  const staleAppend=inboxDeferred();let listCall=0;
+  const fixture=await app({socialHook:body=>{
+    if(body.action!=='list')return undefined;
+    listCall++;
+    if(listCall===1)return filterEnvelope([filterItem('old','Old first page','ready')],'old-server-cursor');
+    if(listCall===2)return staleAppend.promise;
+    if(listCall===3)return filterEnvelope([filterItem('review','Fresh review result','review')]);
+    throw new Error('Unexpected status list request '+listCall);
+  }});
+  const {document,calls}=fixture;
+  await document.querySelector('#fp').onchange({target:{value:PAGE_A}});
+  const append=Promise.resolve(document.querySelector('#inbox-more').onclick());await flush();
+  const status=document.querySelector('#fs');status.value='review';
+  const statusChange=Promise.resolve(status.onchange({target:status}));await statusChange;
+  staleAppend.resolve(filterEnvelope([filterItem('stale','Stale append result','ready')],'stale-cursor'));await append;
+  const lists=calls.filter(call=>call.action==='list');
+  assert.equal(lists.length,3,'Status selection must issue a fresh server request');
+  assert.deepEqual(lists[1].filters,{limit:25,cursor:'old-server-cursor'});
+  assert.deepEqual(lists[2].filters,{limit:25,status:'review'});
+  assert.equal(Object.hasOwn(lists[2].filters,'cursor'),false);
+  assert.match(document.querySelector('#items').innerHTML,/Fresh review result/);
+  assert.doesNotMatch(document.querySelector('#items').innerHTML,/Old first page|Stale append result/);
+  assert.equal(document.querySelector('#inbox-more').hidden,true);
+  assert.equal(fixture.errors.length,0);
+});
+
+test('employee filter exhaustively paginates bot results and filters by Page-scoped ERP assignments',async()=>{
+  const assignments=[filterAssignment('u1-a','u1'),filterAssignment('u2-a','u2'),filterAssignment('u1-b','u1')];let filteredPage=0;
+  const fixture=await app({configure:workspace=>configureInboxFilters(workspace,assignments),socialHook:body=>{
+    if(body.action!=='list')return undefined;
+    if(body.filters.limit===25)return filterEnvelope([filterItem('initial')]);
+    filteredPage++;
+    if(filteredPage===1)return filterEnvelope([filterItem('u1-a','Assigned first'),filterItem('u2-a','Other employee row')],'cursor-1');
+    if(filteredPage===2)return filterEnvelope([filterItem('u1-b','Assigned second')]);
+    throw new Error('Unexpected exhaustive list page '+filteredPage);
+  }});
+  const {document,calls}=fixture;
+  await document.querySelector('#fp').onchange({target:{value:PAGE_A}});
+  const employee=document.querySelector('#fa');employee.value='u1';await Promise.resolve(employee.onchange({target:employee}));
+  const filteredCalls=calls.filter(call=>call.action==='list'&&call.filters.limit===100);
+  assert.deepEqual(filteredCalls.map(call=>call.filters),[{limit:100},{limit:100,cursor:'cursor-1'}]);
+  assert.ok(filteredCalls.every(call=>call.pageId===PAGE_A&&!Object.hasOwn(call.filters,'assignedTo')));
+  assert.match(document.querySelector('#items').innerHTML,/Assigned first/);
+  assert.match(document.querySelector('#items').innerHTML,/Assigned second/);
+  assert.doesNotMatch(document.querySelector('#items').innerHTML,/Other employee row/);
+  assert.match(document.querySelector('#inbox-status').textContent,/3 ачаалсан · 2 шүүгдсэн/);
+  assert.equal(fixture.errors.length,0);
+});
+
+test('new employee filter ignores an older exhaustive response and never forwards assignedTo',async()=>{
+  const stale=inboxDeferred(),assignments=[filterAssignment('u1-stale','u1'),filterAssignment('u2-current','u2')];let filteredCall=0;
+  const fixture=await app({configure:workspace=>configureInboxFilters(workspace,assignments),socialHook:body=>{
+    if(body.action!=='list')return undefined;
+    if(body.filters.limit===25)return filterEnvelope([filterItem('initial')]);
+    filteredCall++;
+    if(filteredCall===1)return stale.promise;
+    if(filteredCall===2)return filterEnvelope([filterItem('u2-current','Current employee result')]);
+    throw new Error('Unexpected stale employee list call '+filteredCall);
+  }});
+  const {document,calls}=fixture;
+  await document.querySelector('#fp').onchange({target:{value:PAGE_A}});
+  const employee=document.querySelector('#fa');employee.value='u1';
+  const firstSelection=Promise.resolve(employee.onchange({target:employee}));await flush();
+  employee.value='u2';const secondSelection=Promise.resolve(employee.onchange({target:employee}));await secondSelection;
+  stale.resolve(filterEnvelope([filterItem('u1-stale','Stale employee result')]));await firstSelection;
+  assert.equal(calls.filter(call=>call.action==='list'&&call.filters.limit===100).length,2);
+  assert.match(document.querySelector('#items').innerHTML,/Current employee result/);
+  assert.doesNotMatch(document.querySelector('#items').innerHTML,/Stale employee result/);
+  assert.ok(calls.filter(call=>call.action==='list').every(call=>!Object.hasOwn(call.filters,'assignedTo')));
+  assert.equal(fixture.errors.length,0);
+});
+
+test('employee exhaustive pagination stops at 20 pages and exposes the remaining cursor',async()=>{
+  const assignments=Array.from({length:20},(_,index)=>filterAssignment('cap-'+(index+1),'u1'));let filteredPage=0;
+  const fixture=await app({configure:workspace=>configureInboxFilters(workspace,assignments),socialHook:body=>{
+    if(body.action!=='list')return undefined;
+    if(body.filters.limit===25)return filterEnvelope([filterItem('initial')]);
+    filteredPage++;
+    return filterEnvelope([filterItem('cap-'+filteredPage,'Cap row '+filteredPage)],'cap-cursor-'+filteredPage);
+  }});
+  const {document,calls}=fixture;
+  await document.querySelector('#fp').onchange({target:{value:PAGE_A}});
+  const employee=document.querySelector('#fa');employee.value='u1';await Promise.resolve(employee.onchange({target:employee}));
+  const filteredCalls=calls.filter(call=>call.action==='list'&&call.filters.limit===100);
+  assert.equal(filteredCalls.length,20);assert.equal(filteredPage,20);
+  assert.deepEqual(filteredCalls[0].filters,{limit:100});
+  assert.deepEqual(filteredCalls.at(-1).filters,{limit:100,cursor:'cap-cursor-19'});
+  assert.ok(filteredCalls.every(call=>!Object.hasOwn(call.filters,'assignedTo')));
+  assert.equal(document.querySelector('#inbox-more').hidden,false);
+  assert.match(document.querySelector('#inbox-status').textContent,/20 ачаалсан · 20 шүүгдсэн · үргэлжлүүлэн ачаалах боломжтой/);
   assert.equal(fixture.errors.length,0);
 });
 
@@ -234,6 +381,66 @@ test('AI composer refuses absent permission and disabled feature before any synt
     await document.querySelector('#ai-form').onsubmit({preventDefault(){},currentTarget:{elements:{query:{value:'synthetic'}},reset(){throw new Error('must not enter form workflow');}}});
     assert.ok(errors.some(x=>/эрх эсвэл тохиргоо идэвхгүй/.test(x)));assert.equal(calls.length,0);
   }
+});
+
+const deferred=()=>{let resolve,reject;const promise=new Promise((yes,no)=>{resolve=yes;reject=no;});return{promise,resolve,reject};};
+const aiSubmit=(fixture,text)=>fixture.document.querySelector('#ai-form').onsubmit({preventDefault(){},currentTarget:{elements:{query:{value:text}},reset(){}}});
+const aiInputs=fixture=>{const controls=fixture.document.querySelector('#ai-form').querySelectorAll('input,button');assert.equal(controls.length,2,'Composer assertions must cover the real nested input and button');return controls;};
+
+test('AI composer stays disabled while workspace authorization is pending and after load failure',async()=>{
+  const waiting=deferred();const fixture=await app({workspaceLoad:()=>waiting.promise});
+  assert.ok(aiInputs(fixture).every(input=>input.disabled));
+  await aiSubmit(fixture,'before authorization');assert.equal(fixture.aiCalls.length,0);
+  waiting.reject(new Error('Synthetic workspace unavailable'));await flush();
+  assert.ok(aiInputs(fixture).every(input=>input.disabled));assert.equal(fixture.document.querySelector('#save-ai').disabled,true);
+  await aiSubmit(fixture,'after failure');assert.equal(fixture.aiCalls.length,0);
+  assert.match(fixture.document.querySelector('#ai-mode').textContent,/ачаалсангүй/);
+});
+
+test('AI serializes concurrent submissions into one thread and one transcript pair',async()=>{
+  const created=deferred();const fixture=await app({aiHooks:{createThread:()=>created.promise}});
+  const first=aiSubmit(fixture,'First synthetic query');await flush();
+  const second=aiSubmit(fixture,'Concurrent synthetic query');await flush();
+  assert.ok(aiInputs(fixture).every(input=>input.disabled));
+  assert.equal(fixture.aiCalls.filter(call=>call.operation==='thread').length,1);
+  created.resolve({id:'created-thread'});await Promise.all([first,second]);
+  assert.deepEqual(fixture.aiCalls.filter(call=>call.operation==='message').map(call=>[call.threadId,call.role]),[['created-thread','user'],['created-thread','assistant']]);
+  assert.ok(aiInputs(fixture).every(input=>!input.disabled));assert.equal(fixture.document.querySelector('#save-ai').disabled,false);
+});
+
+test('a new AI request invalidates the old save target and failed request recovers only authorized input',async()=>{
+  let pending=null;const fixture=await app({promptTitle:'Synthetic saved answer',aiHooks:{searchCatalog:()=>pending?pending.promise:[]}});
+  await aiSubmit(fixture,'Successful synthetic query');assert.equal(fixture.document.querySelector('#save-ai').disabled,false);
+  pending=deferred();const failed=aiSubmit(fixture,'New synthetic query');await flush();
+  assert.equal(fixture.document.querySelector('#save-ai').disabled,true);
+  pending.reject(new Error('Synthetic catalog unavailable'));await failed;
+  assert.ok(aiInputs(fixture).every(input=>!input.disabled));assert.equal(fixture.document.querySelector('#save-ai').disabled,true);
+  await fixture.document.querySelector('#save-ai').onclick();assert.equal(fixture.aiCalls.filter(call=>call.operation==='save').length,0);
+  pending=null;await aiSubmit(fixture,'Retry after explicit user action');assert.equal(fixture.aiCalls.filter(call=>call.operation==='thread').length,1);assert.equal(fixture.document.querySelector('#save-ai').disabled,false);
+});
+
+test('revoked AI grant during a pending failure cannot re-enable composer or save the previous response',async()=>{
+  const grants=['ai_assistant.use','social_inbox.read'];const pending=deferred();const fixture=await app({permissions:grants,aiHooks:{searchCatalog:()=>pending.promise}});
+  const request=aiSubmit(fixture,'Synthetic query');await flush();grants.splice(grants.indexOf('ai_assistant.use'),1);
+  pending.reject(new Error('Synthetic request failed'));await request;
+  assert.ok(aiInputs(fixture).every(input=>input.disabled));assert.equal(fixture.document.querySelector('#save-ai').disabled,true);
+  assert.equal(fixture.aiCalls.filter(call=>call.operation==='message'&&call.role==='assistant').length,0);
+});
+
+test('confirmed workspace flags enable composer after a delayed real authorization result',async()=>{
+  const waiting=deferred(),fixture=await app({workspaceLoad:()=>waiting.promise});assert.ok(aiInputs(fixture).every(input=>input.disabled));
+  waiting.resolve();await flush();assert.ok(aiInputs(fixture).every(input=>!input.disabled));
+  await aiSubmit(fixture,'Authorized synthetic query');assert.equal(fixture.aiCalls.filter(call=>call.operation==='message').length,2);
+});
+
+test('a late catalog response from a replaced actor cannot render or persist an assistant answer',async()=>{
+  const pending=deferred(),fixture=await app({aiHooks:{searchCatalog:()=>pending.promise}});
+  const request=aiSubmit(fixture,'Previous actor synthetic query');await flush();
+  fixture.replaceAuth({...fixture.auth,profile:{...fixture.auth.profile,id:'new-actor'}});
+  pending.resolve([{id:'synthetic-product',sku:'SYNTHETIC-1',name:'Previous actor private fixture',sale_price:10,verifiedQuantity:3}]);await request;
+  assert.equal(fixture.aiCalls.filter(call=>call.operation==='message'&&call.role==='assistant').length,0);
+  assert.ok(aiInputs(fixture).every(input=>input.disabled));assert.equal(fixture.document.querySelector('#save-ai').disabled,true);
+  assert.equal(fixture.document.querySelector('#ai-log').children.some(element=>element.textContent.includes('Previous actor private fixture')),false);
 });
 
 

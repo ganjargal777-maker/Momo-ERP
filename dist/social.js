@@ -77,33 +77,68 @@
   let storage;try{storage=window.sessionStorage;}catch{storage=null;}
   const inbox=new window.MomoSocialInboxSession({invoke:body=>service.invokeSocial(body),storage,storageKey:'momo-social-send-v1:'+auth.profile.organizationId+':'+auth.profile.id});
   let state={pages:[],teams:[],profiles:[],agents:[],conversations:[],saved:[],knowledge:[],flags:{}};
-  let activeTab='inbox',activeThread=null,lastAiAnswer=null,selectedPageId=null,selectedResource='messenger';
-  let inboxItems=[],inboxCapabilities=null,nextCursor=null,activeContextId=null,threadGeneration=0,inboxStatus='';
+  let activeTab='inbox',activeThread=null,lastAiAnswer=null,selectedPageId=null,selectedResource='messenger',selectedStatus='',selectedTeamId='',selectedAgentId='';
+  let aiReady=false,aiBusy=false,aiSaveBusy=false;
+  const aiActorId=auth.profile.id,aiOrganizationId=auth.profile.organizationId;
+  const aiContextCurrent=()=>window.nexerpAuth===auth&&auth.profile.id===aiActorId&&auth.profile.organizationId===aiOrganizationId;
+  const canUseAi=()=>aiReady&&aiContextCurrent()&&(mockMode||(auth.can('ai_assistant.use')&&state.flags?.momo_ai_ui===true));
+  function syncAiControls(){const enabled=canUseAi()&&!aiBusy&&!aiSaveBusy;document.querySelector('#ai-form')?.querySelectorAll('input,button').forEach(element=>element.disabled=!enabled);const save=document.querySelector('#save-ai');if(save)save.disabled=!enabled||!lastAiAnswer||!auth.can('ai_suggestions.create');}
+  let inboxItems=[],inboxCapabilities=null,nextCursor=null,activeContextId=null,threadGeneration=0,inboxLoadGeneration=0,inboxStatus='';
+  const filteredInboxPageSize=100,filteredInboxMaxPages=20;
   const canManage=auth.can('social_teams.manage')&&auth.can('pages.manage');
   const pane=()=>document.querySelector('#social-pane');
   const profileName=id=>{const profile=state.profiles.find(p=>p.id===id);return profile?([profile.last_name,profile.first_name].filter(Boolean).join(' ')||profile.email):'-';};
   const showError=error=>{if(error.code==='selection_changed')return;const message=(error.message||String(error))+(error.code?' ['+error.code+']':'')+(error.requestId?' · ID: '+error.requestId:'')+(error.retryAfter?' · '+error.retryAfter+' секундийн дараа шалгана уу.':'');window.showToast?window.showToast(message,'error'):alert(message);};
-  aiView.innerHTML='<div class="page-heading"><div><p class="eyebrow">MOMO AI</p><h1>Ажилтны туслах</h1><p>ERP-ийн баталгаатай мэдээлэлд тулгуурлана.</p></div><span class="integration-status pending" id="ai-mode">Ачаалж байна</span></div><div class="ai-workspace"><section class="panel ai-chat"><div class="ai-chat-head"><span class="ai-avatar">AI</span><div><strong>MOMO AI</strong><small>Баталгаатай source байхгүй бол зохиохгүй</small></div></div><div class="ai-chat-body" id="ai-log"></div><form class="ai-composer" id="ai-form"><input name="query" maxlength="500" placeholder="Барааны нэр эсвэл SKU"><button class="icon-btn">➤</button></form></section><aside class="panel ai-side"><h3>Хадгалсан хариулт</h3><div id="saved-replies"><p>Хариулт алга.</p></div><button id="save-ai" disabled>Сүүлийн хариултыг хадгалах</button></aside></div>';
+  aiView.innerHTML='<div class="page-heading"><div><p class="eyebrow">MOMO AI</p><h1>Ажилтны туслах</h1><p>ERP-ийн баталгаатай мэдээлэлд тулгуурлана.</p></div><span class="integration-status pending" id="ai-mode">Ачаалж байна</span></div><div class="ai-workspace"><section class="panel ai-chat"><div class="ai-chat-head"><span class="ai-avatar">AI</span><div><strong>MOMO AI</strong><small>Баталгаатай source байхгүй бол зохиохгүй</small></div></div><div class="ai-chat-body" id="ai-log"></div><form class="ai-composer" id="ai-form"><input name="query" maxlength="500" placeholder="Барааны нэр эсвэл SKU" disabled><button class="icon-btn" disabled>➤</button></form></section><aside class="panel ai-side"><h3>Хадгалсан хариулт</h3><div id="saved-replies"><p>Хариулт алга.</p></div><button id="save-ai" disabled>Сүүлийн хариултыг хадгалах</button></aside></div>';
   socialView.innerHTML='<div class="page-heading"><div><p class="eyebrow">MULTI-PAGE</p><h1>Чат шүүх</h1><p>Page, баг, ажилтан болон SLA хяналт.</p></div><span class="integration-status pending" id="social-mode">Page сонгоно уу</span></div><div class="social-ops-tabs"><button class="active" data-tab="inbox">Inbox</button><button data-tab="pages">Page</button><button data-tab="teams">Баг</button><button data-tab="analytics">Үзүүлэлт</button></div><div id="social-pane"></div>';
-  async function reload(renderAfter=true){state=await service.loadWorkspace();if(selectedPageId&&!state.pages.some(p=>p.id===selectedPageId&&p.is_active)){selectedPageId=null;inbox.selectPage(null,selectedResource);inboxItems=[];inboxCapabilities=null;}if(renderAfter)render();renderSavedReplies();}
+  async function reload(renderAfter=true){
+    aiReady=false;syncAiControls();
+    try{
+      state=await service.loadWorkspace();aiReady=true;
+      if(selectedPageId&&!state.pages.some(p=>p.id===selectedPageId&&p.is_active)){selectedPageId=null;inbox.selectPage(null,selectedResource);inboxItems=[];inboxCapabilities=null;}
+      if(!canUseAi())lastAiAnswer=null;
+      syncAiControls();if(renderAfter)render();renderSavedReplies();
+    }catch(error){
+      aiReady=false;lastAiAnswer=null;syncAiControls();
+      document.querySelector('#ai-mode').textContent='Өгөгдөл ачаалсангүй';
+      throw error;
+    }
+  }
   const assignmentExternalId=id=>selectedResource==='comment'?'comment:'+id:id;
   function assignmentFor(id){return state.conversations.find(c=>c.page_id===selectedPageId&&c.external_conversation_id===assignmentExternalId(id));}
+  function pageFilterOptions(){
+    const page=state.pages.find(item=>item.id===selectedPageId);
+    const linked=Array.isArray(page?.teamIds)&&page.teamIds.length?page.teamIds:[page?.primary,page?.backup].filter(Boolean);
+    const linkedIds=new Set(linked),teams=state.teams.filter(team=>team.is_active&&linkedIds.has(team.id));
+    if(selectedTeamId&&!teams.some(team=>team.id===selectedTeamId))selectedTeamId='';
+    const memberIds=new Set(teams.filter(team=>!selectedTeamId||team.id===selectedTeamId).flatMap(team=>team.members||[]));
+    const agents=state.agents.filter(agent=>{
+      const access=page?.access?.find(row=>row.user_id===agent.id);
+      return memberIds.has(agent.id)&&(!access||access.can_read===true);
+    });
+    if(selectedAgentId&&!agents.some(agent=>agent.id===selectedAgentId))selectedAgentId='';
+    return{teams,agents};
+  }
+  function filteredInboxItems(){return inboxItems.filter(item=>{const assignment=assignmentFor(item.id);return(!selectedTeamId||assignment?.team_id===selectedTeamId)&&(!selectedAgentId||assignment?.assignee_id===selectedAgentId)&&(!selectedStatus||item.status===selectedStatus);});}
   function renderInbox(){
     activeContextId=null;threadGeneration++;
-    pane().innerHTML='<div class="social-filters"><select id="fp"><option value="">Page сонгоно уу</option>'+state.pages.filter(p=>p.is_active).map(p=>'<option value="'+esc(p.id)+'" '+(p.id===selectedPageId?'selected':'')+'>'+esc(p.name)+'</option>').join('')+'</select><select id="fr"><option value="messenger">Messenger</option><option value="comment">Сэтгэгдэл</option></select><select id="ft"><option value="">Бүх баг</option>'+state.teams.map(t=>'<option value="'+esc(t.id)+'">'+esc(t.name)+'</option>').join('')+'</select><select id="fa"><option value="">Бүх ажилтан</option>'+state.agents.map(a=>'<option value="'+esc(a.id)+'">'+esc(a.name)+'</option>').join('')+'</select><select id="fs"><option value="">Бүх төлөв</option><option value="collecting">Мэдээлэл цуглуулж буй</option><option value="ready">Бүрэн хүсэлт</option><option value="review">Шалгах</option><option value="done">Шийдвэрлэсэн</option></select><button id="inbox-refresh" class="btn secondary">Шинэчлэх</button></div><p id="inbox-status"></p><div class="social-grid panel"><aside class="social-list"><div id="items"></div><button id="inbox-more" class="btn secondary" hidden>Дараагийн хуудас</button></aside><section class="social-thread" id="thread"><div class="inbox-empty"><h2>'+(selectedPageId?'Харилцаа сонгоно уу':'Эхлээд Page сонгоно уу')+'</h2></div></section><aside class="social-customer" id="customer"><h3>Харилцагч</h3></aside></div>';
+    const filterOptions=pageFilterOptions();
+    pane().innerHTML='<div class="social-filters"><select id="fp"><option value="">Page сонгоно уу</option>'+state.pages.filter(p=>p.is_active).map(p=>'<option value="'+esc(p.id)+'" '+(p.id===selectedPageId?'selected':'')+'>'+esc(p.name)+'</option>').join('')+'</select><select id="fr"><option value="messenger">Messenger</option><option value="comment">Сэтгэгдэл</option></select><select id="ft"><option value="">Бүх баг</option>'+filterOptions.teams.map(t=>'<option value="'+esc(t.id)+'" '+(t.id===selectedTeamId?'selected':'')+'>'+esc(t.name)+'</option>').join('')+'</select><select id="fa"><option value="">Бүх ажилтан</option>'+filterOptions.agents.map(a=>'<option value="'+esc(a.id)+'" '+(a.id===selectedAgentId?'selected':'')+'>'+esc(a.name)+'</option>').join('')+'</select><select id="fs"><option value="">Бүх төлөв</option><option value="collecting">Мэдээлэл цуглуулж буй</option><option value="ready">Бүрэн хүсэлт</option><option value="review">Шалгах</option><option value="done">Шийдвэрлэсэн</option></select><button id="inbox-refresh" class="btn secondary">Шинэчлэх</button></div><p id="inbox-status"></p><div class="social-grid panel"><aside class="social-list"><div id="items"></div><button id="inbox-more" class="btn secondary" hidden>Дараагийн хуудас</button></aside><section class="social-thread" id="thread"><div class="inbox-empty"><h2>'+(selectedPageId?'Харилцаа сонгоно уу':'Эхлээд Page сонгоно уу')+'</h2></div></section><aside class="social-customer" id="customer"><h3>Харилцагч</h3></aside></div>';
     document.querySelector('#fr').value=selectedResource;
+    document.querySelector('#fs').value=selectedStatus;
     document.querySelector('#fp').onchange=event=>selectInbox(event.target.value||null,selectedResource);
     document.querySelector('#fr').onchange=event=>selectInbox(selectedPageId,event.target.value);
-    document.querySelector('#inbox-refresh').onclick=()=>loadInbox(false);
+    document.querySelector('#inbox-refresh').onclick=async()=>{await reload(false);renderInbox();await loadInbox(false);};
     document.querySelector('#inbox-more').onclick=()=>loadInbox(true);
-    ['ft','fa','fs'].forEach(id=>document.querySelector('#'+id).onchange=drawInbox);
+    document.querySelector('#ft').onchange=async event=>{selectedTeamId=event.target.value;selectedAgentId='';inboxItems=[];nextCursor=null;renderInbox();await loadInbox(false);};
+    document.querySelector('#fa').onchange=async event=>{selectedAgentId=event.target.value;inboxItems=[];nextCursor=null;drawInbox();await loadInbox(false);};
+    document.querySelector('#fs').onchange=async event=>{selectedStatus=event.target.value;inboxItems=[];nextCursor=null;drawInbox();await loadInbox(false);};
     drawInbox();
   }
-  async function selectInbox(pageId,resource){selectedPageId=pageId;selectedResource=resource;inbox.selectPage(pageId,resource);inboxItems=[];inboxCapabilities=null;nextCursor=null;inboxStatus='';renderInbox();if(pageId)await loadInbox(false);}
+  async function selectInbox(pageId,resource){if(pageId!==selectedPageId){selectedTeamId='';selectedAgentId='';}selectedPageId=pageId;selectedResource=resource;inbox.selectPage(pageId,resource);inboxItems=[];inboxCapabilities=null;nextCursor=null;inboxStatus='';renderInbox();if(pageId)await loadInbox(false);}
   function drawInbox(){
     if(!document.querySelector('#items'))return;
-    const team=document.querySelector('#ft').value,agent=document.querySelector('#fa').value,status=document.querySelector('#fs').value;
-    const rows=inboxItems.filter(item=>{const assignment=assignmentFor(item.id);return(!team||assignment?.team_id===team)&&(!agent||assignment?.assignee_id===agent)&&(!status||item.status===status);});
+    const rows=filteredInboxItems();
     document.querySelector('#items').innerHTML=rows.map(item=>'<button class="social-item" data-context-id="'+esc(item.id)+'"><b>'+esc(item.participant?.name||item.author?.name||item.participant?.id||item.id)+'</b><span>'+esc(item.text||item.details?.product||'Харилцаа')+'</span><small>'+esc(item.status)+' · v'+esc(item.version)+'</small></button>').join('')||'<p class="social-empty">'+(selectedPageId?'Ачаалсан илэрц алга.':'Page сонгоно уу.')+'</p>';
     document.querySelector('#inbox-status').textContent=inboxStatus;
     document.querySelector('#inbox-more').hidden=!nextCursor;
@@ -111,17 +146,28 @@
   }
   async function loadInbox(append=false){
     if(!selectedPageId)return;
+    pageFilterOptions();
+    const loadGeneration=++inboxLoadGeneration;
     const page=state.pages.find(p=>p.id===selectedPageId);
     if(!mockMode&&page?.connection_status==='disconnected'){inboxItems=[];nextCursor=null;inboxStatus='Facebook холболт бэлэн биш. Бодит чат хараахан холбогдоогүй байна.';document.querySelector('#social-mode').textContent='Meta холбоогүй';drawInbox();return;}
     try{
       const capabilities=await inbox.request('capabilities');inboxCapabilities=capabilities.data;
+      if(loadGeneration!==inboxLoadGeneration)return;
       if((window.__NEXERP_CONFIG__?.uiMode==='ai-social'||window.__NEXERP_CONFIG__?.phase9Messaging===true)&&!['localhost','127.0.0.1'].includes(location.hostname)&&inboxCapabilities.mode==='mock'){inboxItems=[];nextCursor=null;inboxStatus='Туршилтын горим · бодит Facebook чат холбогдоогүй байна.';document.querySelector('#social-mode').textContent='Бодит чат холбоогүй';drawInbox();return;}
-      const result=await inbox.request('list',{filters:{limit:25,...(append&&nextCursor?{cursor:nextCursor}:{})}});
-      inboxItems=append?[...new Map([...inboxItems,...result.data.items].map(item=>[item.id,item])).values()]:result.data.items;
-      nextCursor=result.data.nextCursor;const mode=result.meta?.mode||inboxCapabilities.mode||'unknown';
-      inboxStatus=(mode==='mock'?'Mock fixture · бодит илгээлт биш':'Bot API · '+selectedResource)+' · '+inboxItems.length+' ачаалсан';
+      const exhaustive=Boolean(selectedTeamId||selectedAgentId),seenCursors=new Set(),loaded=[];let cursor=append?nextCursor:null,result=null,pages=0;
+      do{
+        result=await inbox.request('list',{filters:{limit:exhaustive?filteredInboxPageSize:25,...(selectedStatus?{status:selectedStatus}:{}),...(cursor?{cursor}:{})}});
+        if(loadGeneration!==inboxLoadGeneration)return;
+        loaded.push(...result.data.items);pages++;
+        const upcoming=result.data.nextCursor;
+        if(upcoming&&seenCursors.has(upcoming))throw Object.assign(new Error('Inbox pagination cursor давтагдлаа.'),{code:'pagination_loop'});
+        if(upcoming)seenCursors.add(upcoming);cursor=upcoming;
+      }while(exhaustive&&cursor&&pages<filteredInboxMaxPages);
+      inboxItems=append?[...new Map([...inboxItems,...loaded].map(item=>[item.id,item])).values()]:loaded;
+      nextCursor=cursor;const mode=result?.meta?.mode||inboxCapabilities.mode||'unknown',visible=filteredInboxItems().length;
+      inboxStatus=(mode==='mock'?'Mock fixture · бодит илгээлт биш':'Bot API · '+selectedResource)+' · '+inboxItems.length+' ачаалсан'+(exhaustive?' · '+visible+' шүүгдсэн':'')+(exhaustive&&nextCursor?' · үргэлжлүүлэн ачаалах боломжтой':'');
       document.querySelector('#social-mode').textContent=mode==='mock'?'Mock fixture':'Page холболт';drawInbox();
-    }catch(error){if(error.code==='selection_changed')return;inboxStatus=error.message;showError(error);drawInbox();}
+    }catch(error){if(error.code==='selection_changed'||loadGeneration!==inboxLoadGeneration)return;inboxStatus=error.message;showError(error);drawInbox();}
   }
   async function openConversation(summary){
     const token=++threadGeneration;activeContextId=summary.id;
@@ -204,7 +250,34 @@ function renderTeams(){pane().innerHTML=`<div class="management-head"><h2>Team M
 async function editTeam(team=null){const name=prompt('Багийн нэр',team?.name||'');if(!name)return;const capacity=Number(prompt('Page capacity',team?.page_capacity||8));if(!Number.isInteger(capacity)||capacity<1)return showError(new Error('Capacity нь 1-ээс их бүхэл тоо байна.'));const leaderEmail=prompt('Ахлагчийн email',state.profiles.find(x=>x.id===team?.leader_id)?.email||''),leader=state.profiles.find(x=>x.email.toLowerCase()===String(leaderEmail||'').toLowerCase()),memberEmails=prompt('Гишүүдийн email-ийг таслалаар тусгаарлана',(team?.members||[]).map(id=>state.profiles.find(x=>x.id===id)?.email).filter(Boolean).join(', '))||'',members=memberEmails.split(',').map(x=>x.trim().toLowerCase()).filter(Boolean).map(email=>state.profiles.find(x=>x.email.toLowerCase()===email)).filter(Boolean);try{await service.saveTeam({id:team?.id,name,leaderId:leader?.id||null,capacity,isActive:true,memberIds:[...new Set(members.map(x=>x.id))]});await reload()}catch(e){showError(e)}}
 
 function aiMessage(role,text){const d=document.createElement('div');d.className=`ai-message ${role}`;d.textContent=text;document.querySelector('#ai-log').appendChild(d)}function renderSavedReplies(){const t=document.querySelector('#saved-replies');if(t)t.innerHTML=state.saved.length?state.saved.map(r=>`<article><b>${esc(r.title||'Хадгалсан хариулт')}</b><p>${esc(r.content||r.answer)}</p></article>`).join(''):'<p>Хариулт алга.</p>'}
-document.querySelector('#ai-form').onsubmit=async e=>{e.preventDefault();if(!mockMode&&(!auth.can('ai_assistant.use')||!state.flags?.momo_ai_ui)){showError(new Error('AI туслах ашиглах эрх эсвэл тохиргоо идэвхгүй байна.'));return;}const query=e.currentTarget.elements.query.value.trim();if(!query)return;aiMessage('user',query);e.currentTarget.reset();try{if(!activeThread)activeThread=await service.createThread(query.slice(0,80));await service.appendMessage(activeThread.id,'user',query);const products=await service.searchCatalog(query),answer=products.length?products.map(p=>`${p.name} (${p.sku}) — үнэ: ${Number(p.discount_price??p.sale_price).toLocaleString('mn-MN')}₮, үлдэгдэл: ${Number.isSafeInteger(p.verifiedQuantity)?p.verifiedQuantity+' ш':'баталгаажаагүй'}`).join('\n'):'Баталгаатай барааны мэдээлэл олдсонгүй. Үнэ, үлдэгдэл зохиож хариулахгүй.';lastAiAnswer=await service.appendMessage(activeThread.id,'assistant',answer,products.map(p=>({type:'product',id:p.id,sku:p.sku})));aiMessage('assistant',answer);document.querySelector('#save-ai').disabled=false}catch(x){aiMessage('assistant error',x.message)}};document.querySelector('#save-ai').onclick=async()=>{if(!lastAiAnswer)return;const title=prompt('Хадгалсан хариултын нэр','Бэлэн хариулт');if(!title)return;try{await service.saveReply({title,content:lastAiAnswer.content,shared:false});await reload(false)}catch(e){showError(e)}};
+function verifiedPrice(product){for(const value of[product.discount_price,product.sale_price]){if(typeof value==='number'&&Number.isFinite(value)&&value>=0)return value;if(typeof value==='string'&&/^(?:0|[1-9]\d*)(?:\.\d+)?$/u.test(value)){const parsed=Number(value);if(Number.isFinite(parsed))return parsed;}}return null;}
+function groundedProductAnswer(products){if(!products.length)return'Баталгаатай барааны мэдээлэл олдсонгүй. Үнэ, үлдэгдэл зохиож хариулахгүй.';return products.map(product=>{const price=verifiedPrice(product),name=product.name||'Нэр баталгаажаагүй',sku=product.sku?` (${product.sku})`:'';return`${name}${sku} — үнэ: ${price===null?'баталгаажаагүй':price.toLocaleString('mn-MN')+'₮'}, үлдэгдэл: ${Number.isSafeInteger(product.verifiedQuantity)&&product.verifiedQuantity>=0?product.verifiedQuantity+' ш':'баталгаажаагүй'}`;}).join('\n');}
+document.querySelector('#ai-form').onsubmit=async event=>{
+  event.preventDefault();
+  if(aiBusy||aiSaveBusy)return;
+  if(!canUseAi()){showError(new Error('AI туслах ашиглах эрх эсвэл тохиргоо идэвхгүй байна.'));return;}
+  const query=event.currentTarget.elements.query.value.trim();if(!query)return;
+  aiBusy=true;lastAiAnswer=null;syncAiControls();
+  try{
+    aiMessage('user',query);event.currentTarget.reset();
+    if(!activeThread){const created=await service.createThread(query.slice(0,80));if(!canUseAi())return;activeThread=created;}
+    await service.appendMessage(activeThread.id,'user',query);if(!canUseAi())return;
+    const products=await service.searchCatalog(query);if(!canUseAi())return;
+    const answer=groundedProductAnswer(products);
+    const saved=await service.appendMessage(activeThread.id,'assistant',answer,products.map(p=>({type:'product',id:p.id,sku:p.sku||null})));if(!canUseAi())return;
+    lastAiAnswer=saved;aiMessage('assistant',answer);
+  }catch(error){lastAiAnswer=null;if(canUseAi())aiMessage('assistant error',error.message);}
+  finally{aiBusy=false;if(!canUseAi())lastAiAnswer=null;syncAiControls();}
+};
+document.querySelector('#save-ai').onclick=async()=>{
+  if(!canUseAi()||aiBusy||aiSaveBusy||!lastAiAnswer)return;
+  if(!auth.can('ai_suggestions.create')){showError(new Error('AI хариулт хадгалах эрх байхгүй.'));return;}
+  const answer=lastAiAnswer,title=prompt('Хадгалсан хариултын нэр','Бэлэн хариулт');if(!title||!canUseAi())return;
+  aiSaveBusy=true;syncAiControls();
+  try{await service.saveReply({title,content:answer.content,shared:false});await reload(false);}
+  catch(error){showError(error);}
+  finally{aiSaveBusy=false;syncAiControls();}
+};
 
 
   function renderAnalytics(){const assignments=state.conversations;pane().innerHTML='<div class="analytics-grid"><article><span>ERP хуваарилалтын бүртгэл</span><strong>'+assignments.length+'</strong></article><article><span>Уншаагүй бүртгэл</span><strong>'+assignments.filter(c=>c.unread_count>0).length+'</strong></article><article><span>Шийдвэрлээгүй бүртгэл</span><strong>'+assignments.filter(c=>c.status!=='resolved').length+'</strong></article><article><span>AI-assisted тэмдэглэгээ</span><strong>'+assignments.filter(c=>c.ai_assisted).length+'</strong></article></div>';}
@@ -216,6 +289,18 @@ document.querySelector('#ai-form').onsubmit=async e=>{e.preventDefault();if(!moc
   function renderPresence(){if(mockMode||!auth.can('social_inbox.read'))return;const heading=socialView.querySelector('.page-heading');let selector=document.querySelector('#social-presence');if(!selector){selector=document.createElement('select');selector.id='social-presence';selector.setAttribute('aria-label','Миний ажиллах төлөв');selector.innerHTML='<option value="offline">Offline</option><option value="online">Online</option><option value="away">Away</option><option value="leave">Чөлөөтэй</option>';heading.appendChild(selector);selector.onchange=async()=>{selector.disabled=true;try{const updated=await heartbeat(selector.value);if(!updated){selector.value=state.agents.find(agent=>agent.id===auth.profile.id)?.status||'offline';return;}const own=state.agents.find(agent=>agent.id===auth.profile.id);if(own)own.status=selector.value;schedulePresence(selector.value);}finally{selector.disabled=false;}};}const status=state.agents.find(agent=>agent.id===auth.profile.id)?.status||'offline';selector.value=status;schedulePresence(status);if(status==='online')heartbeat(status);}
   window.addEventListener('pagehide',()=>{presenceStopped=true;if(presenceTimer)clearInterval(presenceTimer);presenceTimer=null;});
   window.addEventListener('pageshow',()=>{presenceStopped=false;const status=state.agents.find(agent=>agent.id===auth.profile.id)?.status||'offline';schedulePresence(status);if(status==='online')heartbeat(status);});
-  async function boot(){try{await reload(false);document.querySelector('#social-mode').textContent=mockMode?'MOCK · бодит холболт биш':'Page сонгоно уу';const aiEnabled=mockMode||(auth.can('ai_assistant.use')&&state.flags?.momo_ai_ui);document.querySelector('#ai-mode').textContent=mockMode?'MOCK fixture':aiEnabled?'Grounded ERP data · LLM биш':'Feature flag идэвхгүй';document.querySelector('#ai-form').querySelectorAll('input,button').forEach(element=>element.disabled=!aiEnabled);render();renderSavedReplies();renderPresence();}catch(error){document.querySelector('#social-mode').textContent='Schema/эрхийн алдаа';pane().innerHTML='<div class="panel social-disabled"><h2>Өгөгдөл ачаалсангүй</h2><p>'+esc(error.message)+'</p></div>';}}
+  async function boot(){
+    try{
+      await reload(false);
+      document.querySelector('#social-mode').textContent=mockMode?'MOCK · бодит холболт биш':'Page сонгоно уу';
+      document.querySelector('#ai-mode').textContent=mockMode?'MOCK fixture':canUseAi()?'Grounded ERP data · LLM биш':'Feature flag эсвэл эрх идэвхгүй';
+      syncAiControls();render();renderSavedReplies();renderPresence();
+    }catch(error){
+      aiReady=false;lastAiAnswer=null;syncAiControls();
+      document.querySelector('#ai-mode').textContent='Өгөгдөл ачаалсангүй';
+      document.querySelector('#social-mode').textContent='Schema/эрхийн алдаа';
+      pane().innerHTML='<div class="panel social-disabled"><h2>Өгөгдөл ачаалсангүй</h2><p>'+esc(error.message)+'</p></div>';
+    }
+  }
   boot();window.lucide?.createIcons();
 })();
