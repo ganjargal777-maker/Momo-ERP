@@ -220,6 +220,7 @@ test('comments, Messenger history, reply polling and filters map to existing v1 
   assert.equal((await f.call('history',{resource:'comment',id:COMMENT})).status,400);
   const listUrl=f.fetches.map(x=>new URL(x.url)).find(x=>x.pathname==='/erp/v1/comments');
   assert.equal(listUrl.searchParams.get('status'),'review');assert.equal(listUrl.searchParams.get('limit'),'5');
+  assert.equal(listUrl.searchParams.get('assignedTo'),'employee-1','The adapter maps an explicit caller filter; the Inbox UI exhaustive employee filter must not send this parameter');
   assert.equal((await f.call('settings')).data.data.autoSendMessenger,false);
   assert.equal((await f.call('audit',{filters:{after:0,limit:10}})).status,200);
 });

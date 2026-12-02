@@ -13,6 +13,7 @@ export const SOCIAL_ACTIONS = Object.freeze({
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
 const EXTERNAL = /^[1-9]\d{0,31}$/u;
 const IDEMPOTENCY = /^[a-zA-Z0-9._:-]{8,128}$/u;
+const STAFF_ID = /^[a-zA-Z0-9._:@-]{1,128}$/u;
 const MAX_BODY = 65536;
 // Inbox gateway responses can contain many long UTF-8 messages/comments.
 // This decoded-body cap is 8 MiB, with the same streaming/deadline safeguards.
@@ -130,9 +131,14 @@ function requestContract(body) {
   }
   const filters=body.filters??{};
   if (result.action==='list') {
-    exact(filters,['limit','cursor','status','assignedTo']);
+    exact(filters,['limit','cursor','status','assignedTo','assignment','needsHumanReview','replyState']);
     if (filters.status!==undefined&&!['collecting','ready','review','done'].includes(filters.status)) invalid();
-    for (const [key,max] of [['cursor',512],['assignedTo',128]]) if (filters[key]!==undefined&&(typeof filters[key]!=='string'||filters[key].length>max)) invalid();
+    if (filters.cursor!==undefined&&(typeof filters.cursor!=='string'||filters.cursor.length>512)) invalid();
+    if (filters.assignedTo!==undefined&&(typeof filters.assignedTo!=='string'||!STAFF_ID.test(filters.assignedTo))) invalid();
+    if (filters.assignment!==undefined&&!['assigned','unassigned'].includes(filters.assignment)) invalid();
+    if (filters.assignment==='unassigned'&&filters.assignedTo!==undefined) invalid();
+    if (filters.needsHumanReview!==undefined&&typeof filters.needsHumanReview!=='boolean') invalid();
+    if (filters.replyState!==undefined&&!['none','draft','approved','queued','sending','sent','failed','uncertain','superseded','skipped','revoked','access_unknown'].includes(filters.replyState)) invalid();
     result.filters={...filters,limit:positive(filters.limit,100,25)};
   }
   if (['history','audit'].includes(result.action)) {
