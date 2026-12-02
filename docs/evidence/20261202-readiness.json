@@ -9,7 +9,7 @@
   "gates": {
     "localPG15": {
       "status": "PASS",
-      "passed": 290,
+      "passed": 292,
       "failed": 0,
       "skipped": 2,
       "evidence": "20261202-final-merged-pg15.json"
@@ -70,7 +70,8 @@
       "sourceCondition": "PHASE9_USER_ENABLED !== 'true'",
       "changed": false,
       "fullLiveIntegration": "BLOCKED",
-      "uiDisconnectedState": "EXPECTED"
+      "uiDisconnectedState": "EXPECTED",
+      "uiReleaseClassification": "Fail-closed Phase9 control remains intentionally off; disconnected Page avoids provider calls; full messaging acceptance stays BLOCKED"
     },
     "productionPage": {
       "status": "BLOCKED",
@@ -131,7 +132,7 @@
     "productionAuthMutations": 0
   },
   "nextHumanAction": "None for the UI release; Meta identity confirmation remains deferred until legacy automatic replies are safely disabled",
-  "updatedAt": "2026-12-02T07:25:53.341Z",
+  "updatedAt": "2026-12-02T07:30:16.401Z",
   "preview": {
     "status": "DEPLOYED",
     "commit": "b5990bcf7d4db2bc7041abe384ba8e6a74793d98",

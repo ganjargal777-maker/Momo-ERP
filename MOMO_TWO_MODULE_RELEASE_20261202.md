@@ -6,7 +6,7 @@ AI хариу хадгалах нэрийг browser prompt-оос харагда
 
 ## Шалгалт ба нотолгоо
 
-- PostgreSQL15 бүрэн regression:290PASS,0FAIL,2SKIPPED. Хоёр skip нь тусдаа external database entrypoint; owned local RLS/concurrency/rollback тест бодитоор ажилласан.
+- PostgreSQL15 бүрэн regression:292PASS,0FAIL,2SKIPPED. Хоёр skip нь тусдаа external database entrypoint; owned local RLS/concurrency/rollback тест бодитоор ажилласан.
 - CUA local browser:19PASS. Бодит local Auth/PostgREST/PG15; Inbox draft/edit/approve нь зөвхөн тодорхой тэмдэглэсэн localhost mock. Эрхгүй actor хоёр модуль болон өмнөх saved reply-г харахгүй.
 - Hosted synthetic sandbox:22PASS,0FAIL,1SKIPPED,1optional legacy-v1 BLOCKED. Сонгосон Phase9 adapter PASS; production болон Meta хүсэлт0.
 - Хамгаалагдсан production backup-ийн6файлын hash өмнөх ff28f5d evidence-тэй яг таарав. Root энэ session-д local PostgreSQL17.6.1.166 дээр33public table/30migration болон тусдаа Auth database-д26Auth table/49row сэргээж шалгав. Public fixture4synthetic Auth identity stub ашиглаж, restored Auth user ID-тай тулгасан. Pending2migration болон rollback restore PASS. Storage object restore хийсэн гэж тайлагнахгүй. Нууц өгөгдөл, SQL болон credential Git/chat/frontend-д ороогүй.

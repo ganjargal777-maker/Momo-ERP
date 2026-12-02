@@ -41,11 +41,11 @@ class Document {
 }
 const flush=()=>new Promise(resolve=>setImmediate(resolve));
 async function app({feature=true,online=false,assignment=false,permissions=null,configure=()=>{},localMock=false,uiMode,phase9Messaging=false,hostname,workspaceLoad,aiHooks={}}={}){
-  const document=new Document(),aiCalls=[],calls=[],errors=[],records=new Map(),events={},contexts=new Map(),intervals=new Map(),presenceCalls=[],routingCalls=[];let sequence=0,timerSequence=0;
+  const document=new Document(),workspaceLoads=[],aiCalls=[],calls=[],errors=[],records=new Map(),events={},contexts=new Map(),intervals=new Map(),presenceCalls=[],routingCalls=[];let sequence=0,timerSequence=0;
   const workspace={pages:[{id:PAGE_A,name:'Fake A',external_page_id:'12345',is_active:true,access:[]},{id:PAGE_B,name:'Fake B',external_page_id:'67890',is_active:true,access:[]}],teams:[],profiles:[],agents:online?[{id:'u1',status:'online',name:'Fake user',load:0}]:[],conversations:assignment?[{id:'erp-assignment',page_id:PAGE_A,external_conversation_id:'same-context',version:1,...(typeof assignment==='object'?assignment:{})}]:[],saved:[],knowledge:[],flags:{social_inbox_ui:feature,momo_ai_ui:true}};
   configure(workspace);
   class Service {
-    async loadWorkspace(){if(workspaceLoad)await workspaceLoad();return workspace;}
+    async loadWorkspace(){workspaceLoads.push({operation:'loadWorkspace'});return(workspaceLoad?await workspaceLoad():undefined)??workspace;}
     async createThread(title){aiCalls.push({operation:'thread',title});return aiHooks.createThread?aiHooks.createThread(title):{id:'ai-thread-1',title};}
     async appendMessage(threadId,role,content,sources=[]){aiCalls.push({operation:'message',threadId,role,content});return aiHooks.appendMessage?aiHooks.appendMessage(threadId,role,content,sources):{id:'ai-message-'+aiCalls.length,thread_id:threadId,role,content,sources};}
     async searchCatalog(query){aiCalls.push({operation:'catalog',query});return aiHooks.searchCatalog?aiHooks.searchCatalog(query):[];}
@@ -76,7 +76,7 @@ async function app({feature=true,online=false,assignment=false,permissions=null,
   window.MomoSocialInboxSession=class extends Session {pollReply(id,options){return super.pollReply(id,{...options,delayMs:0});}};
   window.MomoSocialService=Service;
   runInNewContext(uiScript,sandbox);await flush();
-  return{document,aiCalls,calls,errors,events,contexts,records,workspace,intervals,presenceCalls,routingCalls,auth:window.nexerpAuth,replaceAuth:value=>{window.nexerpAuth=value;}};
+  return{document,workspaceLoads,aiCalls,calls,errors,events,contexts,records,workspace,intervals,presenceCalls,routingCalls,auth:window.nexerpAuth,replaceAuth:value=>{window.nexerpAuth=value;}};
 }
 
 test('UI never calls social Edge until an explicit ERP Page is selected, then scopes list/detail and clears old thread',async()=>{
@@ -388,4 +388,37 @@ test('an actor replaced before saving cannot persist the previous actor answer o
   await fixture.document.querySelector('#save-ai').onclick();
   assert.equal(fixture.aiCalls.filter(call=>call.operation==='save').length,0);
   assert.ok(aiSaveControls(fixture).every(control=>control.disabled));assert.ok(aiInputs(fixture).every(control=>control.disabled));
+});
+
+test('pending save completion cannot fetch or render old saved replies after actor replacement or grant revocation',async()=>{
+  for(const revoke of ['actor','ai_assistant.use','ai_suggestions.create']){
+    const pending=deferred(),grants=['ai_assistant.use','ai_suggestions.create','social_inbox.read'];
+    const fixture=await app({permissions:grants,aiHooks:{saveReply:()=>pending.promise}});
+    await aiSubmit(fixture,'Authorized lookup');
+    const save=fixture.document.querySelector('#save-ai').onclick();await flush();
+    assert.equal(fixture.workspaceLoads.length,1);
+    if(revoke==='actor')fixture.replaceAuth({...fixture.auth,profile:{...fixture.auth.profile,id:'replacement-actor'}});
+    else grants.splice(grants.indexOf(revoke),1);
+    fixture.workspace.saved.push({id:'old-private',title:'Previous actor private saved reply',content:'Never render this delayed record'});
+    pending.resolve({id:'completed-save'});await save;
+    assert.equal(fixture.workspaceLoads.length,1,'No old-actor workspace fetch may start after save completion');
+    assert.doesNotMatch(fixture.document.querySelector('#saved-replies').innerHTML,/Previous actor private|delayed record/);
+    assert.ok(aiSaveControls(fixture).every(control=>control.disabled));
+  }
+});
+
+test('workspace reload already in flight cannot publish old saved replies after actor replacement or grant revocation',async()=>{
+  for(const revoke of ['actor','ai_suggestions.create']){
+    const pending=deferred(),grants=['ai_assistant.use','ai_suggestions.create','social_inbox.read'];let loads=0;
+    const fixture=await app({permissions:grants,workspaceLoad:()=>++loads===1?undefined:pending.promise});
+    await aiSubmit(fixture,'Authorized lookup');
+    const save=fixture.document.querySelector('#save-ai').onclick();await flush();
+    assert.equal(fixture.workspaceLoads.length,2);
+    if(revoke==='actor')fixture.replaceAuth({...fixture.auth,profile:{...fixture.auth.profile,id:'replacement-actor'}});
+    else grants.splice(grants.indexOf(revoke),1);
+    pending.resolve({...fixture.workspace,saved:[{id:'old-private',title:'Old actor private saved reply',content:'Late workspace data'}]});await save;
+    assert.equal(fixture.workspaceLoads.length,2);
+    assert.doesNotMatch(fixture.document.querySelector('#saved-replies').innerHTML,/Old actor private|Late workspace/);
+    assert.ok(aiSaveControls(fixture).every(control=>control.disabled));
+  }
 });
