@@ -40,7 +40,8 @@ class Document {
   createElement(tag){return new Element(this,tag);}
 }
 const flush=()=>new Promise(resolve=>setImmediate(resolve));
-async function app({feature=true,online=false,assignment=false,permissions=null,configure=()=>{},localMock=false,uiMode,phase9Messaging=false,hostname,workspaceLoad,aiHooks={}}={}){
+const inboxDeferred=()=>{let resolve,reject;const promise=new Promise((yes,no)=>{resolve=yes;reject=no;});return{promise,resolve,reject};};
+async function app({feature=true,online=false,assignment=false,permissions=null,configure=()=>{},localMock=false,uiMode,phase9Messaging=false,hostname,workspaceLoad,aiHooks={},socialHook=null}={}){
   const document=new Document(),workspaceLoads=[],aiCalls=[],calls=[],errors=[],records=new Map(),events={},contexts=new Map(),intervals=new Map(),presenceCalls=[],routingCalls=[];let sequence=0,timerSequence=0;
   const workspace={pages:[{id:PAGE_A,name:'Fake A',external_page_id:'12345',is_active:true,access:[]},{id:PAGE_B,name:'Fake B',external_page_id:'67890',is_active:true,access:[]}],teams:[],profiles:[],agents:online?[{id:'u1',status:'online',name:'Fake user',load:0}]:[],conversations:assignment?[{id:'erp-assignment',page_id:PAGE_A,external_conversation_id:'same-context',version:1,...(typeof assignment==='object'?assignment:{})}]:[],saved:[],knowledge:[],flags:{social_inbox_ui:feature,momo_ai_ui:true}};
   configure(workspace);
@@ -54,7 +55,9 @@ async function app({feature=true,online=false,assignment=false,permissions=null,
     async smartAssign(pageId,id){routingCalls.push({operation:'smart',pageId,id});const row={id:'new-assignment',page_id:pageId,external_conversation_id:id,team_id:'primary',assignee_id:'auto-agent',version:1};workspace.conversations.push(row);return row;}
     async updateConversation(row,action,teamId,userId){routingCalls.push({operation:'update',id:row.id,action,teamId,userId});if(['assign','transfer'].includes(action)){row.team_id=teamId;row.assignee_id=userId;}row.version++;return row;}
     async invokeSocial(body){
-      calls.push(structuredClone(body));const key=body.pageId+':'+body.resource;
+      calls.push(structuredClone(body));
+      if(socialHook){const response=await socialHook(body,{workspace,contexts});if(response!==undefined)return structuredClone(response);}
+      const key=body.pageId+':'+body.resource;
       if(!contexts.has(key))contexts.set(key,{id:'same-context',pageId:body.pageId===PAGE_A?'12345':'67890',channel:body.resource,participant:{id:'fake-customer'},author:{name:'Fake author'},text:'Fake comment',status:'review',paused:false,replyAllowed:true,version:1,basisId:'basis-1',messages:[{id:'m-1',seq:1,direction:'in',text:body.pageId===PAGE_A?'Page A fixture':'Page B fixture'}],replies:[]});
       const context=contexts.get(key);let data;
       if(body.action==='capabilities')data={mode:'mock',sending:false,commentSending:false,llmConfigured:false};
@@ -79,6 +82,25 @@ async function app({feature=true,online=false,assignment=false,permissions=null,
   return{document,workspaceLoads,aiCalls,calls,errors,events,contexts,records,workspace,intervals,presenceCalls,routingCalls,auth:window.nexerpAuth,replaceAuth:value=>{window.nexerpAuth=value;}};
 }
 
+const filterAssignment=(externalId,assigneeId,teamId='team-a')=>({id:'assignment-'+externalId,page_id:PAGE_A,external_conversation_id:externalId,team_id:teamId,assignee_id:assigneeId,version:1});
+const filterItem=(id,text='Synthetic inbox row',status='review')=>({id,pageId:'12345',channel:'messenger',participant:{id},text,status,paused:false,replyAllowed:true,version:1,basisId:'basis-'+id,messages:[],replies:[]});
+const filterEnvelope=(items,nextCursor=null)=>({ok:true,data:{items,nextCursor},meta:{mode:'live',pageId:PAGE_A,externalPageId:'12345'}});
+function configureInboxFilters(workspace,assignments=[]){
+  Object.assign(workspace.pages[0],{primary:'team-a',teamIds:['team-a']});
+  Object.assign(workspace.pages[1],{primary:'team-b',teamIds:['team-b']});
+  workspace.teams=[
+    {id:'team-a',name:'Page A team',is_active:true,members:['u1','u2']},
+    {id:'team-b',name:'Page B team',is_active:true,members:['u3']}
+  ];
+  workspace.agents=[
+    {id:'u1',status:'online',name:'Assigned employee',load:0},
+    {id:'u2',status:'online',name:'Other employee',load:0},
+    {id:'u3',status:'online',name:'Foreign employee',load:0}
+  ];
+  workspace.profiles=workspace.agents.map(agent=>({id:agent.id,first_name:agent.name,status:'active'}));
+  workspace.conversations=assignments;
+}
+
 test('UI never calls social Edge until an explicit ERP Page is selected, then scopes list/detail and clears old thread',async()=>{
   const fixture=await app();const {document,calls}=fixture;
   assert.equal(calls.length,0);assert.equal(document.querySelector('#fp').value,'');
@@ -94,6 +116,117 @@ test('UI never calls social Edge until an explicit ERP Page is selected, then sc
   assert.equal(calls.at(-1).pageId,PAGE_B);
   await document.querySelector('#fr').onchange({target:{value:'comment'}});
   assert.equal(calls.at(-1).resource,'comment');assert.equal(calls.at(-1).pageId,PAGE_B);
+  assert.deepEqual(calls.map(call=>[call.pageId,call.resource,call.action]),[
+    [PAGE_A,'messenger','capabilities'],[PAGE_A,'messenger','list'],[PAGE_A,'messenger','detail'],
+    [PAGE_B,'messenger','capabilities'],[PAGE_B,'messenger','list'],[PAGE_B,'messenger','detail'],
+    [PAGE_B,'comment','capabilities'],[PAGE_B,'comment','list']
+  ]);
+  assert.equal(fixture.errors.length,0);
+});
+
+test('Page selection scopes team and employee filter options to the linked Page only',async()=>{
+  const fixture=await app({configure:configureInboxFilters});
+  await fixture.document.querySelector('#fp').onchange({target:{value:PAGE_A}});
+  assert.deepEqual(fixture.document.querySelector('#ft').children.map(option=>option.attributes.value),['','team-a']);
+  assert.deepEqual(fixture.document.querySelector('#fa').children.map(option=>option.attributes.value),['','u1','u2']);
+  await fixture.document.querySelector('#fp').onchange({target:{value:PAGE_B}});
+  assert.deepEqual(fixture.document.querySelector('#ft').children.map(option=>option.attributes.value),['','team-b']);
+  assert.deepEqual(fixture.document.querySelector('#fa').children.map(option=>option.attributes.value),['','u3']);
+  assert.ok(fixture.calls.every(call=>call.pageId===PAGE_A||call.pageId===PAGE_B));
+  assert.equal(fixture.errors.length,0);
+});
+
+test('status filter restarts server pagination without a cursor and ignores the stale append response',async()=>{
+  const staleAppend=inboxDeferred();let listCall=0;
+  const fixture=await app({socialHook:body=>{
+    if(body.action!=='list')return undefined;
+    listCall++;
+    if(listCall===1)return filterEnvelope([filterItem('old','Old first page','ready')],'old-server-cursor');
+    if(listCall===2)return staleAppend.promise;
+    if(listCall===3)return filterEnvelope([filterItem('review','Fresh review result','review')]);
+    throw new Error('Unexpected status list request '+listCall);
+  }});
+  const {document,calls}=fixture;
+  await document.querySelector('#fp').onchange({target:{value:PAGE_A}});
+  const append=Promise.resolve(document.querySelector('#inbox-more').onclick());await flush();
+  const status=document.querySelector('#fs');status.value='review';
+  const statusChange=Promise.resolve(status.onchange({target:status}));await statusChange;
+  staleAppend.resolve(filterEnvelope([filterItem('stale','Stale append result','ready')],'stale-cursor'));await append;
+  const lists=calls.filter(call=>call.action==='list');
+  assert.equal(lists.length,3,'Status selection must issue a fresh server request');
+  assert.deepEqual(lists[1].filters,{limit:25,cursor:'old-server-cursor'});
+  assert.deepEqual(lists[2].filters,{limit:25,status:'review'});
+  assert.equal(Object.hasOwn(lists[2].filters,'cursor'),false);
+  assert.match(document.querySelector('#items').innerHTML,/Fresh review result/);
+  assert.doesNotMatch(document.querySelector('#items').innerHTML,/Old first page|Stale append result/);
+  assert.equal(document.querySelector('#inbox-more').hidden,true);
+  assert.equal(fixture.errors.length,0);
+});
+
+test('employee filter exhaustively paginates bot results and filters by Page-scoped ERP assignments',async()=>{
+  const assignments=[filterAssignment('u1-a','u1'),filterAssignment('u2-a','u2'),filterAssignment('u1-b','u1')];let filteredPage=0;
+  const fixture=await app({configure:workspace=>configureInboxFilters(workspace,assignments),socialHook:body=>{
+    if(body.action!=='list')return undefined;
+    if(body.filters.limit===25)return filterEnvelope([filterItem('initial')]);
+    filteredPage++;
+    if(filteredPage===1)return filterEnvelope([filterItem('u1-a','Assigned first'),filterItem('u2-a','Other employee row')],'cursor-1');
+    if(filteredPage===2)return filterEnvelope([filterItem('u1-b','Assigned second')]);
+    throw new Error('Unexpected exhaustive list page '+filteredPage);
+  }});
+  const {document,calls}=fixture;
+  await document.querySelector('#fp').onchange({target:{value:PAGE_A}});
+  const employee=document.querySelector('#fa');employee.value='u1';await Promise.resolve(employee.onchange({target:employee}));
+  const filteredCalls=calls.filter(call=>call.action==='list'&&call.filters.limit===100);
+  assert.deepEqual(filteredCalls.map(call=>call.filters),[{limit:100},{limit:100,cursor:'cursor-1'}]);
+  assert.ok(filteredCalls.every(call=>call.pageId===PAGE_A&&!Object.hasOwn(call.filters,'assignedTo')));
+  assert.match(document.querySelector('#items').innerHTML,/Assigned first/);
+  assert.match(document.querySelector('#items').innerHTML,/Assigned second/);
+  assert.doesNotMatch(document.querySelector('#items').innerHTML,/Other employee row/);
+  assert.match(document.querySelector('#inbox-status').textContent,/3 ачаалсан · 2 шүүгдсэн/);
+  assert.equal(fixture.errors.length,0);
+});
+
+test('new employee filter ignores an older exhaustive response and never forwards assignedTo',async()=>{
+  const stale=inboxDeferred(),assignments=[filterAssignment('u1-stale','u1'),filterAssignment('u2-current','u2')];let filteredCall=0;
+  const fixture=await app({configure:workspace=>configureInboxFilters(workspace,assignments),socialHook:body=>{
+    if(body.action!=='list')return undefined;
+    if(body.filters.limit===25)return filterEnvelope([filterItem('initial')]);
+    filteredCall++;
+    if(filteredCall===1)return stale.promise;
+    if(filteredCall===2)return filterEnvelope([filterItem('u2-current','Current employee result')]);
+    throw new Error('Unexpected stale employee list call '+filteredCall);
+  }});
+  const {document,calls}=fixture;
+  await document.querySelector('#fp').onchange({target:{value:PAGE_A}});
+  const employee=document.querySelector('#fa');employee.value='u1';
+  const firstSelection=Promise.resolve(employee.onchange({target:employee}));await flush();
+  employee.value='u2';const secondSelection=Promise.resolve(employee.onchange({target:employee}));await secondSelection;
+  stale.resolve(filterEnvelope([filterItem('u1-stale','Stale employee result')]));await firstSelection;
+  assert.equal(calls.filter(call=>call.action==='list'&&call.filters.limit===100).length,2);
+  assert.match(document.querySelector('#items').innerHTML,/Current employee result/);
+  assert.doesNotMatch(document.querySelector('#items').innerHTML,/Stale employee result/);
+  assert.ok(calls.filter(call=>call.action==='list').every(call=>!Object.hasOwn(call.filters,'assignedTo')));
+  assert.equal(fixture.errors.length,0);
+});
+
+test('employee exhaustive pagination stops at 20 pages and exposes the remaining cursor',async()=>{
+  const assignments=Array.from({length:20},(_,index)=>filterAssignment('cap-'+(index+1),'u1'));let filteredPage=0;
+  const fixture=await app({configure:workspace=>configureInboxFilters(workspace,assignments),socialHook:body=>{
+    if(body.action!=='list')return undefined;
+    if(body.filters.limit===25)return filterEnvelope([filterItem('initial')]);
+    filteredPage++;
+    return filterEnvelope([filterItem('cap-'+filteredPage,'Cap row '+filteredPage)],'cap-cursor-'+filteredPage);
+  }});
+  const {document,calls}=fixture;
+  await document.querySelector('#fp').onchange({target:{value:PAGE_A}});
+  const employee=document.querySelector('#fa');employee.value='u1';await Promise.resolve(employee.onchange({target:employee}));
+  const filteredCalls=calls.filter(call=>call.action==='list'&&call.filters.limit===100);
+  assert.equal(filteredCalls.length,20);assert.equal(filteredPage,20);
+  assert.deepEqual(filteredCalls[0].filters,{limit:100});
+  assert.deepEqual(filteredCalls.at(-1).filters,{limit:100,cursor:'cap-cursor-19'});
+  assert.ok(filteredCalls.every(call=>!Object.hasOwn(call.filters,'assignedTo')));
+  assert.equal(document.querySelector('#inbox-more').hidden,false);
+  assert.match(document.querySelector('#inbox-status').textContent,/20 ачаалсан · 20 шүүгдсэн · үргэлжлүүлэн ачаалах боломжтой/);
   assert.equal(fixture.errors.length,0);
 });
 
