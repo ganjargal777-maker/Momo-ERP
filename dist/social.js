@@ -82,13 +82,14 @@
   const aiActorId=auth.profile.id,aiOrganizationId=auth.profile.organizationId;
   const aiContextCurrent=()=>window.nexerpAuth===auth&&auth.profile.id===aiActorId&&auth.profile.organizationId===aiOrganizationId;
   const canUseAi=()=>aiReady&&aiContextCurrent()&&(mockMode||(auth.can('ai_assistant.use')&&state.flags?.momo_ai_ui===true));
-  function syncAiControls(){const enabled=canUseAi()&&!aiBusy&&!aiSaveBusy;document.querySelector('#ai-form')?.querySelectorAll('input,button').forEach(element=>element.disabled=!enabled);const save=document.querySelector('#save-ai');if(save)save.disabled=!enabled||!lastAiAnswer;}
+  const canSaveAi=()=>canUseAi()&&(mockMode||auth.can('ai_suggestions.create'));
+  function syncAiControls(){const enabled=canUseAi()&&!aiBusy&&!aiSaveBusy;document.querySelector('#ai-form')?.querySelectorAll('input,button').forEach(element=>element.disabled=!enabled);const saveEnabled=enabled&&canSaveAi()&&Boolean(lastAiAnswer);for(const id of ['save-ai','save-ai-title']){const control=document.querySelector('#'+id);if(control)control.disabled=!saveEnabled;}}
   let inboxItems=[],inboxCapabilities=null,nextCursor=null,activeContextId=null,threadGeneration=0,inboxStatus='';
   const canManage=auth.can('social_teams.manage')&&auth.can('pages.manage');
   const pane=()=>document.querySelector('#social-pane');
   const profileName=id=>{const profile=state.profiles.find(p=>p.id===id);return profile?([profile.last_name,profile.first_name].filter(Boolean).join(' ')||profile.email):'-';};
   const showError=error=>{if(error.code==='selection_changed')return;const message=(error.message||String(error))+(error.code?' ['+error.code+']':'')+(error.requestId?' · ID: '+error.requestId:'')+(error.retryAfter?' · '+error.retryAfter+' секундийн дараа шалгана уу.':'');window.showToast?window.showToast(message,'error'):alert(message);};
-  aiView.innerHTML='<div class="page-heading"><div><p class="eyebrow">MOMO AI</p><h1>Ажилтны туслах</h1><p>ERP-ийн баталгаатай мэдээлэлд тулгуурлана.</p></div><span class="integration-status pending" id="ai-mode">Ачаалж байна</span></div><div class="ai-workspace"><section class="panel ai-chat"><div class="ai-chat-head"><span class="ai-avatar">AI</span><div><strong>MOMO AI</strong><small>Баталгаатай source байхгүй бол зохиохгүй</small></div></div><div class="ai-chat-body" id="ai-log"></div><form class="ai-composer" id="ai-form"><input name="query" maxlength="500" placeholder="Барааны нэр эсвэл SKU" disabled><button class="icon-btn" disabled>➤</button></form></section><aside class="panel ai-side"><h3>Хадгалсан хариулт</h3><div id="saved-replies"><p>Хариулт алга.</p></div><button id="save-ai" disabled>Сүүлийн хариултыг хадгалах</button></aside></div>';
+  aiView.innerHTML='<div class="page-heading"><div><p class="eyebrow">MOMO AI</p><h1>Ажилтны туслах</h1><p>ERP-ийн баталгаатай мэдээлэлд тулгуурлана.</p></div><span class="integration-status pending" id="ai-mode">Ачаалж байна</span></div><div class="ai-workspace"><section class="panel ai-chat"><div class="ai-chat-head"><span class="ai-avatar">AI</span><div><strong>MOMO AI</strong><small>Баталгаатай source байхгүй бол зохиохгүй</small></div></div><div class="ai-chat-body" id="ai-log"></div><form class="ai-composer" id="ai-form"><input name="query" maxlength="500" placeholder="Барааны нэр эсвэл SKU" disabled><button class="icon-btn" disabled>➤</button></form></section><aside class="panel ai-side"><h3>Хадгалсан хариулт</h3><div id="saved-replies"><p>Хариулт алга.</p></div><label for="save-ai-title">Хадгалсан хариултын нэр</label><input id="save-ai-title" name="savedReplyTitle" maxlength="120" value="Бэлэн хариулт" disabled><button id="save-ai" disabled>Сүүлийн хариултыг хадгалах</button></aside></div>';
   socialView.innerHTML='<div class="page-heading"><div><p class="eyebrow">MULTI-PAGE</p><h1>Чат шүүх</h1><p>Page, баг, ажилтан болон SLA хяналт.</p></div><span class="integration-status pending" id="social-mode">Page сонгоно уу</span></div><div class="social-ops-tabs"><button class="active" data-tab="inbox">Inbox</button><button data-tab="pages">Page</button><button data-tab="teams">Баг</button><button data-tab="analytics">Үзүүлэлт</button></div><div id="social-pane"></div>';
   async function reload(renderAfter=true){
     aiReady=false;syncAiControls();
@@ -128,7 +129,7 @@
     if(!mockMode&&page?.connection_status==='disconnected'){inboxItems=[];nextCursor=null;inboxStatus='Facebook холболт бэлэн биш. Бодит чат хараахан холбогдоогүй байна.';document.querySelector('#social-mode').textContent='Meta холбоогүй';drawInbox();return;}
     try{
       const capabilities=await inbox.request('capabilities');inboxCapabilities=capabilities.data;
-      if(window.__NEXERP_CONFIG__?.uiMode==='ai-social'&&!['localhost','127.0.0.1'].includes(location.hostname)&&inboxCapabilities.mode==='mock'){inboxItems=[];nextCursor=null;inboxStatus='Туршилтын горим · бодит Facebook чат холбогдоогүй байна.';document.querySelector('#social-mode').textContent='Бодит чат холбоогүй';drawInbox();return;}
+      if((window.__NEXERP_CONFIG__?.uiMode==='ai-social'||window.__NEXERP_CONFIG__?.phase9Messaging===true)&&!['localhost','127.0.0.1'].includes(location.hostname)&&inboxCapabilities.mode==='mock'){inboxItems=[];nextCursor=null;inboxStatus='Туршилтын горим · бодит Facebook чат холбогдоогүй байна.';document.querySelector('#social-mode').textContent='Бодит чат холбоогүй';drawInbox();return;}
       const result=await inbox.request('list',{filters:{limit:25,...(append&&nextCursor?{cursor:nextCursor}:{})}});
       inboxItems=append?[...new Map([...inboxItems,...result.data.items].map(item=>[item.id,item])).values()]:result.data.items;
       nextCursor=result.data.nextCursor;const mode=result.meta?.mode||inboxCapabilities.mode||'unknown';
@@ -166,7 +167,7 @@
       textarea.disabled=busy||awaitingCheck||Boolean(draft&&!editable);
       thread.querySelector('#suggest').disabled=busy||awaitingCheck||!auth.can('social_inbox.reply_draft');
       thread.querySelector('#approve').disabled=busy||awaitingCheck||!auth.can('social_inbox.reply_draft')||!editable||(!dirty&&draft.state==='approved');
-      thread.querySelector('#send').disabled=window.__NEXERP_CONFIG__?.uiMode==='ai-social'||busy||awaitingCheck||!auth.can('social_inbox.reply_send')||draft?.state!=='approved'||dirty||(!isMock&&(!inboxCapabilities?.sending||(selectedResource==='comment'&&!inboxCapabilities?.commentSending)))||context.paused||context.deleted||context.status==='done'||(selectedResource==='messenger'&&context.replyAllowed===false);
+      thread.querySelector('#send').disabled=window.__NEXERP_CONFIG__?.uiMode==='ai-social'||window.__NEXERP_CONFIG__?.phase9Messaging===true||busy||awaitingCheck||!auth.can('social_inbox.reply_send')||draft?.state!=='approved'||dirty||(!isMock&&(!inboxCapabilities?.sending||(selectedResource==='comment'&&!inboxCapabilities?.commentSending)))||context.paused||context.deleted||context.status==='done'||(selectedResource==='messenger'&&context.replyAllowed===false);
       thread.querySelector('#knowledge').disabled=busy||!auth.can('ai_suggestions.create')||!draft||!['approved','sent'].includes(draft.state)||dirty;
       thread.querySelector('#reply-refresh').disabled=busy||!draft?.id;
       const target=targets.find(item=>item.key===thread.querySelector('#agent').value);
@@ -235,8 +236,10 @@ document.querySelector('#ai-form').onsubmit=async event=>{
   finally{aiBusy=false;if(!canUseAi())lastAiAnswer=null;syncAiControls();}
 };
 document.querySelector('#save-ai').onclick=async()=>{
-  if(!canUseAi()||aiBusy||aiSaveBusy||!lastAiAnswer)return;
-  const answer=lastAiAnswer,title=prompt('Хадгалсан хариултын нэр','Бэлэн хариулт');if(!title||!canUseAi())return;
+  if(!canSaveAi()||aiBusy||aiSaveBusy||!lastAiAnswer){syncAiControls();return;}
+  const answer=lastAiAnswer,title=document.querySelector('#save-ai-title').value.trim();
+  if(!title){showError(new Error('Хадгалсан хариултын нэрийг оруулна уу.'));return;}
+  if(title.length>120){showError(new Error('Хадгалсан хариултын нэр 120 тэмдэгтээс хэтрэхгүй байна.'));return;}
   aiSaveBusy=true;syncAiControls();
   try{await service.saveReply({title,content:answer.content,shared:false});await reload(false);}
   catch(error){showError(error);}

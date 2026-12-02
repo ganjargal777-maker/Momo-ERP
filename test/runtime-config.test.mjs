@@ -36,6 +36,46 @@ test('two-module release is default and full-mode rollback is explicit', () => {
   assert.throws(() => resolveRuntimeConfig(settings({ MOMO_UI_MODE: 'unsafe' })), /MOMO_UI_MODE/);
 });
 
+for (const target of ['production', 'preview']) {
+  test(`Vercel ${target} defaults to Chat and two modules without exposing server send controls`, () => {
+    for (const ref of ['lxjkkqypiwnnrjmnpick', 'mmvmvweitrhlgqtjadaz']) {
+      const config = resolveRuntimeConfig(settings({
+        VITE_SUPABASE_URL: `https://${ref}.supabase.co`, VERCEL: '1', VERCEL_ENV: target,
+        MOMO_PHASE9_SEND_ENABLED: 'true', AUTO_REPLY: 'true',
+        SUPABASE_SERVICE_ROLE_KEY: 'fixture_server_only', META_PAGE_ACCESS_TOKEN: 'fixture_meta_only',
+      }));
+      assert.deepEqual(config, {
+        url: `https://${ref}.supabase.co`, publishableKey: KEY, uiMode: 'ai-social', phase9Messaging: true,
+      });
+      const sandbox = { window: {} };
+      runInNewContext(readFileSync(new globalThis.URL('../dist/navigation-policy.js', import.meta.url), 'utf8'), sandbox);
+      const policy = sandbox.window.MomoNavigationPolicy.create({ mode: config.uiMode, can: () => true });
+      assert.equal(policy.initial('dashboard'), 'ai-inbox');
+      assert.equal(policy.allowed('ai-assistant'), true);
+      assert.equal(policy.allowed('ai-inbox'), true);
+      for (const view of ['dashboard', 'leads', 'orders', 'delivery', 'products', 'warehouse', 'finance', 'reports', 'customers', 'settings']) {
+        assert.equal(policy.comingSoon(view), true, `${target}: ${view} remains suspended`);
+        assert.equal(policy.allowed(view), false);
+      }
+    }
+  });
+}
+
+test('explicit full ERP override retains approved Phase9 review and environment precedence', () => {
+  const production = settings({ VITE_SUPABASE_URL: 'https://lxjkkqypiwnnrjmnpick.supabase.co', VERCEL: '1' });
+  for (const target of ['production', 'preview']) {
+    const full = resolveRuntimeConfig({ ...production, VERCEL_ENV: target, MOMO_UI_MODE: 'full' }, { MOMO_UI_MODE: 'ai-social' });
+    assert.equal(full.uiMode, 'full');
+    assert.equal(full.phase9Messaging, true);
+    assert.deepEqual(Object.keys(full).sort(), ['phase9Messaging', 'publishableKey', 'uiMode', 'url']);
+    const disabled = resolveRuntimeConfig({ ...production, VERCEL_ENV: target, MOMO_UI_MODE: 'full', MOMO_PHASE9_MESSAGING_ENABLED: 'false' });
+    assert.equal(disabled.uiMode, 'full');
+    assert.equal(Object.hasOwn(disabled, 'phase9Messaging'), false);
+  }
+  assert.equal(resolveRuntimeConfig(production, { MOMO_UI_MODE: 'full' }).uiMode, 'full');
+  assert.equal(resolveRuntimeConfig(settings({ VERCEL: '1' })).uiMode, 'ai-social');
+});
+
 test('runtime configuration rejects missing, malformed, redirected or insecure URL configuration', () => {
   assert.throws(() => resolveRuntimeConfig({}), /required/);
   for (const value of ['http://erp.example.invalid', URL + '/rest/v1', URL + '?key=unsafe', URL + '#fragment',
@@ -97,17 +137,18 @@ test('source Auth redirect allowlist admits the exact frontend recovery URL whil
 });
 
 
-test('Phase9 review adapter is bound to the approved projects and cannot enable sending or expand project access',()=>{
+test('Phase9 review adapter is bound to approved projects and supports full ERP without enabling send',()=>{
   for(const ref of ['mmvmvweitrhlgqtjadaz','lxjkkqypiwnnrjmnpick']){
     const config=resolveRuntimeConfig(settings({VITE_SUPABASE_URL:'https://'+ref+'.supabase.co'}));
     assert.equal(config.phase9Messaging,true);assert.equal(config.uiMode,'ai-social');
     assert.equal(Object.hasOwn(config,'send'),false);
     const rollback=resolveRuntimeConfig(settings({VITE_SUPABASE_URL:'https://'+ref+'.supabase.co',MOMO_UI_MODE:'full'}));
     assert.equal(Object.hasOwn(rollback,'phase9Messaging'),false);
+    const combined=resolveRuntimeConfig(settings({VITE_SUPABASE_URL:'https://'+ref+'.supabase.co',MOMO_UI_MODE:'full',MOMO_PHASE9_MESSAGING_ENABLED:'true'}));
+    assert.equal(combined.uiMode,'full');assert.equal(combined.phase9Messaging,true);assert.equal(Object.hasOwn(combined,'send'),false);
     const legacy=resolveRuntimeConfig(settings({VITE_SUPABASE_URL:'https://'+ref+'.supabase.co',MOMO_PHASE9_MESSAGING_ENABLED:'false'}));
     assert.equal(Object.hasOwn(legacy,'phase9Messaging'),false);
   }
   assert.throws(()=>resolveRuntimeConfig(settings({MOMO_PHASE9_MESSAGING_ENABLED:'true'})),/approved Supabase/);
-  assert.throws(()=>resolveRuntimeConfig(settings({VITE_SUPABASE_URL:'https://lxjkkqypiwnnrjmnpick.supabase.co',MOMO_UI_MODE:'full',MOMO_PHASE9_MESSAGING_ENABLED:'true'})),/two-module/);
   assert.throws(()=>resolveRuntimeConfig(settings({MOMO_PHASE9_MESSAGING_ENABLED:'yes'})),/true or false/);
 });

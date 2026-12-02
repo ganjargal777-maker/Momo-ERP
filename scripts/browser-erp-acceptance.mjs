@@ -57,7 +57,8 @@ export async function runBrowserAcceptance({ dockerBin, chromiumPath, reportPath
     database = new pg.Client({ connectionString: stack.dbUrl }); await database.connect();
     await check('Dependency-ordered local migrations compile without production bootstrap data', async () => {
       const files = (await readdir(join(root, 'supabase/migrations'))).filter(name => name.endsWith('.sql') &&
-        !['202609170003_bootstrap_momo_erp.sql', '202609180001_verify_admin_auth_rls.sql', '202609180002_set_admin_first_name.sql'].includes(name)).sort();
+        !['202609170003_bootstrap_momo_erp.sql', '202609180001_verify_admin_auth_rls.sql', '202609180002_set_admin_first_name.sql',
+          '202612010002_bootstrap_khoroolol_social.sql'].includes(name)).sort();
       for (const file of files) {
         await database.query('BEGIN');
         try { await database.query(await readFile(join(root, 'supabase/migrations', file), 'utf8')); await database.query('COMMIT'); }

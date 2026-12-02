@@ -1,0 +1,25 @@
+{
+  "status": "PASS",
+  "checkedAt": "2026-12-02T07:24:31.616Z",
+  "outputDirectory": "build",
+  "publicFiles": [
+    "index.html",
+    "styles.css",
+    "app.js",
+    "auth.js",
+    "navigation-policy.js",
+    "core-service.js",
+    "core-ui.js",
+    "social-service.js",
+    "social.js",
+    "favicon.svg",
+    "runtime-config.js"
+  ],
+  "legacyCatalogPublished": false,
+  "publicRuntime": {
+    "supabaseOrigin": "https://lxjkkqypiwnnrjmnpick.supabase.co",
+    "uiMode": "ai-social",
+    "phase9Review": true
+  },
+  "credentialsPrinted": false
+}

@@ -1,0 +1,15 @@
+{
+  "checkedAt": "2026-12-02T07:27:10.077Z",
+  "scope": "normal authorized Vercel project environment list only",
+  "team": "momoshop1",
+  "project": "momo-erp",
+  "visibleVariableNames": [
+    "VITE_SUPABASE_URL",
+    "VITE_SUPABASE_PUBLISHABLE_KEY"
+  ],
+  "targets": "Production and Preview",
+  "uiModeOverridePresent": false,
+  "valuesRevealed": false,
+  "environmentChanged": false,
+  "conclusion": "Current full mode comes from e80c48c builder default; candidate ai-social default needs no environment mutation"
+}

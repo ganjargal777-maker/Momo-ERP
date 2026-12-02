@@ -281,8 +281,8 @@ function phase9Fixture({ origin = SANDBOX_ORIGIN, configuredOrigin = origin, ena
   return { service: new MomoSocialService({ client, profile: { organizationId: ORG, id: 'synthetic-user' } }), calls };
 }
 
-test('Phase9 adapter is explicit and review-only while absent/false/full keep legacy rollback', async () => {
-  for (const options of [{ enabled: undefined }, { enabled: false }, { uiMode: 'full' }]) {
+test('Phase9 adapter is explicit and review-only while absent/false keep legacy rollback', async () => {
+  for (const options of [{ enabled: undefined }, { enabled: false }]) {
     const fixture = phase9Fixture(options);
     // An explicitly undefined flag needs a separate blank runtime configuration.
     if (Object.hasOwn(options, 'enabled') && options.enabled === undefined) {
@@ -296,9 +296,13 @@ test('Phase9 adapter is explicit and review-only while absent/false/full keep le
     }
   }
   for (const origin of [SANDBOX_ORIGIN, PRODUCTION_ORIGIN]) {
-    const fixture = phase9Fixture({ origin });
-    await fixture.service.invokeSocial({ pageId: PAGE_A, resource: 'messenger', action: 'list' });
-    assert.equal(fixture.calls[0].name, 'social-integration-phase9');
+    for (const uiMode of ['ai-social','full']) {
+      const fixture = phase9Fixture({ origin, uiMode });
+      await fixture.service.invokeSocial({ pageId: PAGE_A, resource: 'messenger', action: 'list' });
+      assert.equal(fixture.calls[0].name, 'social-integration-phase9');
+      await assert.rejects(fixture.service.invokeSocial({ pageId: PAGE_A, resource: 'messenger', action: 'send', reply: { id: PRODUCT, version: 1 } }), { code: 'send_disabled' });
+      assert.equal(fixture.calls.length,1);
+    }
   }
 });
 

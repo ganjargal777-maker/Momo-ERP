@@ -1,0 +1,12 @@
+{
+  "checkedAt": "2026-12-02T07:19:48.818Z",
+  "status": "PASS",
+  "deploymentId": "9fiJYebhfB8ZwNAPWmQAqaxTv5WX",
+  "commit": "e80c48c184001c29e4b6d58ccec7ae8e55be5541",
+  "immutableOrigin": "https://momo-46d0l5u6u-momoshop1.vercel.app",
+  "deploymentState": "Ready / Current / Production",
+  "alias": "erp.momoshop.mn",
+  "normalAuthorizedImmutableBrowser": "ERP login form visible",
+  "rollbackActuallyExecuted": false,
+  "productionMutation": false
+}

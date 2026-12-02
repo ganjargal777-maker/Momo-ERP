@@ -1,0 +1,95 @@
+{
+  "checkedAt": "2026-12-02T07:22:29.636Z",
+  "status": "PASS",
+  "scope": "CUA local real GoTrue/PostgREST/PostgreSQL15 plus explicitly labeled local Inbox mock",
+  "checks": [
+    {
+      "name": "local Auth login and orders bookmark routes to Chat",
+      "status": "PASS"
+    },
+    {
+      "name": "Soon route: Дашбоард",
+      "status": "PASS"
+    },
+    {
+      "name": "Soon route: Дугаар үүсгэх",
+      "status": "PASS"
+    },
+    {
+      "name": "Soon route: Захиалга үүсгэх",
+      "status": "PASS"
+    },
+    {
+      "name": "Soon route: Хүргэлт",
+      "status": "PASS"
+    },
+    {
+      "name": "Soon route: Бараа",
+      "status": "PASS"
+    },
+    {
+      "name": "Soon route: Агуулах",
+      "status": "PASS"
+    },
+    {
+      "name": "Soon route: Санхүү",
+      "status": "PASS"
+    },
+    {
+      "name": "Soon route: Тайлан",
+      "status": "PASS"
+    },
+    {
+      "name": "Soon route: Харилцагч",
+      "status": "PASS"
+    },
+    {
+      "name": "Soon route: Тохиргоо",
+      "status": "PASS"
+    },
+    {
+      "name": "Disconnected Page shows honest unavailable state",
+      "status": "PASS"
+    },
+    {
+      "name": "explicit local mock draft/edit/approve, send stays disabled",
+      "status": "PASS"
+    },
+    {
+      "name": "Page switch clears prior context and draft",
+      "status": "PASS"
+    },
+    {
+      "name": "AI reads real local catalog discount price and stock",
+      "status": "PASS"
+    },
+    {
+      "name": "inline saved reply title persists through real local Supabase",
+      "status": "PASS"
+    },
+    {
+      "name": "Saved reply survives browser reload",
+      "status": "PASS"
+    },
+    {
+      "name": "Local logout returns to authentication gate",
+      "status": "PASS"
+    },
+    {
+      "name": "Limited actor cannot access either active module or saved catalog response",
+      "status": "PASS"
+    }
+  ],
+  "counts": {
+    "pass": 19,
+    "fail": 0
+  },
+  "productionRequests": 0,
+  "actualMetaSends": 0,
+  "notes": [
+    "AI catalog and saved reply use real local database; Inbox draft/edit/approve are local mock only.",
+    "The initial mock-mode catalog correctly returned no data; verified catalog acceptance ran after removing socialMock.",
+    "Saved reply persistence was verified after browser reload.",
+    "Browser AX diff output initially omitted unchanged toast text; assertions use full state for repeated Soon messages."
+  ]
+}

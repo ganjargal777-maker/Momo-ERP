@@ -1,5 +1,7 @@
 # MOMO ERP — 2026-12-02 үргэлжлэл
 
+> Доорх нь шөнийн эхний шалгалтын түүхэн төлөв. Өдрийн Chrome session, шинэ main e80c48c, бие даан дахин ажиллуулсан бүрэн Auth/public restore болон хоёр цэсийн release-ийн шинэ төлөвийг `MOMO_TWO_MODULE_RELEASE_20261202.md` болон `docs/evidence/20261202-readiness.json`-аас харна. Хуучин full Auth restore BLOCKED, Admin session байхгүй гэсэн мөрүүд шинэ нотолгоогоор солигдсон.
+
 Энэ ажил шинэ production deploy хийсэн гэж тайлагнахгүй. Одоо main дээр байгаа136c68c хувилбарын12frontend файл production-той таарч байна. Шинэ засварыг тусдаа codex/erp-inbox-20261202 branch-д бэлдсэн; production backend/readiness хамгаалалтын саад арилах хүртэл main-д нэгтгэхгүй.
 
 ## Бодит засвар

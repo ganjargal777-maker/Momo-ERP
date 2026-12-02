@@ -9,36 +9,52 @@
   "gates": {
     "localPG15": {
       "status": "PASS",
-      "passed": 278,
+      "passed": 290,
       "failed": 0,
-      "skipped": 2
+      "skipped": 2,
+      "evidence": "20261202-final-merged-pg15.json"
     },
     "localBrowser": {
       "status": "PASS",
       "checks": 19,
       "authBackend": "local real GoTrue/PostgREST/PG15",
-      "inbox": "explicit local mock"
+      "inbox": "explicit local mock",
+      "evidence": "20261202-chrome-local-browser.json"
     },
     "hostedSandbox": {
       "selectedPhase9Adapter": "PASS",
       "passed": 22,
       "failed": 0,
       "skipped": 1,
-      "optionalLegacyV1": "BLOCKED"
+      "optionalLegacyV1": "BLOCKED",
+      "evidence": "20261202-chrome-hosted.json"
     },
     "currentProductionStatic": {
-      "status": "PASS",
-      "commit": "136c68c2a6e0ec6f7e0d1216f784aea9f7c9190b",
-      "files": 12
+      "status": "NEEDS_UI_RELEASE",
+      "commit": "e80c48c184001c29e4b6d58ccec7ae8e55be5541",
+      "uiMode": "full",
+      "reason": "New main default conflicts with requested two-module mode; candidate default restored"
     },
     "frontendBackupRestore": {
       "status": "PASS",
       "files": 12,
-      "normalAuthorizedImmutableBrowser": "PASS"
+      "exactBaseline": "e80c48c184001c29e4b6d58ccec7ae8e55be5541",
+      "immutableDeploymentId": "9fiJYebhfB8ZwNAPWmQAqaxTv5WX",
+      "evidence": "20261202-ui-backup.json",
+      "rawProtectedImmutableHttp": "BLOCKED_BY_EXISTING_AUTH_PROTECTION",
+      "normalAuthorizedImmutableBrowser": "PASS",
+      "browserEvidence": "20261202-current-rollback-browser.json"
     },
     "fullProductionDatabaseAuthRestore": {
-      "status": "BLOCKED",
-      "reason": "No verified full Auth/database restore evidence; public-schema restore uses synthetic Auth stubs"
+      "status": "PASS",
+      "evidence": "20261202-full-backup-revalidated.json",
+      "authTables": 26,
+      "authRows": 49,
+      "publicTables": 33,
+      "restoredMigrationCount": 30,
+      "rollback": true,
+      "scope": "Public fixture and complete Auth schema/data separately restored into isolated local PG17; four public-fixture Auth stubs cross-checked with restored Auth IDs",
+      "storageObjects": false
     },
     "productionRenderManagement": {
       "status": "PASS",
@@ -47,10 +63,14 @@
       "newAccessScopes": false
     },
     "productionInboxBackend": {
-      "status": "BLOCKED",
+      "status": "INTENTIONALLY_DISABLED",
       "function": "social-integration-phase9",
       "preflightStatus": 503,
-      "code": "user_disabled"
+      "code": "user_disabled",
+      "sourceCondition": "PHASE9_USER_ENABLED !== 'true'",
+      "changed": false,
+      "fullLiveIntegration": "BLOCKED",
+      "uiDisconnectedState": "EXPECTED"
     },
     "productionPage": {
       "status": "BLOCKED",
@@ -59,9 +79,15 @@
       "connectionStatus": "disconnected"
     },
     "productionAuthenticatedBrowser": {
-      "status": "BLOCKED",
-      "reason": "No signed-in ERP account session available; production test account/impersonation not created",
-      "presenceCaveat": "A previously online actor causes normal social_agent_presence heartbeat writes; no synthetic production queries or sends will be used"
+      "status": "PASS_LIMITED_CURRENT_UI",
+      "evidence": "20261202-chrome-before-release.json",
+      "role": "existing Admin",
+      "chatRoute": true,
+      "pageSelectable": true,
+      "naturalCatalogQuery": true,
+      "productionSend": false,
+      "normalAiPersistence": true,
+      "presenceCaveat": "Existing online presence heartbeat may write its normal timestamp"
     },
     "productionRuntimeProfile": {
       "status": "BLOCKED",
@@ -104,12 +130,19 @@
     "productionMigrations": 0,
     "productionAuthMutations": 0
   },
-  "nextHumanAction": "Sign into the opened ERP production tab using the existing Admin account; defer Meta confirmation until legacy auto-reply is safely disabled",
-  "updatedAt": "2026-12-01T17:24:32.496Z",
+  "nextHumanAction": "None for the UI release; Meta identity confirmation remains deferred until legacy automatic replies are safely disabled",
+  "updatedAt": "2026-12-02T07:25:53.341Z",
   "preview": {
     "status": "DEPLOYED",
     "commit": "b5990bcf7d4db2bc7041abe384ba8e6a74793d98",
     "url": "https://momo-ibsxrp908-momoshop1.vercel.app",
     "authenticatedBrowser": "NOT_RUN"
+  },
+  "currentProductionCommit": "e80c48c184001c29e4b6d58ccec7ae8e55be5541",
+  "uiReleaseSafety": {
+    "status": "PASS_PENDING_PREVIEW",
+    "scope": "Existing public frontend only; two modules and inline saved reply title; no DB/Auth/Edge/Meta/Render control changes",
+    "fullMessagingGo": "NO-GO",
+    "sendAndAutoReplyNotEnabled": true
   }
 }

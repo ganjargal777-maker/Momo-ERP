@@ -54,14 +54,19 @@ export function resolveRuntimeConfig(env = {}, localEnv = {}) {
   if (expected && (!/^[a-z0-9]{20}$/u.test(expected) || url.hostname !== `${expected}.supabase.co`)) {
     throw new Error('Supabase URL does not match the explicitly expected project.');
   }
+  // Keep both hosted deployment targets on the requested two-module release.
+  // Full ERP remains an explicit override; deployment platform detection must
+  // not silently expose the suspended modules again.
+  const productionOrigin = 'https://lxjkkqypiwnnrjmnpick.supabase.co';
+  const vercelProductionReview = env.VERCEL === '1' && url.origin === productionOrigin;
   const uiMode=env.MOMO_UI_MODE??localEnv.MOMO_UI_MODE??'ai-social';
   if(!['ai-social','full'].includes(uiMode))throw new Error('MOMO_UI_MODE must be ai-social or full.');
   const phase9Origins = new Set(['https://mmvmvweitrhlgqtjadaz.supabase.co', 'https://lxjkkqypiwnnrjmnpick.supabase.co']);
   const phase9 = env.MOMO_PHASE9_MESSAGING_ENABLED ?? localEnv.MOMO_PHASE9_MESSAGING_ENABLED
-    ?? (uiMode === 'ai-social' && phase9Origins.has(url.origin) ? 'true' : 'false');
+    ?? ((uiMode === 'ai-social' || vercelProductionReview) && phase9Origins.has(url.origin) ? 'true' : 'false');
   if (!['true','false'].includes(phase9)) throw new Error('MOMO_PHASE9_MESSAGING_ENABLED must be true or false.');
-  if (phase9 === 'true' && (uiMode !== 'ai-social' || !phase9Origins.has(url.origin))) {
-    throw new Error('Phase9 review requires the two-module UI and an explicitly approved Supabase project.');
+  if (phase9 === 'true' && !phase9Origins.has(url.origin)) {
+    throw new Error('Phase9 review requires an explicitly approved Supabase project.');
   }
   return { url: url.origin, publishableKey, uiMode, ...(phase9 === 'true' ? { phase9Messaging: true } : {}) };
 }

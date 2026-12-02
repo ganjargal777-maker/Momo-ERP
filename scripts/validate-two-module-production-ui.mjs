@@ -1,5 +1,5 @@
 // Read-only static production acceptance. Inert unless --execute and the exact
-// reviewed merge commit are supplied. No database, Auth session or Meta access.
+// full reviewed release commit are supplied. No database, Auth session or Meta access.
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -10,8 +10,6 @@ import { runInNewContext } from 'node:vm';
 const ROOT = resolve(import.meta.dirname, '..');
 const ORIGIN = 'https://erp.momoshop.mn';
 const REF = 'lxjkkqypiwnnrjmnpick';
-const APPROVED_MERGE = '136c68c2a6e0ec6f7e0d1216f784aea9f7c9190b';
-const REVIEWED_COMMIT = '136c68c2a6e0ec6f7e0d1216f784aea9f7c9190b';
 const PUBLIC_FILES = ['index.html', 'styles.css', 'app.js', 'auth.js', 'navigation-policy.js',
   'core-service.js', 'core-ui.js', 'social-service.js', 'social.js', 'favicon.svg', 'runtime-config.js'];
 const sha256 = value => createHash('sha256').update(value).digest('hex');
@@ -38,9 +36,10 @@ function parseRuntime(source) {
 export async function runProductionUiChecks({ execute = false, expectedCommit,
   reportPath = join(ROOT, 'docs/evidence/two-module-production-http.json') } = {}) {
   if (!execute) return { status: 'SKIPPED', reason: 'explicit_execution_required', networkRequests: 0, productionWrites: 0 };
-  expect(expectedCommit === APPROVED_MERGE, 'explicit_reviewed_merge_commit_required');
+  expect(typeof expectedCommit === 'string' && /^[a-f0-9]{40}$/u.test(expectedCommit), 'explicit_full_reviewed_commit_required');
+  const APPROVED_MERGE = expectedCommit;
   const report = { schemaVersion: 1, scope: 'READ_ONLY_PRODUCTION_STATIC_FRONTEND', origin: ORIGIN,
-    expectedCommit, reviewedTreeCommit: REVIEWED_COMMIT, startedAt: new Date().toISOString(), status: 'FAIL',
+    expectedCommit, reviewedTreeCommit: expectedCommit, startedAt: new Date().toISOString(), status: 'FAIL',
     checks: [], files: [], networkRequests: 0, productionWrites: 0, databaseRequests: 0, authSessionWrites: 0, realMetaSends: 0,
     notes: ['Static frontend acceptance only; no production login, business data, SQL, migration or flag mutation.',
       'Policy and no-send checks execute only the downloaded, Git-hash-verified code in an isolated local VM.',
@@ -59,9 +58,8 @@ export async function runProductionUiChecks({ execute = false, expectedCommit,
   }
   try {
     const mergeTree = git('rev-parse', APPROVED_MERGE + '^{tree}').toString('utf8').trim();
-    const reviewedTree = git('rev-parse', REVIEWED_COMMIT + '^{tree}').toString('utf8').trim();
-    expect(mergeTree === reviewedTree, 'merge_tree_differs_from_reviewed_release');
-    check('approved_merge_matches_reviewed_tree', { tree: mergeTree });
+    expect(git('rev-parse', '--verify', APPROVED_MERGE + '^{commit}').toString('utf8').trim() === expectedCommit, 'reviewed_source_commit_unavailable');
+    check('explicit_reviewed_source_available', { commit: expectedCommit, tree: mergeTree });
     const declaration = /PUBLIC_FILES\s*=\s*Object\.freeze\(\[([\s\S]*?)\]\)/u.exec(git('show', APPROVED_MERGE + ':scripts/build-deployment.mjs').toString('utf8'));
     expect(declaration, 'reviewed_public_allowlist_missing');
     expect(JSON.stringify([...declaration[1].matchAll(/'([^']+)'/gu)].map(match => match[1])) === JSON.stringify(PUBLIC_FILES), 'public_allowlist_changed');

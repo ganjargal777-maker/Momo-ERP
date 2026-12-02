@@ -5,11 +5,12 @@
   "authBackup": false,
   "productionWrites": 0,
   "authMutations": 0,
-  "startedAt": "2026-12-01T17:00:55.525Z",
-  "baselineCommit": "136c68c2a6e0ec6f7e0d1216f784aea9f7c9190b",
+  "startedAt": "2026-12-02T07:20:17.950Z",
+  "baselineCommit": "e80c48c184001c29e4b6d58ccec7ae8e55be5541",
+  "expectedUiMode": "full",
   "productionOrigin": "https://erp.momoshop.mn",
-  "previousDeploymentOrigin": "https://momo-i9jenavzz-momoshop1.vercel.app",
-  "previousDeploymentId": "61uanc4ATfRNtFsxByrqB2GBA796",
+  "previousDeploymentOrigin": "https://momo-46d0l5u6u-momoshop1.vercel.app",
+  "previousDeploymentId": "9fiJYebhfB8ZwNAPWmQAqaxTv5WX",
   "projectRef": "lxjkkqypiwnnrjmnpick",
   "checks": [
     {
@@ -47,11 +48,11 @@
   "status": "BLOCKED",
   "runtime": {
     "projectRef": "lxjkkqypiwnnrjmnpick",
-    "uiMode": "ai-social",
+    "uiMode": "full",
     "phase9Messaging": true
   },
-  "snapshotDirectory": "C:\\Users\\begii\\.codex\\visualizations\\2026\\11\\25\\01a2119d-cbed-7211-8706-3306ae25bb07\\erp-inbox-20261202\\production-ui-backup-20261202\\c1674724-ea18-42ea-a762-f9f78d98f1e9",
-  "manifestSha256": "f89929954441cc78f5d85b490f454cb75598255a04699cd24d7f1ccdb83e6463",
+  "snapshotDirectory": "C:\\Users\\begii\\.codex\\visualizations\\2026\\11\\25\\01a2119d-cbed-7211-8706-3306ae25bb07\\erp-inbox-20261202\\production-ui-backup-20261202\\b2864be2-62e1-42e2-a658-bbff977245ec",
+  "manifestSha256": "4bcb797c69a4364b530d2dbcd3b1a63246c5c17b37d6db07f37b74488bce7abb",
   "frontendBackupRestore": "PASS",
-  "finishedAt": "2026-12-01T17:00:58.019Z"
+  "finishedAt": "2026-12-02T07:20:20.579Z"
 }

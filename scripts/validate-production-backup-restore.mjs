@@ -13,7 +13,9 @@ const backupDir = resolve(process.env.MOMO_PRODUCTION_BACKUP_DIR || '');
 const dockerBin = process.env.MOMO_LOCAL_DOCKER_BIN;
 const extraMigrationDirValue = process.env.MOMO_EXTRA_MIGRATION_DIR;
 const pendingMigrationNamesValue = process.env.MOMO_PENDING_MIGRATIONS;
-const requiredFiles = ['schema.sql', 'public_data.sql', 'history_schema.sql', 'history_data.sql'];
+const validateAuthBackup = process.env.MOMO_VALIDATE_AUTH_BACKUP === 'true';
+const requiredFiles = ['schema.sql', 'public_data.sql', 'history_schema.sql', 'history_data.sql',
+  ...(validateAuthBackup ? ['auth_schema.sql', 'auth_data.sql'] : [])];
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
 
 if (!process.env.MOMO_PRODUCTION_BACKUP_DIR || !isAbsolute(backupDir) || !existsSync(backupDir) || !statSync(backupDir).isDirectory()) {
@@ -81,6 +83,7 @@ function parseMigrationVersions(sql) {
 
 const publicData = readFileSync(files['public_data.sql'], 'utf8');
 const parsed = parseCopySections(publicData);
+const parsedAuth = validateAuthBackup ? parseCopySections(readFileSync(files['auth_data.sql'], 'utf8'), 'auth') : null;
 const historyVersions = parseMigrationVersions(readFileSync(files['history_data.sql'], 'utf8'));
 const temp = mkdtempSync(join(tmpdir(), 'momo-production-restore-'));
 const sanitized = {};
@@ -124,7 +127,9 @@ try {
   const pg = await startDockerPostgres15({ dockerBin, imageTag: LOCAL_PG17_IMAGE_TAG, expectedMajor: 17 });
   const psql = (database, sql) => pg.execInContainer(['psql', '-h', '/tmp', '-U', 'momo_local', '-d', database, '-v', 'ON_ERROR_STOP=1', '-At', '-c', sql.replace(/\s+/gu, ' ').trim()]);
   const psqlFile = (database, file, ...extra) => pg.execSqlFileInContainer(file, ['psql', '-h', '/tmp', '-U', 'momo_local', '-d', database, '-v', 'ON_ERROR_STOP=1', ...extra]);
-  const count = (database, table) => Number(psql(database, 'select count(*) from public."' + table + '"'));
+  const countSchema = (database, schema, table) => Number(psql(database,
+    'select count(*) from "' + schema + '"."' + table + '"'));
+  const count = (database, table) => countSchema(database, 'public', table);
   const catalogSnapshot = database => JSON.parse(psql(database, `
     select json_build_object(
       'tables',(select coalesce(json_agg(x order by x), '[]') from (select c.relname||':'||c.relrowsecurity::text x from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and c.relkind in ('r','p')) q),
@@ -139,6 +144,9 @@ try {
       create role anon nologin;
       create role authenticated nologin;
       create role service_role nologin bypassrls;
+      create role supabase_admin nologin;
+      create role supabase_auth_admin nologin;
+      create role dashboard_user nologin;
       create schema extensions authorization postgres;
       create schema vault authorization postgres;
       create schema auth authorization postgres;
@@ -158,6 +166,31 @@ try {
     for (const [table, expected] of parsed.counts) assert.equal(count('postgres', table), expected, 'restored row count mismatch for ' + table);
     assert.equal(Number(psql('postgres', 'select count(*) from supabase_migrations.schema_migrations')), historyVersions.size, 'production migration history restore mismatch');
     assert.equal(Number(psql('postgres', 'select count(*) from public.profiles p left join auth.users u on u.id=p.id where u.id is null')), 0, 'profile/Auth identity integrity mismatch');
+
+    let restoredAuthRows = 0;
+    let restoredAuthTables = 0;
+    if (validateAuthBackup) {
+      pg.execInContainer(['createdb', '-h', '/tmp', '-U', 'momo_local', 'auth_restore']);
+      // The hosted Auth schema owns an AFTER INSERT trigger whose real target is
+      // restored and validated in the separate public-schema database above.
+      // A no-op trigger target lets the Auth dump be restored in isolation
+      // without creating duplicate profile rows or requiring cross-database DDL.
+      psql('auth_restore', `create or replace function public.handle_new_auth_user()
+        returns trigger language plpgsql as $$ begin return new; end $$`);
+      psqlFile('auth_restore', sanitized['auth_schema.sql']);
+      psqlFile('auth_restore', sanitized['auth_data.sql']);
+      for (const [table, expected] of parsedAuth.counts) {
+        assert.equal(countSchema('auth_restore', 'auth', table), expected, 'restored Auth row count mismatch for ' + table);
+        restoredAuthRows += expected;
+        restoredAuthTables += 1;
+      }
+      const restoredUserIds = new Set(psql('auth_restore', 'select id from auth.users order by id')
+        .split(/\r?\n/u).map(value => value.trim().toLowerCase()).filter(Boolean));
+      assert.equal(restoredUserIds.size, countSchema('auth_restore', 'auth', 'users'), 'restored Auth user identity mismatch');
+      for (const profileId of parsed.profileIds) {
+        assert.ok(restoredUserIds.has(profileId), 'restored profile has no matching Auth user');
+      }
+    }
     const baseline = catalogSnapshot('postgres');
 
     pg.execInContainer(['pg_dump', '-h', '/tmp', '-U', 'momo_local', '-Fc', '-f', '/tmp/pre-migration.dump', 'postgres']);
@@ -182,10 +215,15 @@ try {
     assert.ok(count('postgres', 'role_permissions') >= parsed.counts.get('role_permissions'), 'permission migration removed existing role grants');
     if (socialBootstrapPending) {
       for (const table of additiveBootstrapTables) {
-        assert.equal(count('postgres', table), parsed.counts.get(table) + 1, 'social bootstrap row delta mismatch for ' + table);
+        const before = parsed.counts.get(table);
+        const after = count('postgres', table);
+        assert.ok(after === before || after === before + 1,
+          'social bootstrap must be idempotent and add at most one row to ' + table);
       }
       assert.equal(Number(psql('postgres', `select count(*) from public.facebook_pages where external_page_id='390502957490832' and name='MOMO SHOP Хороолол' and connection_status='disconnected' and is_active`)), 1, 'Khoroolol Page bootstrap mismatch');
       assert.equal(Number(psql('postgres', `select count(*) from public.social_page_teams pt join public.social_teams t on t.id=pt.team_id join public.facebook_pages p on p.id=pt.page_id where p.external_page_id='390502957490832' and t.name='Хороолол сошиал баг' and pt.assignment_type='primary'`)), 1, 'Khoroolol primary team bootstrap mismatch');
+      assert.equal(Number(psql('postgres', `select count(*) from public.social_team_members tm join public.social_teams t on t.id=tm.team_id join public.profiles p on p.id=tm.user_id where t.name='Хороолол сошиал баг' and t.organization_id=p.organization_id and tm.is_active`)), 1, 'Khoroolol team member bootstrap mismatch');
+      assert.equal(Number(psql('postgres', `select count(*) from public.social_page_user_access a join public.facebook_pages p on p.id=a.page_id join public.profiles pr on pr.id=a.user_id where p.external_page_id='390502957490832' and p.organization_id=pr.organization_id and a.can_read and a.can_reply and a.can_assign`)), 1, 'Khoroolol Page access bootstrap mismatch');
     }
 
     pg.execInContainer(['createdb', '-h', '/tmp', '-U', 'momo_local', 'rollback_fixture']);
@@ -196,7 +234,8 @@ try {
 
     const evidence = {
       status: 'PASS', database: 'isolated-local-postgresql17.6.1.166', productionWrites: 0,
-      authRowsCopied: 0, syntheticAuthStubs: parsed.profileIds.length,
+      authRowsCopied: restoredAuthRows, authTablesRestored: restoredAuthTables,
+      syntheticAuthStubs: parsed.profileIds.length,
       restoredPublicTables: parsed.counts.size, restoredMigrationCount: historyVersions.size,
       pendingMigrationsRollbackRehearsed: migrations.length, pendingMigrationsApplied: migrations.length,
       preservedBusinessTables: preservedBusinessTables.length,

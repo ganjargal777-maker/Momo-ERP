@@ -1,0 +1,30 @@
+{
+  "status": "PASS",
+  "database": "isolated-local-postgresql17.6.1.166",
+  "productionWrites": 0,
+  "authRowsCopied": 49,
+  "authTablesRestored": 26,
+  "syntheticAuthStubs": 4,
+  "restoredPublicTables": 33,
+  "restoredMigrationCount": 30,
+  "pendingMigrationsRollbackRehearsed": 2,
+  "pendingMigrationsApplied": 2,
+  "preservedBusinessTables": 26,
+  "rollbackDatabaseRestored": true,
+  "backupHashes": {
+    "schema.sql": "cf37f423833678eb902c08904e50de0a2311cdd6e27e2545f650c4dc4ef3759d",
+    "public_data.sql": "660277026c8b9b975dc69a00a45f8db91f577a608978fbaaf4c00081656e19e6",
+    "history_schema.sql": "ae56295c7e66a8b46ab50df6f00cf57f7866f2478a17fbe3910d9def39e836ab",
+    "history_data.sql": "5ac626816d3289812cedc490050bba6a9ac9b8c83983a72e97e9f3042de768a9",
+    "auth_schema.sql": "cd22d2f3777a8f7d29cc1d86b644b6196a11b76a8d5946d139ae01193fd36973",
+    "auth_data.sql": "2e5d91eb9bffa59e958b5b4b881566e3d1f742519006d3b53d7c93838e1f486e"
+  },
+  "scope": "OWNED_LOCAL_REVALIDATION_EXISTING_PRODUCTION_PUBLIC_AND_AUTH_SNAPSHOT",
+  "checkedAt": "2026-12-02T07:21:05.930Z",
+  "productionProject": "lxjkkqypiwnnrjmnpick",
+  "authRestoreIsolation": "Auth schema/data restored in separate isolated auth_restore database; public fixture uses four synthetic Auth identity stubs",
+  "sourceBackupHashesVerified": true,
+  "remoteRestoreExecuted": false,
+  "storageObjectsRestored": false,
+  "noExternalProviderRequests": true
+}

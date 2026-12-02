@@ -1,0 +1,23 @@
+{
+  "checkedAt": "2026-12-02T07:19:48.796Z",
+  "method": "CUA native authenticated Chrome window",
+  "origin": "https://erp.momoshop.mn",
+  "actorRole": "existing Admin",
+  "loginVerified": true,
+  "hardRefreshPreservedSession": true,
+  "uiMode": "full",
+  "twoModuleRequirement": "FAIL_BEFORE_FIX",
+  "chatRouteOpens": true,
+  "khoroololSelectable": true,
+  "externalPageId": "390502957490832",
+  "liveConnection": "disconnected",
+  "honestUnavailableMessage": true,
+  "actualMessengerCalls": 0,
+  "ai": {
+    "naturalCatalogQuery": "completed",
+    "result": "verified product not found; price and stock not invented",
+    "writes": "normal requested AI thread/messages persisted"
+  },
+  "presence": "existing online actor may write normal heartbeat; not claimed read-only",
+  "configurationChanged": false
+}
