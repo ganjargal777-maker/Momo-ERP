@@ -1,34 +1,31 @@
-# MOMO ERP — 2026-12-02 үргэлжлэл
+# MOMO ERP — Inbox production readiness, 2026-12-02
 
-Энэ ажил шинэ production deploy хийсэн гэж тайлагнахгүй. Одоо main дээр байгаа136c68c хувилбарын12frontend файл production-той таарч байна. Шинэ засварыг тусдаа codex/erp-inbox-20261202 branch-д бэлдсэн; production backend/readiness хамгаалалтын саад арилах хүртэл main-д нэгтгэхгүй.
+Энэ release branch нь production `main`-ийн `e80c48c184001c29e4b6d58ccec7ae8e55be5541` суурь дээр Inbox filter, grounded AI болон fail-closed authorization хамгаалалтыг нэгтгэсэн. Production Supabase schema, Auth, feature flag болон бизнес өгөгдөлд энэ ажлаар бичилт хийгээгүй.
 
-## Бодит засвар
+## Нэгтгэсэн өөрчлөлт
 
-- AI composer нь байгууллагын flag болон ажилтны эрх баталгаажтал хаалттай. Schema/холболтын алдааны үед идэвхжихгүй.
-- Давхар AI хүсэлт нэг thread, нэг transcript хосоос илүү үүсгэхгүй. Шинэ асуулт хуучин хадгалах хариуг хүчингүй болгоно; алдаа гарсны дараа хуучин хариуг андуурч хадгалахгүй.
-- Эрх цуцлагдах эсвэл хэрэглэгч солигдох үеийн хожимдсон AI хариу UI болон assistant history-д орохгүй.
-- Хорооллын once-only production bootstrap-ийг empty local schema setup-аас тусгаарлав. Production SQL-ийг өөрчлөөгүй; яг тэр SQL-ийг synthetic Admin fixture дээр6шалгалтаар баталж rollback хийсэн. Үндсэн3файл:test/social-rls.local.test.mjs,scripts/start-two-module-cua.mjs,test/helpers/khoroolol-bootstrap-checks.mjs.
-- Frontend backup script нь хуучин9893185гэж таамаглахгүй. Explicit full baseline SHA, зөв immutable origin/ID, public runtime allowlist болон production project binding шалгана. Анхдагчаар network/file write0.
+- Inbox-ийн Page, баг, ажилтан, төлөвийн filter нь Page-д хамаарах ERP assignment-ийг ашиглаж, cursor pagination-ийг бүрэн уншина. Хуучин/өөр Page-ийн хожимдсон response UI-г дарж бичихгүй.
+- MOMO AI нь workspace flag, байгууллага, хэрэглэгчийн identity болон `ai_assistant.use` эрх баталгаажих хүртэл хаалттай. Эрх цуцлагдах, actor солигдох, concurrent submit болон failed retry үед хуучин хариу render/save болохгүй.
+- Үнэ болон үлдэгдэл зөвхөн ERP-ээс баталгаажсан утгаар харагдана. Null, буруу төрөл, сөрөг эсвэл баталгаажаагүй утгыг зохиомол тоо болгохгүй.
+- Хариулт хадгалах үйлдэл `ai_suggestions.create` эрхийг UI болон service/RLS хамгаалалттай нь мөрдөнө.
+- Production frontend backup validator нь одоогийн `full` ERP + Phase9 Inbox runtime binding-ийг яг шалгадаг болсон.
 
-## Шалгалт
+## Шалгалтын нотолгоо
 
-- Бүх шинэ local PostgreSQL15 regression:278PASS,0FAIL,2SKIPPED. Skipped2нь тусдаа external database entrypoint; үндсэн owned local RLS/concurrency/restore harness бодитоор ажилласан.
-- CUA browser E2E:19PASS. Бодит local GoTrue/PostgREST/PG15; Inbox draft/edit/approve нь зөвхөн тодорхой тэмдэглэсэн localhost mock. AI барааны10000₮үнэ,7үлдэгдлийг local database-аас уншсан.
-- Одоогийн frontend service → hosted sandbox JWT/RLS/Page/HTTP:22PASS,0FAIL,1SKIPPED,1optional legacyBLOCKED. Сонгосон Phase9adapterPASS; generic-v1unconfigured гэж үнэнээр үлдээсэн.
-- Production static HTTP:12файл,13GET,PASS. Энэ нь production login/businessdata test гэсэн үг биш.
-- Production frontend snapshot12файл болон тусгаарласан SHA256restore/cleanupPASS. Immutable61uanc4ATfRNtFsxByrqB2GBA796-г хэвийн Vercel browser нэвтрэлтээр шалгасан. RawHTTP302хамгаалалтыг тойроогүй.
-- MessengerBot-ийн одоогийн e898952 production-profile/config/gateway/worker local30тестPASS,нэмэлт no-send mock4PASS; provider/externalHTTP0. Бодит hosted production profile гэж тайлагнахгүй.
+- `npm test`: **210 PASS, 0 FAIL, 2 SKIPPED**. SKIPPED хоёр entrypoint нь тусдаа explicit local DB URL шаарддаг; owned PostgreSQL harness дараагийн алхамд бодитоор ажилласан.
+- `npm run test:pg15`: **284 PASS, 0 FAIL, 2 SKIPPED**. PostgreSQL 15 Docker дээр migration/RLS/RPC/concurrency/rollback/cleanup, дөрвөн зэрэгцээ assignment, Auth invitation, core inventory/order/delivery/finance бүгд PASS.
+- Browser acceptance: **31/31 PASS** — real local GoTrue, PostgREST, PostgreSQL 15, Mailpit; external email 0, production write 0, backend mock 0.
+- Production public static baseline: 10 runtime файл `e80c48c`-тай byte-for-byte таарсан; runtime нь `lxjkkqypiwnnrjmnpick`, `uiMode=full`, `phase9Messaging=true`.
+- Production read-only database gate: 30 migration, 4 Auth user, 4 profile, 3 role, 4 user-role, 7 Page; critical хүснэгтүүдийн RLS missing 0, anonymous SECURITY DEFINER execute 0.
+- 2026-12-02-ны бүрэн logical backup/restore evidence: public + Auth тусгаарлагдсан PostgreSQL 17 restore, profile/Auth identity match, pending migration rollback/apply rehearsal, rollback database restore бүгд PASS; production migration/write 0.
 
-## Холболтын бодит төлөв
+## Аюулгүй байдлын төлөв
 
-Supabase production ACTIVE_HEALTHY, health advisory0, RLS идэвхтэй, review5flagtrue/send+order2flagfalse хэвээр. Migration30гэсэн өмнөх байдал өөрчлөгдөөгүй. Гэвч production social-integration-phase9 OPTIONS503user_disabled, Хороолол Page disconnected. Үүнийгconnectedгэж хүчээр өөрчлөөгүй.
+- Inbox нь зөвхөн review/draft/edit/approve урсгалтай. Browser-оос Messenger/comment send хийхийг release mode хаана.
+- Meta token, Supabase service-role, Messenger Bearer credential болон private runtime field frontend/Git-д ороогүй.
+- Supabase security advisor-ийн leaked-password protection warning болон authenticated SECURITY DEFINER RPC warning-уудыг production schema өөрчлөлтгүйгээр бүртгэсэн. RPC бүрийн permission/RLS deny tests local PostgreSQL дээр PASS; production hardening нь тусдаа migration review шаардлагатай.
+- Fresh CLI dump-ийг дахин авах оролдлого server PostgreSQL 17.6 ба Supabase CLI dump image PostgreSQL 15.20 version mismatch-ээр зогссон. Credential-bearing workaround хийгээгүй; өмнөх бүрэн backup evidence-г хадгалсан.
 
-Одоогийн Render workspace хоёрFree sandbox service-тэй. Original sandbox0c0d82c,Phase6C sandboxe898952Live. Phase6C дээр BOT_MODE=demo,AUTO_REPLY=false,ERP_SEND_ENABLED=false,PHASE9_SEND_ENABLED=false,PHASE9_WORKER_ENABLED=false гэдгийг зөвхөн нууц бус flag-уудаар шалгасан. Production service srv-dc3vjhh7lnhs73evi2sg дээрAccess denied; нийтийнhealth200нь түүний credential/Page/send тохиргоог батлахгүй.
+## Deployment gate
 
-Full production database/Auth restore баталгаажаагүй. Public schema/data/history backup нь authRowsCopied0болон syntheticAuthstubs ашигладаг тул бүрэн Auth backup гэж үзэхгүй. Production PostgreSQL runtime startup ньinitreceipt бичдэг; backup/binding gateгүй эхлүүлэхгүй.
-
-## Хязгаар
-
-Production DB/Auth/schema/flag,Meta subscription/token,Render config,бодит Messenger илгээлт,төлбөртэй нөөцөд энэ үргэлжлэлээр өөрчлөлт0. Зөвхөн local synthetic fixtures болон зөвшөөрөгдсөн sandbox read-only тест ашигласан. Нууц түлхүүрийг Git/frontend/тайланд оруулаагүй.
-
-Дараагийн зайлшгүй хүний үйлдэл:existing production Render service-ийн эзэмшигч бүртгэлээр нэвтрэх. Дараа нь тухайн runtime/Page/credential-ийн тохиргоог шалгаж чадна. Production ERP browser acceptance-д Admin session мөн шаардлагатай; session/token-ийг хуурамчаар үүсгэж орлуулаагүй.
+Release branch preview, immutable rollback deployment mapping, final secret scan болон production HTTP/browser smoke PASS болсны дараа л `main`-д нэгтгэнэ. Алдаа гарвал production өөрчлөхгүй, `e80c48c` baseline commit болон Vercel deployment `9fiJYebhfB8ZwNAPWmQAqaxTv5WX` rollback target хэвээр байна.

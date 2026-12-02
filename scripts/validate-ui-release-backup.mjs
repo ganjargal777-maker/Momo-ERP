@@ -45,7 +45,7 @@ export function validateRuntime(bytes) {
     JSON.stringify(['phase9Messaging', 'publishableKey', 'uiMode', 'url']), 'Runtime contains unexpected or missing public fields.');
   assert(config.url === `https://${REF}.supabase.co`, 'Production runtime project binding does not match the reviewed target.');
   assert(typeof config.publishableKey === 'string' && /^sb_publishable_[A-Za-z0-9_-]{8,512}$/u.test(config.publishableKey), 'Runtime must contain only the expected public publishable key.');
-  assert(config.uiMode === 'ai-social' && typeof config.phase9Messaging === 'boolean', 'Runtime must retain the two-module review configuration.');
+  assert(config.uiMode === 'full' && config.phase9Messaging === true, 'Runtime must retain the reviewed full ERP plus Phase9 Inbox configuration.');
   return {projectRef:REF, uiMode:config.uiMode, phase9Messaging:config.phase9Messaging};
 }
 
