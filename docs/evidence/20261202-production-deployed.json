@@ -1,0 +1,20 @@
+{
+  "checkedAt": "2026-12-02T07:45:40.103Z",
+  "status": "PASS",
+  "deploymentId": "EGTUTmCKtV8HJXzzXtoXZxgE381u",
+  "commit": "c007a8db4f84f776049d3689109f16f61b572008",
+  "environment": "Production",
+  "state": "Ready / Current",
+  "url": "https://erp.momoshop.mn/#ai-inbox",
+  "immutableOrigin": "https://momo-n6wc53uh8-momoshop1.vercel.app",
+  "previousRollbackDeploymentId": "9fiJYebhfB8ZwNAPWmQAqaxTv5WX",
+  "frontendOnly": true,
+  "databaseMigration": false,
+  "edgeFunctionDeployment": false,
+  "renderOrMetaConfigurationChanged": false,
+  "actualMetaSends": 0,
+  "paidResourceCreated": false,
+  "browserEvidence": "20261202-production-chrome-acceptance.json",
+  "httpEvidence": "20261202-production-ui-acceptance.json",
+  "fullLiveMessagingGo": "NO-GO; disconnected Page honestly shown"
+}

@@ -1,0 +1,84 @@
+{
+  "checkedAt": "2026-12-02T07:44:45.805Z",
+  "status": "PASS",
+  "scope": "Authenticated native Chrome production UI acceptance; live Facebook integration explicitly not claimed",
+  "testedUrl": "https://erp.momoshop.mn/#ai-inbox",
+  "commit": "c007a8db4f84f776049d3689109f16f61b572008",
+  "checks": [
+    {
+      "name": "Existing Admin session survives production reload",
+      "status": "PASS"
+    },
+    {
+      "name": "Initial route is Chat; exactly two active module labels and ten Soon menus visible",
+      "status": "PASS"
+    },
+    {
+      "name": "Soon menu blocks legacy route: Дашбоард",
+      "status": "PASS"
+    },
+    {
+      "name": "Soon menu blocks legacy route: Дугаар үүсгэх",
+      "status": "PASS"
+    },
+    {
+      "name": "Soon menu blocks legacy route: Захиалга үүсгэх",
+      "status": "PASS"
+    },
+    {
+      "name": "Soon menu blocks legacy route: Хүргэлт",
+      "status": "PASS"
+    },
+    {
+      "name": "Soon menu blocks legacy route: Бараа",
+      "status": "PASS"
+    },
+    {
+      "name": "Soon menu blocks legacy route: Агуулах",
+      "status": "PASS"
+    },
+    {
+      "name": "Soon menu blocks legacy route: Санхүү",
+      "status": "PASS"
+    },
+    {
+      "name": "Soon menu blocks legacy route: Тайлан",
+      "status": "PASS"
+    },
+    {
+      "name": "Soon menu blocks legacy route: Харилцагч",
+      "status": "PASS"
+    },
+    {
+      "name": "Soon menu blocks legacy route: Тохиргоо",
+      "status": "PASS"
+    },
+    {
+      "name": "Khoroolol Page selected with honest disconnected state; no fabricated chats",
+      "status": "PASS"
+    },
+    {
+      "name": "Grounded AI composer enabled; saved reply controls disabled before verified answer",
+      "status": "PASS"
+    },
+    {
+      "name": "Production natural catalog query completes honestly and restores inline save controls",
+      "status": "PASS"
+    }
+  ],
+  "counts": {
+    "pass": 15,
+    "fail": 0
+  },
+  "auth": "Existing user-owned Admin session; no credential copied",
+  "ai": "Normal requested catalog query persisted its normal thread/messages; no product data invented",
+  "presence": "Existing online actor may write its normal heartbeat timestamp",
+  "chat": "Khoroolol selectable; honest Meta disconnected state; no fabricated fixtures",
+  "actualMessengerSends": 0,
+  "actualCommentSends": 0,
+  "sendControlsChanged": false,
+  "productionDataDeleted": false,
+  "productionSyntheticFixturesCreated": false,
+  "logout": "Control preserved; actual signout tested on isolated local actors only to preserve production session",
+  "finalNativeFocusNotClaimed": true
+}

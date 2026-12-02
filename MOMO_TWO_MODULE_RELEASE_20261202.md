@@ -26,3 +26,13 @@ UI release нь зөвхөн өмнө зөвшөөрсөн frontend өөрчлө
 Concurrent feature commit9213d03-ийн Inbox filter/pagination/stale-response хамгаалалтыг дарж бичилгүй нэгтгэв. Branch concurrency-аас хамгаалж codex/two-module-chrome-20261202 тусдаа release branch ашиглав. Shared contract-ийн source өөрчлөлт repository-д хадгалагдах боловч Edge Function deploy хийхгүй.
 
 Preview6eLEme33NLy7Xf5z8jzyqFECjVtm / source59d9e5e нь Ready. Хэвийн Vercel browser build logs дээр ai-social + Phase9 review + legacyCatalogPublished:false батлагдсан; preview login shell нээгдсэн. Preview-д production credential болон synthetic sandbox login оруулаагүй. UI-only release gate PASS; бүрэн Messenger production GO гэсэн үг биш.
+
+## Бодит production үр дүн
+
+Production frontend commit c007a8db4f84f776049d3689109f16f61b572008 / deployment EGTUTmCKtV8HJXzzXtoXZxgE381u нь Ready / Current / Production. https://erp.momoshop.mn/#ai-inbox alias батлагдсан. HTTP13GET/12файл/6шалгалт PASS;11Git blob яг таарсан, runtime ai-social/Phase9review, legacy products.json404, Messenger/comment send localtransport0.
+
+Нэвтэрсэн Native Chrome дээр15production UI шалгалт PASS: reload дараах Admin session, defaultChat,10Soonцэсний toast/routeхориг, Хороолол Page сонголт ба honest disconnected төлөв, groundedAIcomposer болон naturalcatalogquery, inline savedreplycontrol. ProdLogout хийж user session алдуулаагүй; logout болон savedreply persistence нь owned local realAuth/database browser дээр батлагдсан. User native цонхоо өөр tab руу шилжүүлсэн тул finalfocus өөрчилсөн гэж тайлагнаагүй.
+
+Зөвхөн Vercel frontend productionд гарсан. Supabase migration/Authadmin/Edgeconfig, Render/Meta/providerflags, бодитMessenger/commentилгээлт, төлбөртэйшинэнөөц0; production өгөгдөл устгаагүй. Existing onlinepresence болон хүссэнAIquery нь хэвийн timestamp/transcript хадгалсан. Meta/Pageбодитчат холболт хүлээгдэж байна; нийт liveMessenger GO гэж тайлагнахгүй.
+
+Шинэ цэс болон AIажиллагааг туршихад хүний нэмэлт үйлдэл шаардлагагүй. Бодит чат холбох дараагийн аюулгүй алхам: verifiedbackup/rollback-ийн хүрээнд хуучин botauto-reply-г унтрааж шалгасны дараа userөөрийнMetaidentityconfirmation-ийг дуусгах. Энэ UI release тэрхамгаалалтыг өөрчлөөгүй.

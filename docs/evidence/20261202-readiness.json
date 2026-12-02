@@ -2,7 +2,7 @@
   "checkedAt": "2026-12-01T17:08:10.955Z",
   "productionProject": "lxjkkqypiwnnrjmnpick",
   "sandboxProject": "mmvmvweitrhlgqtjadaz",
-  "productionChanges": 0,
+  "productionChanges": 1,
   "paidActions": 0,
   "actualMetaSends": 0,
   "productionGo": "NO-GO",
@@ -30,10 +30,11 @@
       "evidence": "20261202-chrome-hosted.json"
     },
     "currentProductionStatic": {
-      "status": "NEEDS_UI_RELEASE",
-      "commit": "e80c48c184001c29e4b6d58ccec7ae8e55be5541",
-      "uiMode": "full",
-      "reason": "New main default conflicts with requested two-module mode; candidate default restored"
+      "status": "PASS",
+      "commit": "c007a8db4f84f776049d3689109f16f61b572008",
+      "files": 12,
+      "uiMode": "ai-social",
+      "evidence": "20261202-production-ui-acceptance.json"
     },
     "frontendBackupRestore": {
       "status": "PASS",
@@ -80,15 +81,11 @@
       "connectionStatus": "disconnected"
     },
     "productionAuthenticatedBrowser": {
-      "status": "PASS_LIMITED_CURRENT_UI",
-      "evidence": "20261202-chrome-before-release.json",
-      "role": "existing Admin",
-      "chatRoute": true,
-      "pageSelectable": true,
-      "naturalCatalogQuery": true,
-      "productionSend": false,
-      "normalAiPersistence": true,
-      "presenceCaveat": "Existing online presence heartbeat may write its normal timestamp"
+      "status": "PASS_UI",
+      "checks": 15,
+      "evidence": "20261202-production-chrome-acceptance.json",
+      "liveMessengerAcceptance": "NOT_RUN",
+      "actualSends": 0
     },
     "productionRuntimeProfile": {
       "status": "BLOCKED",
@@ -129,10 +126,12 @@
     "sendAndOrderFlags": false,
     "workerOrMetaControlsChanged": false,
     "productionMigrations": 0,
-    "productionAuthMutations": 0
+    "productionAuthMutations": 0,
+    "productionUiDeploymentCount": 1,
+    "productionDataDeleted": 0
   },
-  "nextHumanAction": "None for the UI release; Meta identity confirmation remains deferred until legacy automatic replies are safely disabled",
-  "updatedAt": "2026-12-02T07:37:23.227Z",
+  "nextHumanAction": "None for deployed ERP UI; live Messenger connection remains deferred pending safe legacy auto-reply shutdown and Meta confirmation",
+  "updatedAt": "2026-12-02T07:46:59.092Z",
   "preview": {
     "checkedAt": "2026-12-02T07:36:44.148Z",
     "status": "PASS",
@@ -151,14 +150,38 @@
     "authenticatedPreview": "NOT_RUN; no production credentials copied into preview",
     "authenticatedBrowser": "NOT_RUN; no production credentials copied into preview"
   },
-  "currentProductionCommit": "e80c48c184001c29e4b6d58ccec7ae8e55be5541",
+  "currentProductionCommit": "c007a8db4f84f776049d3689109f16f61b572008",
   "uiReleaseSafety": {
-    "status": "PASS_PENDING_PRODUCTION",
+    "status": "PASS_DEPLOYED_AND_VERIFIED",
     "scope": "Existing public frontend only; two modules and inline saved reply title; no DB/Auth/Edge/Meta/Render control changes",
     "fullMessagingGo": "NO-GO",
     "sendAndAutoReplyNotEnabled": true,
-    "reason": "UI-only review release explicitly supports honest disconnected Page; PHASE9_USER_ENABLED and provider send remain disabled"
+    "reason": "UI-only review release explicitly supports honest disconnected Page; PHASE9_USER_ENABLED and provider send remain disabled",
+    "chromeChecks": 15,
+    "staticChecks": 6
   },
   "releaseBranch": "codex/two-module-chrome-20261202",
-  "concurrentChangesPreserved": "9213d0383e6881dc9b865ac17f3dfdede76ff401"
+  "concurrentChangesPreserved": "9213d0383e6881dc9b865ac17f3dfdede76ff401",
+  "productionGoScope": "Full live Messenger integration; UI release tracked separately",
+  "productionChangeScope": "Vercel frontend deployment only",
+  "deployment": {
+    "checkedAt": "2026-12-02T07:45:40.103Z",
+    "status": "PASS",
+    "deploymentId": "EGTUTmCKtV8HJXzzXtoXZxgE381u",
+    "commit": "c007a8db4f84f776049d3689109f16f61b572008",
+    "environment": "Production",
+    "state": "Ready / Current",
+    "url": "https://erp.momoshop.mn/#ai-inbox",
+    "immutableOrigin": "https://momo-n6wc53uh8-momoshop1.vercel.app",
+    "previousRollbackDeploymentId": "9fiJYebhfB8ZwNAPWmQAqaxTv5WX",
+    "frontendOnly": true,
+    "databaseMigration": false,
+    "edgeFunctionDeployment": false,
+    "renderOrMetaConfigurationChanged": false,
+    "actualMetaSends": 0,
+    "paidResourceCreated": false,
+    "browserEvidence": "20261202-production-chrome-acceptance.json",
+    "httpEvidence": "20261202-production-ui-acceptance.json",
+    "fullLiveMessagingGo": "NO-GO; disconnected Page honestly shown"
+  }
 }
