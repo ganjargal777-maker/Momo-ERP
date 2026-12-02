@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "scope": "CUA_REAL_BROWSER_LOCAL_SYNTHETIC_MOCK",
+  "status": "PASS",
+  "syntheticOnly": true,
+  "backendMocks": true,
+  "actualAuthVerified": false,
+  "hostedProductionVerified": false,
+  "productionWrites": 0,
+  "metaSends": 0,
+  "fixtureStopped": true,
+  "checks": [
+    {"name": "Visible SYNTHETIC MOCK banner identifies no real Facebook, Supabase, order or send connection", "status": "PASS"},
+    {"name": "Existing Social Inbox selects synthetic Page A and opens its conversation", "status": "PASS"},
+    {"name": "Reply suggestion creates an unsent draft", "status": "PASS"},
+    {"name": "Employee edits text and explicitly approves revision 3", "status": "PASS"},
+    {"name": "Stored order intent displays synthetic facts as unverified with creation/linking disabled", "status": "PASS"},
+    {"name": "Page B clears Page A draft and intent; returning to Page A restores only its approval", "status": "PASS"},
+    {"name": "Send remains disabled before and after approval and Page switches", "status": "PASS"},
+    {"name": "Assistant explicitly reports no verified product facts and does not invent price or stock", "status": "PASS"}
+  ],
+  "counts": {"pass": 8, "fail": 0, "skipped": 0}
+}

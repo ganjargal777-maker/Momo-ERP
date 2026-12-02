@@ -56,6 +56,11 @@
       else if(body.action==='list')data={items:[context],nextCursor:null,mock:true};
       else if(body.action==='detail')data=context;
       else if(body.action==='history')data={items:context.messages,nextAfter:null,mock:true};
+      else if(body.action==='order_intents'){
+        if(body.resource!=='messenger'||body.id!==context.id)throw new Error('Mock Messenger харилцаа сонгоно уу.');
+        data={items:[{id:'mock-order-intent-'+page.id,conversationId:context.id,version:1,state:'unverified',erpOrderId:null,
+          details:{product:'SYNTHETIC — гутал хадгалах хайрцаг',quantity:2,phone:'00000000',address:'SYNTHETIC — бодит хүргэлтийн хаяг биш'}}],canCreateOrder:false,canLinkOrder:false,mock:true};
+      }
       else if(body.action==='suggest'){data={id:'mock-reply-'+crypto.randomUUID(),conversationId:context.id,pageId:page.external_page_id,channel:body.resource,basisId:context.basisId,text:'Зохиомол хариу: ажилтан шалгана.',state:'draft',version:1,source:'mock-rules-v1',model:null,mock:true};context.replies.push(data);this.replies.set(replyKey(data.id),data);}
       else if(body.action==='reply'){data=this.replies.get(replyKey(body.id));if(data?.state==='queued'){data.state='sent';data.remoteId='mock-remote-only';data.version++;}}
       else if(body.action==='update'){Object.assign(context,body.patch);context.version++;delete context.expectedVersion;data=context;}
@@ -196,6 +201,28 @@
     document.querySelector('#customer').innerHTML='<h3>'+esc(context.participant?.name||context.author?.name||context.participant?.id||context.id)+'</h3><p>Page: '+esc(page?.name)+'</p><p>Төрөл: '+esc(selectedResource)+'</p><p>ERP баг: '+esc(state.teams.find(t=>t.id===assignment?.team_id)?.name||'-')+'</p><p>ERP ажилтан: '+esc(profileName(assignment?.assignee_id))+'</p>';
     thread.innerHTML='<div class="thread-messages"></div><button id="history-more" class="btn secondary" '+(context.historyTruncated?'':'hidden')+'>Өмнөх history ачаалах</button><div class="reply-editor"><p>'+(isMock?'MOCK — зохиомол fixture; бодит илгээлт биш.':'Ажилтан хянаж баталсны дараа илгээнэ.')+'</p><select id="agent"><option value="">Page багийн ажилтан сонгох</option>'+targets.map(target=>'<option value="'+esc(target.key)+'">'+esc(target.team.name)+' · '+esc(target.agent.name)+' · '+target.agent.load+'</option>').join('')+'</select><button id="smart-assign" class="btn secondary">Smart хуваарилалт үүсгэх</button><button id="assign" class="btn secondary">ERP оноох/шилжүүлэх</button><small>'+(assignment?'Сонгосон Page-ийн баг/ажилтан; эрхийг сервер дахин шалгана.':'Гар оноолтын өмнө Smart хуваарилалт үүсгэнэ. Smart сонгосон ажилтныг шилжүүлэхэд тусдаа эрх шаардлагатай.')+'</small><button id="claim" class="btn secondary">ERP харилцааг авах</button><button id="resolve" class="btn secondary">ERP хуваарилалт шийдвэрлэх</button><button id="close-context" class="btn secondary">Ботын харилцааг хаах</button><textarea maxlength="2000" placeholder="Хариултын draft"></textarea><div><button id="suggest" class="btn secondary">Хариуны санал</button><button id="approve" class="btn secondary">Засварыг хадгалж батлах</button><button id="knowledge" class="btn secondary">Knowledge-д хадгалах</button><button id="send" class="btn primary">'+(isMock?'Mock queue турших':'Илгээх')+'</button><button id="reply-refresh" class="btn secondary">Илгээлтийн төлөв шалгах</button></div><small id="rstate"></small></div>';
     const textarea=thread.querySelector('textarea'),status=thread.querySelector('#rstate');
+    if(window.__NEXERP_CONFIG__?.phase9Messaging===true&&selectedResource==='messenger'){
+      const panel=document.createElement('section');panel.setAttribute('class','order-intent-panel');
+      panel.innerHTML='<h4>Чатаас ялгасан захиалгын мэдээлэл</h4><button id="order-intent-refresh" class="btn secondary">Хадгалсан мэдээллийг шалгах</button><div id="order-intent-details">Мэдээлэл шалгаагүй.</div><small>Баталгаажаагүй чатны мэдээлэл. ERP захиалга үүсгэх болон холбох ажиллагаа энэ хувилбарт идэвхгүй.</small>';
+      thread.appendChild(panel);
+      const refresh=panel.querySelector('#order-intent-refresh'),details=panel.querySelector('#order-intent-details');
+      const readable=()=>aiContextCurrent()&&auth.can('social_inbox.read')&&state.flags?.social_inbox_ui===true;
+      refresh.onclick=async()=>{
+        if(refresh.disabled)return;
+        if(!readable()){refresh.disabled=true;details.textContent='Нэвтрэлт эсвэл унших эрх өөрчлөгдсөн. Дахин нэвтэрнэ үү.';return;}
+        refresh.disabled=true;details.textContent='Хадгалсан мэдээллийг шалгаж байна…';
+        try{
+          const response=await inbox.request('order_intents',{id:context.id});if(!current())return;
+          if(!readable()){details.textContent='Нэвтрэлт эсвэл унших эрх өөрчлөгдсөн. Дахин нэвтэрнэ үү.';return;}
+          const intent=response.data.items?.[0];
+          if(!intent){details.textContent='Энэ харилцаанд хадгалсан захиалгын мэдээлэл алга.';return;}
+          if(intent.conversationId!==context.id)throw new Error('Захиалгын мэдээллийн харилцаа зөрсөн.');
+          const fields=[['product','Бараа'],['quantity','Тоо'],['phone','Утас'],['address','Хаяг']];
+          details.innerHTML=fields.map(([key,label])=>'<p>'+label+': '+esc(intent.details?.[key]??'Тодорхойгүй')+'</p>').join('')+'<p>Төлөв: '+esc(intent.state==='linked'?'ERP захиалгатай холбогдсон':'Ажилтан шалгах шаардлагатай')+' · v'+esc(intent.version)+'</p>'+(intent.erpOrderId?'<p>ERP захиалгын ID: '+esc(intent.erpOrderId)+'</p>':'');
+        }catch(error){if(current()){details.textContent='Хадгалсан мэдээллийг уншиж чадсангүй.';showError(error);}}
+        finally{if(current())refresh.disabled=!readable();}
+      };
+    }
     textarea.value=draft?.text||'';
     function renderMessages(){thread.querySelector('.thread-messages').innerHTML=selectedResource==='comment'?'<div class="thread-message">'+esc(context.text)+'</div>':[...messages.values()].sort((a,b)=>(a.seq||0)-(b.seq||0)).map(message=>'<div class="thread-message"><small>'+esc(message.direction)+' · '+esc(message.delivery||'')+'</small><p>'+esc(message.text)+'</p></div>').join('');}
     function controls(){

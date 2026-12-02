@@ -366,3 +366,22 @@ test('Phase9 revoked-session failures preserve safe structured error details', a
   const fixture = phase9Fixture({ respond: () => ({ data: null, error: { context: new Response(JSON.stringify({ ok: false, error: { code: 'session_revoked', outcomeUnknown: false }, requestId: 'synthetic-request' }), { status: 403 }) } }) });
   await assert.rejects(fixture.service.invokeSocial({ pageId: PAGE_A, action: 'list' }), error => error.code === 'session_revoked' && error.status === 403 && error.requestId === 'synthetic-request' && error.outcomeUnknown === false);
 });
+
+test('Phase9 persisted order intents use employee JWT, exact selected conversation and an allowlisted read-only projection', async () => {
+  const item = { id: PRODUCT, conversation_id: PAGE_B, namespace_id: 'private-binding', version: 2,
+    state: 'unverified', erp_order_id: null, details: { product: 'Synthetic box', quantity: 2, phone: '00000000', address: 'Synthetic address', secretField: 'never-render' } };
+  const fixture = phase9Fixture({ respond: () => ({ error: null, data: { ok: true, binding: { erpPageId: PAGE_A, pageId: '12345' }, data: { items: [item] } } }) });
+  const result = await fixture.service.invokeSocial({ pageId: PAGE_A, resource: 'messenger', action: 'order_intents', id: PAGE_B, filters: { conversationId: PRODUCT } });
+  assert.deepEqual(fixture.calls[0], { name: 'social-integration-phase9', body: { pageId: PAGE_A, operation: 'order_intents', args: { conversationId: PAGE_B } } });
+  assert.deepEqual(plain(result.data), { items: [{ id: PRODUCT, conversationId: PAGE_B, version: 2, state: 'unverified', erpOrderId: null,
+    details: { product: 'Synthetic box', quantity: 2, phone: '00000000', address: 'Synthetic address' } }], canCreateOrder: false, canLinkOrder: false });
+  for (const body of [{ resource: 'comment', id: PAGE_B }, { resource: 'messenger', id: 'provider-thread-id' }]) {
+    await assert.rejects(fixture.service.invokeSocial({ pageId: PAGE_A, action: 'order_intents', ...body }), { code: 'conversation_required' });
+  }
+  assert.equal(fixture.calls.length, 1);
+  for (const changed of [{ conversation_id: PRODUCT }, { state: 'linked' }, { version: 0 }, { erp_order_id: PRODUCT }]) {
+    Object.assign(item, changed);
+    await assert.rejects(fixture.service.invokeSocial({ pageId: PAGE_A, action: 'order_intents', id: PAGE_B }), { code: 'order_intent_mismatch' });
+    Object.assign(item, { conversation_id: PAGE_B, version: 2, state: 'unverified', erp_order_id: null });
+  }
+});

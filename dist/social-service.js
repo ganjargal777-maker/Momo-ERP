@@ -70,6 +70,11 @@
         case 'history': operation = 'messages'; args = { ...(body.filters || {}), conversationId: body.id }; break;
         case 'reply': operation = 'reply'; args = { replyId: body.id }; unwrap = 'reply'; break;
         case 'settings': operation = 'settings'; break;
+        case 'order_intents':
+          if (!uuid.test(body.id || '') || channel !== 'messenger') {
+            throw Object.assign(new Error('Messenger харилцаа сонгоно уу.'), { code: 'conversation_required', status: 400 });
+          }
+          operation = 'order_intents'; args = { conversationId: body.id }; break;
         case 'suggest': operation = 'suggest'; args = { conversationId: body.id, ...(body.basisId ? { basisId: body.basisId } : {}) }; unwrap = 'reply'; break;
         case 'edit': operation = 'edit'; args = { replyId: body.reply?.id, expectedVersion: body.reply?.version, text: body.reply?.text }; unwrap = 'reply'; break;
         case 'approve': operation = 'approve'; args = { replyId: body.reply?.id, expectedVersion: body.reply?.version }; unwrap = 'reply'; break;
@@ -103,6 +108,23 @@
       }
       let data = unwrap ? envelope.data?.[unwrap] : envelope.data;
       if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('Phase9 response бүтэц буруу байна.');
+      if (body.action === 'order_intents') {
+        if (!Array.isArray(data.items) || data.items.length > 1 || data.items.some(item =>
+          !item || !uuid.test(item.id || '') || item.conversation_id !== body.id ||
+          !Number.isSafeInteger(item.version) || item.version < 1 || !['unverified', 'linked'].includes(item.state) ||
+          !item.details || typeof item.details !== 'object' || Array.isArray(item.details) ||
+          (item.erp_order_id !== null && !uuid.test(item.erp_order_id || '')) ||
+          (item.state === 'linked') !== (item.erp_order_id !== null))) {
+          throw Object.assign(new Error('Захиалгын мэдээллийн харилцаа эсвэл бүтэц зөрсөн.'), { code: 'order_intent_mismatch' });
+        }
+        // Allowlisted projection only. Namespace/actor choices stay on the server;
+        // extracted chat facts are unverified and never become an order payload.
+        data = { items: data.items.map(item => ({ id: item.id, conversationId: item.conversation_id,
+          version: item.version, state: item.state, erpOrderId: item.erp_order_id,
+          details: Object.fromEntries(['product', 'quantity', 'phone', 'address'].filter(key =>
+            ['string', 'number'].includes(typeof item.details[key])).map(key => [key, item.details[key]])) })),
+          canCreateOrder: false, canLinkOrder: false };
+      }
       const sandbox = origin === 'https://mmvmvweitrhlgqtjadaz.supabase.co';
       if (body.action === 'capabilities') data = { ...data, sending: false, commentSending: false, reviewOnly: true, sandbox };
       return { ok: true, data, meta: { ...envelope.meta, mode: envelope.meta?.mode || data.mode || (sandbox ? 'sandbox' : 'review'),

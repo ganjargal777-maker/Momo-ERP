@@ -83,6 +83,87 @@ async function app({feature=true,online=false,assignment=false,permissions=null,
 }
 
 const filterAssignment=(externalId,assigneeId,teamId='team-a')=>({id:'assignment-'+externalId,page_id:PAGE_A,external_conversation_id:externalId,team_id:teamId,assignee_id:assigneeId,version:1});
+
+test('Phase9 order-intent panel explicitly reads persisted selected-thread facts and cannot create or send orders',async()=>{
+  const fixture=await app({phase9Messaging:true,hostname:'localhost',configure:workspace=>workspace.pages.forEach(page=>{page.connection_status='connected';}),socialHook:body=>body.action==='order_intents'?{ok:true,data:{items:[{id:'intent-1',conversationId:body.id,state:'unverified',version:1,erpOrderId:null,details:{product:'<script>unsafe</script>',quantity:2,phone:'00000000'}}]},meta:{pageId:body.pageId}}:undefined});
+  const {document,calls}=fixture;
+  await document.querySelector('#fp').onchange({target:{value:PAGE_A}});
+  await document.querySelectorAll('[data-context-id]')[0].onclick();
+  assert.equal(calls.some(call=>call.action==='order_intents'),false);
+  assert.match(document.querySelector('#thread').querySelector('.order-intent-panel').innerHTML,/ERP захиалга үүсгэх болон холбох ажиллагаа энэ хувилбарт идэвхгүй/);
+  await document.querySelector('#order-intent-refresh').onclick();
+  assert.equal(calls.at(-1).action,'order_intents');assert.equal(calls.at(-1).id,'same-context');assert.equal(calls.at(-1).pageId,PAGE_A);
+  const html=document.querySelector('#order-intent-details').innerHTML;
+  assert.match(html,/&lt;script&gt;unsafe&lt;\/script&gt;/);assert.doesNotMatch(html,/<script>/);assert.match(html,/Тоо: 2/);assert.match(html,/Хаяг: Тодорхойгүй/);
+  assert.equal(document.querySelector('#send').disabled,true);
+  assert.equal(calls.some(call=>['send','link_order','create_order'].includes(call.action)),false);
+  await document.querySelector('#fr').onchange({target:{value:'comment'}});
+  await document.querySelectorAll('[data-context-id]')[0].onclick();
+  assert.equal(document.querySelector('#order-intent-refresh'),null);
+});
+
+test('Delayed order-intent response cannot leak across selected Pages; read failure stays explicit',async()=>{
+  const delayed=inboxDeferred();let fail=false;
+  const fixture=await app({phase9Messaging:true,hostname:'localhost',configure:workspace=>workspace.pages.forEach(page=>{page.connection_status='connected';}),socialHook:async body=>{
+    if(body.action!=='order_intents')return;
+    if(fail)throw new Error('permission_denied');
+    return delayed.promise;
+  }});
+  const {document}=fixture;
+  await document.querySelector('#fp').onchange({target:{value:PAGE_A}});
+  await document.querySelectorAll('[data-context-id]')[0].onclick();
+  const pending=document.querySelector('#order-intent-refresh').onclick();
+  await document.querySelector('#fp').onchange({target:{value:PAGE_B}});
+  await document.querySelectorAll('[data-context-id]')[0].onclick();
+  delayed.resolve({ok:true,data:{items:[{conversationId:'same-context',details:{phone:'PRIVATE_OLD_PAGE'}}]},meta:{pageId:PAGE_A}});await pending;
+  assert.doesNotMatch(document.querySelector('#order-intent-details').innerHTML,/PRIVATE_OLD_PAGE/);
+  fail=true;await document.querySelector('#order-intent-refresh').onclick();
+  assert.equal(document.querySelector('#order-intent-details').textContent,'Хадгалсан мэдээллийг уншиж чадсангүй.');
+  assert.equal(document.querySelector('#order-intent-refresh').disabled,false);
+});
+
+test('Revoked employee or replaced actor cannot render an in-flight order intent or request it again',async()=>{
+  for(const revoke of['actor','permission']){
+    const delayed=inboxDeferred(),grants=['social_inbox.read'];
+    const fixture=await app({phase9Messaging:true,hostname:'localhost',permissions:grants,socialHook:body=>body.action==='order_intents'?delayed.promise:undefined});
+    const {document,calls}=fixture;
+    await document.querySelector('#fp').onchange({target:{value:PAGE_A}});
+    await document.querySelectorAll('[data-context-id]')[0].onclick();
+    const pending=document.querySelector('#order-intent-refresh').onclick();
+    if(revoke==='actor')fixture.replaceAuth({...fixture.auth,profile:{...fixture.auth.profile,id:'new-actor'}});else grants.length=0;
+    delayed.resolve({ok:true,data:{items:[{conversationId:'same-context',details:{phone:'PRIVATE_PREVIOUS_ACTOR'}}]},meta:{pageId:PAGE_A}});await pending;
+    assert.doesNotMatch(document.querySelector('#order-intent-details').innerHTML,/PRIVATE_PREVIOUS_ACTOR/);
+    assert.match(document.querySelector('#order-intent-details').textContent,/эрх өөрчлөгдсөн/);
+    assert.equal(document.querySelector('#order-intent-refresh').disabled,true);
+    const count=calls.length;await document.querySelector('#order-intent-refresh').onclick();assert.equal(calls.length,count);
+  }
+});
+
+test('existing local-only MockService supports unverified order review without authenticated transport, real orders or send',async()=>{
+  const fixture=await app({localMock:true,phase9Messaging:true,uiMode:'ai-social'}),{document}=fixture;
+  await document.querySelector('#fp').onchange({target:{value:PAGE_A}});
+  await document.querySelectorAll('[data-context-id]')[0].onclick();
+  await document.querySelector('#order-intent-refresh').onclick();
+  const details=document.querySelector('#order-intent-details').innerHTML;
+  assert.match(details,/SYNTHETIC/);assert.match(details,/00000000/);assert.match(details,/Ажилтан шалгах шаардлагатай/);
+  assert.doesNotMatch(details,/ERP захиалгын ID/);
+  await document.querySelector('#suggest').onclick();
+  const area=document.querySelector('#thread').querySelector('textarea');area.value='SYNTHETIC — ажилтны засварласан хариулт';area.oninput();
+  await document.querySelector('#approve').onclick();assert.match(document.querySelector('#rstate').textContent,/approved/);
+  assert.equal(document.querySelector('#send').disabled,true);await document.querySelector('#send').onclick();
+  assert.doesNotMatch(document.querySelector('#rstate').textContent,/sent|queued/);
+  assert.equal(document.querySelector('#create-order'),null);assert.equal(document.querySelector('#link-order'),null);
+  assert.equal(fixture.calls.length,0,'Local fixture never invokes the authenticated service');
+});
+
+test('socialMock query on the production hostname cannot select local mock data or order intents',async()=>{
+  const fixture=await app({localMock:true,hostname:'erp.momoshop.mn',phase9Messaging:true,uiMode:'ai-social'});
+  await fixture.document.querySelector('#fp').onchange({target:{value:PAGE_A}});
+  assert.equal(fixture.calls.length,1);assert.equal(fixture.calls[0].action,'capabilities');
+  assert.equal(fixture.document.querySelectorAll('[data-context-id]').length,0);
+  assert.equal(fixture.document.querySelector('#order-intent-refresh'),null);
+  assert.doesNotMatch(fixture.document.querySelector('#social-pane').innerHTML,/SYNTHETIC — гутал/);
+});
 const filterItem=(id,text='Synthetic inbox row',status='review')=>({id,pageId:'12345',channel:'messenger',participant:{id},text,status,paused:false,replyAllowed:true,version:1,basisId:'basis-'+id,messages:[],replies:[]});
 const filterEnvelope=(items,nextCursor=null)=>({ok:true,data:{items,nextCursor},meta:{mode:'live',pageId:PAGE_A,externalPageId:'12345'}});
 function configureInboxFilters(workspace,assignments=[]){
