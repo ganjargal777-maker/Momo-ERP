@@ -13,7 +13,7 @@ import { pathToFileURL } from 'node:url';
 const ROOT = resolve(import.meta.dirname, '..');
 const ORIGIN = 'https://erp.momoshop.mn';
 const REF = 'lxjkkqypiwnnrjmnpick';
-const PUBLIC_FILES = Object.freeze(['index.html', 'styles.css', 'app.js', 'auth.js', 'navigation-policy.js',
+const PUBLIC_FILES = Object.freeze(['index.html', 'about.html', 'styles.css', 'app.js', 'auth.js', 'navigation-policy.js',
   'core-service.js', 'core-ui.js', 'social-service.js', 'social.js', 'favicon.svg', 'runtime-config.js']);
 const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
 function assert(condition, message) { if (!condition) throw new Error(message); }
