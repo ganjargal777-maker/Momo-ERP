@@ -40,3 +40,27 @@ No production deployment, migration, Page state or send/order flag was changed
 by this ERP feature branch. Existing production commit remains `c007a8d`.
 
 Evidence: `docs/evidence/20261202-messenger-review-browser.json`.
+
+## Application backup validation
+
+The existing protected December 2 dump contains all 62 application tables,
+including private receipt/queue/audit schemas, despite the historical filename
+`public_data.sql`. The validator now checks all those row counts, 95 application
+functions, private RLS, table ACLs and function ACLs on transaction rollback and
+custom archive restore. Actual isolated PostgreSQL17 revalidation passed; no new
+production export or mutation was made. A separate Auth restore checked 26 data
+tables/49 rows and the profile identity links.
+
+Final complete ERP regression with the fresh isolated PostgreSQL15 cluster:
+**311 PASS, 0 FAIL, 2 SKIPPED**. The standalone compatibility entry was skipped
+without `LOCAL_DB_URL`; those six cases ran inside the fresh cluster. The
+own-assigned-only policy remains outside the owner's selected current contract.
+
+The new coverage parser is inert without an explicit protected directory and
+prints only inventory/counts. No dump records or credentials enter Git. See
+`docs/evidence/20261202-backup-coverage.json` for hashes and actual restore checks.
+
+The six original files are not proven to share one atomic snapshot. Auth managed
+migration history, provider configuration and Render's old SQLite disk are
+separate recovery concerns; these results do not establish a complete hosted
+project backup or authorize production rollout.

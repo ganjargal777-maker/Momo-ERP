@@ -1,5 +1,6 @@
-// Restores the read-only production logical backup into an isolated, disposable
-// PostgreSQL 15 container. Production credentials and Auth rows are never loaded.
+// Restores the protected application logical backup into an isolated, disposable
+// PostgreSQL 17 container. Optional Auth rows stay in a separate local database;
+// production connection credentials are never loaded or used.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
@@ -7,6 +8,7 @@ import { tmpdir } from 'node:os';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { LOCAL_PG17_IMAGE_TAG, startDockerPostgres15 } from './local-social-docker.mjs';
+import { APPLICATION_BACKUP_SCHEMAS, inspectApplicationBackup, copyRowCounts } from './audit-backup-coverage.mjs';
 
 const root = resolve(join(dirname(fileURLToPath(import.meta.url)), '..'));
 const backupDir = resolve(process.env.MOMO_PRODUCTION_BACKUP_DIR || '');
@@ -83,7 +85,12 @@ function parseMigrationVersions(sql) {
 
 const publicData = readFileSync(files['public_data.sql'], 'utf8');
 const parsed = parseCopySections(publicData);
+// The filename is historical: the dump must also include the private receipt,
+// namespace, queue and audit tables, including explicit zero-row COPY sections.
+const applicationBackup = inspectApplicationBackup({schemaSql:readFileSync(files['schema.sql'],'utf8'),dataSql:publicData});
 const parsedAuth = validateAuthBackup ? parseCopySections(readFileSync(files['auth_data.sql'], 'utf8'), 'auth') : null;
+const authMigrationHistoryDataIncluded = validateAuthBackup
+  ? copyRowCounts(readFileSync(files['auth_data.sql'], 'utf8')).has('auth.schema_migrations') : false;
 const historyVersions = parseMigrationVersions(readFileSync(files['history_data.sql'], 'utf8'));
 const temp = mkdtempSync(join(tmpdir(), 'momo-production-restore-'));
 const sanitized = {};
@@ -130,12 +137,19 @@ try {
   const countSchema = (database, schema, table) => Number(psql(database,
     'select count(*) from "' + schema + '"."' + table + '"'));
   const count = (database, table) => countSchema(database, 'public', table);
+  const applicationScope = APPLICATION_BACKUP_SCHEMAS.map(name => "'" + name + "'").join(',');
+  const assertApplicationRows = database => {
+    for (const [qualified, expected] of applicationBackup.counts) {
+      const [schema, table] = qualified.split('.');
+      assert.equal(countSchema(database,schema,table),expected,'restored application row count mismatch for '+qualified);
+    }
+  };
   const catalogSnapshot = database => JSON.parse(psql(database, `
     select json_build_object(
-      'tables',(select coalesce(json_agg(x order by x), '[]') from (select c.relname||':'||c.relrowsecurity::text x from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and c.relkind in ('r','p')) q),
-      'columns',(select coalesce(json_agg(x order by x), '[]') from (select table_name||'.'||column_name||':'||data_type||':'||is_nullable x from information_schema.columns where table_schema='public') q),
-      'functions',(select coalesce(json_agg(x order by x), '[]') from (select p.proname||'('||pg_get_function_identity_arguments(p.oid)||'):'||md5(pg_get_functiondef(p.oid)) x from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public') q),
-      'policies',(select coalesce(json_agg(x order by x), '[]') from (select tablename||':'||policyname||':'||cmd x from pg_policies where schemaname='public') q)
+      'tables',(select coalesce(json_agg(x order by x), '[]') from (select n.nspname||'.'||c.relname||':'||c.relrowsecurity::text||':'||coalesce(c.relacl::text,'') x from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname in (${applicationScope}) and c.relkind in ('r','p')) q),
+      'columns',(select coalesce(json_agg(x order by x), '[]') from (select table_schema||'.'||table_name||'.'||column_name||':'||data_type||':'||is_nullable x from information_schema.columns where table_schema in (${applicationScope})) q),
+      'functions',(select coalesce(json_agg(x order by x), '[]') from (select n.nspname||'.'||p.proname||'('||pg_get_function_identity_arguments(p.oid)||'):'||md5(pg_get_functiondef(p.oid))||':'||coalesce(p.proacl::text,'') x from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname in (${applicationScope})) q),
+      'policies',(select coalesce(json_agg(x order by x), '[]') from (select schemaname||'.'||tablename||':'||policyname||':'||cmd x from pg_policies where schemaname in (${applicationScope})) q)
     )`));
 
   try {
@@ -164,6 +178,11 @@ try {
     psqlFile('postgres', sanitized['history_data.sql']);
 
     for (const [table, expected] of parsed.counts) assert.equal(count('postgres', table), expected, 'restored row count mismatch for ' + table);
+    assertApplicationRows('postgres');
+    for (const schema of APPLICATION_BACKUP_SCHEMAS) {
+      assert.equal(Number(psql('postgres', `select count(*) from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='${schema}' and c.relkind in ('r','p')`)),applicationBackup.tablesBySchema[schema],'restored application table coverage mismatch for '+schema);
+      assert.equal(Number(psql('postgres', `select count(*) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='${schema}'`)),applicationBackup.functionCounts[schema],'restored application function coverage mismatch for '+schema);
+    }
     assert.equal(Number(psql('postgres', 'select count(*) from supabase_migrations.schema_migrations')), historyVersions.size, 'production migration history restore mismatch');
     assert.equal(Number(psql('postgres', 'select count(*) from public.profiles p left join auth.users u on u.id=p.id where u.id is null')), 0, 'profile/Auth identity integrity mismatch');
 
@@ -197,6 +216,7 @@ try {
     psqlFile('postgres', rollbackSql);
     assert.deepEqual(catalogSnapshot('postgres'), baseline, 'pending migration transaction did not roll back cleanly');
     for (const [table, expected] of parsed.counts) assert.equal(count('postgres', table), expected, 'rollback changed restored data in ' + table);
+    assertApplicationRows('postgres');
 
     for (let i = 0; i < migrations.length; i++) {
       psqlFile('postgres', migrations[i].path, '--single-transaction');
@@ -211,6 +231,10 @@ try {
     assert.equal(Number(psql('postgres', `select count(*) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.prosecdef and has_function_privilege('anon',p.oid,'EXECUTE')`)), 0, 'anonymous role can execute a SECURITY DEFINER function');
     assert.equal(Number(psql('postgres', `select count(*) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname in ('handle_new_auth_user','protect_profile_security_fields','rls_auto_enable') and has_function_privilege('authenticated',p.oid,'EXECUTE')`)), 0, 'trigger/event helpers remain directly executable');
     for (const table of preservedBusinessTables) assert.equal(count('postgres', table), parsed.counts.get(table), 'migration changed restored production rows in ' + table);
+    for (const [qualified, expected] of applicationBackup.counts) if (!qualified.startsWith('public.')) {
+      const [schema, table] = qualified.split('.');
+      assert.equal(countSchema('postgres',schema,table),expected,'migration changed private application rows in '+qualified);
+    }
     assert.ok(count('postgres', 'permissions') >= parsed.counts.get('permissions'), 'permission migration removed existing permission rows');
     assert.ok(count('postgres', 'role_permissions') >= parsed.counts.get('role_permissions'), 'permission migration removed existing role grants');
     if (socialBootstrapPending) {
@@ -231,12 +255,21 @@ try {
     assert.deepEqual(catalogSnapshot('rollback_fixture'), baseline, 'pre-migration rollback backup catalog mismatch');
     assert.equal(Number(psql('rollback_fixture', 'select count(*) from supabase_migrations.schema_migrations')), historyVersions.size, 'rollback backup migration history mismatch');
     for (const [table, expected] of parsed.counts) assert.equal(count('rollback_fixture', table), expected, 'rollback backup row mismatch for ' + table);
+    assertApplicationRows('rollback_fixture');
 
     const evidence = {
       status: 'PASS', database: 'isolated-local-postgresql17.6.1.166', productionWrites: 0,
       authRowsCopied: restoredAuthRows, authTablesRestored: restoredAuthTables,
       syntheticAuthStubs: parsed.profileIds.length,
       restoredPublicTables: parsed.counts.size, restoredMigrationCount: historyVersions.size,
+      restoredApplicationTables: applicationBackup.counts.size,
+      applicationTablesBySchema: applicationBackup.tablesBySchema,
+      applicationRowsBySchema: applicationBackup.rowsBySchema,
+      applicationFunctionsBySchema: applicationBackup.functionCounts,
+      privateSchemaRowsAndRollbackVerified: true,
+      backupScope: 'application_schemas_plus_separate_auth_and_migration_history',
+      authMigrationHistoryDataIncluded,
+      singleConsistentSnapshotVerified: false, storageObjectsRestored: false,
       pendingMigrationsRollbackRehearsed: migrations.length, pendingMigrationsApplied: migrations.length,
       preservedBusinessTables: preservedBusinessTables.length,
       rollbackDatabaseRestored: true,

@@ -1,0 +1,49 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-12-02",
+  "timezone": "Asia/Ulaanbaatar",
+  "projectRef": "lxjkkqypiwnnrjmnpick",
+  "scope": "existing_protected_application_backup_private_schema_revalidation",
+  "productionWrites": 0,
+  "newProductionExports": 0,
+  "credentialsChanged": 0,
+  "productionDataPrinted": false,
+  "backupLabelCorrection": "public_data.sql also includes application private-schema COPY sections; this is not a complete Supabase project or single-point database backup",
+  "checks": [
+    {"name":"Dump metadata and complete application COPY coverage", "status":"PASS"},
+    {"name":"Private-schema missing/truncated/duplicate COPY regression", "status":"PASS", "tests":5},
+    {"name":"All application table row counts restored in isolated PostgreSQL 17.6.1.166", "status":"PASS", "tables":62},
+    {"name":"Application function coverage including private helper functions", "status":"PASS", "functions":95},
+    {"name":"Separate Auth restore and profile identity crosscheck", "status":"PASS", "dataTables":26, "rows":49, "syntheticPublicAuthStubs":4},
+    {"name":"ERP migration history restore", "status":"PASS", "migrations":30},
+    {"name":"Two reviewed pending migrations transaction rollback and apply", "status":"PASS"},
+    {"name":"Custom archive rollback restore, all application row counts and private catalog/RLS/table ACL/function ACL comparison", "status":"PASS"},
+    {"name":"Full ERP regression including fresh isolated PostgreSQL15.20 and the legacy six-case compatibility suite", "status":"PASS", "passed":311, "failed":0, "skipped":2, "skipReasons":["Standalone compatibility entry requires LOCAL_DB_URL; its six cases passed inside the new local cluster", "Own-assigned-only policy is outside the currently authorized contract"]},
+    {"name":"Single consistent snapshot across the six independently produced files", "status":"SKIPPED", "reason":"not_proven_by_existing_dump_metadata"},
+    {"name":"Auth managed migration data restore", "status":"SKIPPED", "reason":"auth.schema_migrations COPY absent; live aggregate row count is 85"},
+    {"name":"Storage objects and hosted provider configuration restore", "status":"SKIPPED", "reason":"outside_this_logical_dump; current read-only bucket/object counts are zero"},
+    {"name":"Current old Render SQLite data backup", "status":"BLOCKED", "reason":"separate_service_disk_not_covered_by_supabase_snapshot"}
+  ],
+  "applicationTablesBySchema": {"public":33,"momo_bot_private":1,"momo_core_private":1,"momo_messaging":27,"momo_social_private":0},
+  "applicationRowsBySchema": {"public":137,"momo_bot_private":1,"momo_core_private":0,"momo_messaging":0,"momo_social_private":0},
+  "applicationFunctionsBySchema": {"public":41,"momo_bot_private":0,"momo_core_private":10,"momo_messaging":32,"momo_social_private":12},
+  "backupHashes": {
+    "schema.sql":"cf37f423833678eb902c08904e50de0a2311cdd6e27e2545f650c4dc4ef3759d",
+    "public_data.sql":"660277026c8b9b975dc69a00a45f8db91f577a608978fbaaf4c00081656e19e6",
+    "history_schema.sql":"ae56295c7e66a8b46ab50df6f00cf57f7866f2478a17fbe3910d9def39e836ab",
+    "history_data.sql":"5ac626816d3289812cedc490050bba6a9ac9b8c83983a72e97e9f3042de768a9",
+    "auth_schema.sql":"cd22d2f3777a8f7d29cc1d86b644b6196a11b76a8d5946d139ae01193fd36973",
+    "auth_data.sql":"2e5d91eb9bffa59e958b5b4b881566e3d1f742519006d3b53d7c93838e1f486e"
+  },
+  "futureBackupRequirements": [
+    "For cross-schema consistency, use one pinned PostgreSQL 17 pg_dump custom-format invocation covering public, momo_bot_private, momo_core_private, momo_messaging, momo_social_private, auth and supabase_migrations in one snapshot; preserve ACLs/RLS and document intentional platform-managed exclusions.",
+    "Supply an already-authorized database connection through protected server-side PG service/password configuration; never embed a password in a command, report or Git file, and never reset production credentials to obtain a dump.",
+    "Validate the archive TOC against the current schema/table inventory, restore into a fresh isolated PostgreSQL instance with reviewed prerequisite roles/extensions, and check counts, foreign keys, RLS, RPC access, receipt replay, queue no-send recovery and rollback.",
+    "Retain versioned Edge Function source/configuration metadata separately and restore secrets only through the approved server-side secret store; database dumps do not restore hosted Auth settings, API keys, Edge Functions or Storage object bytes.",
+    "Maintain a separate verified backup of the actual old Render SQLite volume before restarting, replacing or migrating that runtime. A Supabase restore does not protect that disk."
+  ],
+  "references": [
+    "https://supabase.com/docs/guides/platform/migrating-within-supabase/backup-restore",
+    "https://www.postgresql.org/docs/17/app-pgdump.html"
+  ]
+}
