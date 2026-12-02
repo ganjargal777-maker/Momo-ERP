@@ -1,0 +1,17 @@
+{
+  "checkedAt": "2026-12-02T07:36:44.148Z",
+  "status": "PASS",
+  "deploymentId": "6eLEme33NLy7Xf5z8jzyqFECjVtm",
+  "sourceCommit": "59d9e5e81846c04080f07f5120d1dcc8db17c26c",
+  "branch": "codex/two-module-chrome-20261202",
+  "url": "https://momo-9b8utlt1p-momoshop1.vercel.app",
+  "state": "Ready / Preview",
+  "build": {
+    "uiMode": "ai-social",
+    "phase9Review": true,
+    "legacyCatalogPublished": false,
+    "source": "normal authorized visible Vercel deploy logs"
+  },
+  "browserLoginShell": "PASS",
+  "authenticatedPreview": "NOT_RUN; no production credentials copied into preview"
+}

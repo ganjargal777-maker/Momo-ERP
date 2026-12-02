@@ -24,3 +24,5 @@ Production Admin-аар “Чат шүүх”, Хороолол Page сонго�
 UI release нь зөвхөн өмнө зөвшөөрсөн frontend өөрчлөлт. Database migration, Auth тохиргоо, Edge Function deploy, Page connected төлөв, Render/Meta/send flag өөрчлөх шаардлагагүй. Preview болон production HTTP/browser-ийн эцсийн үр дүн readiness JSON-д deployment ID/commit-тай тусдаа нэмэгдэнэ; төлөвлөгөөг гүйцэтгэл мэт тайлагнахгүй.
 
 Concurrent feature commit9213d03-ийн Inbox filter/pagination/stale-response хамгаалалтыг дарж бичилгүй нэгтгэв. Branch concurrency-аас хамгаалж codex/two-module-chrome-20261202 тусдаа release branch ашиглав. Shared contract-ийн source өөрчлөлт repository-д хадгалагдах боловч Edge Function deploy хийхгүй.
+
+Preview6eLEme33NLy7Xf5z8jzyqFECjVtm / source59d9e5e нь Ready. Хэвийн Vercel browser build logs дээр ai-social + Phase9 review + legacyCatalogPublished:false батлагдсан; preview login shell нээгдсэн. Preview-д production credential болон synthetic sandbox login оруулаагүй. UI-only release gate PASS; бүрэн Messenger production GO гэсэн үг биш.
