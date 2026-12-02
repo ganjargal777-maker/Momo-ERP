@@ -12,3 +12,7 @@ dist/runtime-config.js
 .local-browser-stack/
 build/
 .build-stage-*/
+
+# Local Meta App Review rehearsal recordings may contain ephemeral synthetic
+# credentials in browser memory. Keep all generated media/evidence out of Git.
+artifacts/meta-review/
