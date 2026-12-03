@@ -1,0 +1,92 @@
+{
+  "schemaVersion": 1,
+  "scope": "CUA_browser_actual_loopback_synthetic_fixture",
+  "date": "2026-12-04",
+  "productionAuthentication": false,
+  "realMetaConnection": false,
+  "externalConnections": false,
+  "realMessagesSent": 0,
+  "automatedDriverOutsideCua": false,
+  "checks": [
+    [
+      "Explicit synthetic/no-real-connection banner",
+      "PASS"
+    ],
+    [
+      "Page A selected and mock incoming thread displayed",
+      "PASS"
+    ],
+    [
+      "Suggestion draft created",
+      "PASS"
+    ],
+    [
+      "Staff edited exact text and approval reached v3",
+      "PASS"
+    ],
+    [
+      "Send control remained disabled after approval",
+      "PASS"
+    ],
+    [
+      "Order-intent fields displayed with unverified/no-create disclaimer",
+      "PASS"
+    ],
+    [
+      "Page B selection cleared Page A thread/edited private reply",
+      "PASS"
+    ],
+    [
+      "AI unknown-product response refused invented price/stock",
+      "PASS"
+    ],
+    [
+      "Saved synthetic assistant reply appeared in fixture",
+      "PASS"
+    ]
+  ],
+  "firstAttempt": {
+    "status": "BLOCKED",
+    "reason": "sandboxed loopback server not accessible to desktop browser"
+  },
+  "recovery": {
+    "status": "PASS",
+    "reason": "same loopback-only fixture launched on desktop host; no firewall/security settings changed"
+  },
+  "limits": [
+    "Mock UI only; does not prove production Auth/RLS/Meta transport",
+    "Revoked-user timing exercised separately by deterministic contract tests"
+  ],
+  "createdAt": "2026-12-03T23:37:09.112Z",
+  "finalControlPatchSmoke": {
+    "sourceSha256": "56eb77aa203fa7f08bf63097068f9733ceacc6d9c6c639a7ef435d24a46045e0",
+    "checks": [
+      [
+        "Page A thread",
+        "PASS"
+      ],
+      [
+        "Suggestion draft",
+        "PASS"
+      ],
+      [
+        "Edited exact reply approved at v3",
+        "PASS"
+      ],
+      [
+        "Send disabled after approval",
+        "PASS"
+      ],
+      [
+        "Smart assignment displays correct Page team/employee",
+        "PASS"
+      ],
+      [
+        "Page B clears prior edited reply",
+        "PASS"
+      ]
+    ],
+    "notAdditionalUniqueTests": true
+  },
+  "updatedAt": "2026-12-03T23:42:55.331Z"
+}

@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "status": "PASS",
+  "scope": "final_local_build_only_existing_public_runtime",
+  "outputDirectory": "build",
+  "publicFiles": [
+    "index.html",
+    "styles.css",
+    "app.js",
+    "auth.js",
+    "navigation-policy.js",
+    "core-service.js",
+    "core-ui.js",
+    "social-service.js",
+    "social.js",
+    "favicon.svg",
+    "runtime-config.js"
+  ],
+  "legacyCatalogPublished": false,
+  "publicRuntime": {
+    "supabaseOrigin": "https://lxjkkqypiwnnrjmnpick.supabase.co",
+    "uiMode": "ai-social",
+    "phase9Review": true
+  },
+  "productionDeployment": false,
+  "credentialsPrinted": false,
+  "authoredRuntimeRestored": true,
+  "finalSocialSourceMatchesBuild": true,
+  "socialSha256": "56eb77aa203fa7f08bf63097068f9733ceacc6d9c6c639a7ef435d24a46045e0",
+  "createdAt": "2026-12-03T23:41:37.686Z"
+}

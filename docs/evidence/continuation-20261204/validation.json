@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-12-04",
+  "timezone": "Asia/Ulaanbaatar",
+  "erpRegression": {
+    "command": "node --test test/*.test.mjs",
+    "tests": 329,
+    "pass": 327,
+    "fail": 0,
+    "skipped": 2,
+    "skipReasons": [
+      "Standalone Phase4 LOCAL_DB_URL entry not separately invoked; its compatibility suite executed within allocated PG15 harness",
+      "own-assigned-only restriction intentionally outside existing authorized contract"
+    ]
+  },
+  "targetedUiAndService": {
+    "pass": 69,
+    "fail": 0,
+    "skipped": 0
+  },
+  "backupFocused": {
+    "pass": 11,
+    "fail": 0,
+    "skipped": 0
+  },
+  "build": "PASS_final_source_matches_build",
+  "browser": "PASS_mock_only",
+  "productionDeployment": false,
+  "createdAt": "2026-12-03T23:42:55.333Z"
+}

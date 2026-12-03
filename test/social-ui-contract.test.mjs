@@ -129,13 +129,13 @@ test('Revoked employee or replaced actor cannot render an in-flight order intent
     const {document,calls}=fixture;
     await document.querySelector('#fp').onchange({target:{value:PAGE_A}});
     await document.querySelectorAll('[data-context-id]')[0].onclick();
-    const pending=document.querySelector('#order-intent-refresh').onclick();
+    const refresh=document.querySelector('#order-intent-refresh'),pending=refresh.onclick();
     if(revoke==='actor')fixture.replaceAuth({...fixture.auth,profile:{...fixture.auth.profile,id:'new-actor'}});else grants.length=0;
     delayed.resolve({ok:true,data:{items:[{conversationId:'same-context',details:{phone:'PRIVATE_PREVIOUS_ACTOR'}}]},meta:{pageId:PAGE_A}});await pending;
-    assert.doesNotMatch(document.querySelector('#order-intent-details').innerHTML,/PRIVATE_PREVIOUS_ACTOR/);
-    assert.match(document.querySelector('#order-intent-details').textContent,/эрх өөрчлөгдсөн/);
-    assert.equal(document.querySelector('#order-intent-refresh').disabled,true);
-    const count=calls.length;await document.querySelector('#order-intent-refresh').onclick();assert.equal(calls.length,count);
+    assert.doesNotMatch(document.querySelector('#thread').innerHTML,/PRIVATE_PREVIOUS_ACTOR/);
+    assert.match(document.querySelector('#thread').innerHTML,/унших эрх.*өөрчлөгдсөн/);
+    assert.equal(Boolean(document.querySelector('#order-intent-details')),false);assert.equal(refresh.disabled,true);
+    const count=calls.length;await refresh.onclick();assert.equal(calls.length,count);
   }
 });
 
@@ -359,8 +359,8 @@ test('read-only staff cannot claim a five-minute lock even when an assignment ex
   assert.equal(assigner.document.querySelector('#claim').disabled,false);
   const noRead=await app({assignment:true,permissions:['social_inbox.assign']});
   await noRead.document.querySelector('#fp').onchange({target:{value:PAGE_A}});
-  await noRead.document.querySelectorAll('[data-context-id]')[0].onclick();
-  assert.equal(noRead.document.querySelector('#claim').disabled,true);
+  assert.equal(noRead.document.querySelectorAll('[data-context-id]').length,0);
+  assert.equal(Boolean(noRead.document.querySelector('#claim')),false);assert.equal(noRead.calls.length,0);
 });
 
 function routingWorkspace(workspace){
@@ -635,4 +635,107 @@ test('workspace reload already in flight cannot publish old saved replies after 
     assert.doesNotMatch(fixture.document.querySelector('#saved-replies').innerHTML,/Old actor private|Late workspace/);
     assert.ok(aiSaveControls(fixture).every(control=>control.disabled));
   }
+});
+
+
+test('in-flight Inbox list cannot publish rows after actor, read grant or Page connection changes',async()=>{
+  for(const revoke of ['actor','read','connection']){
+    const waiting=inboxDeferred(),grants=['social_inbox.read'];const fixture=await app({permissions:grants,socialHook:body=>body.action==='list'?waiting.promise:undefined});
+    const selected=fixture.document.querySelector('#fp').onchange({target:{value:PAGE_A}});await flush();
+    if(revoke==='actor')fixture.replaceAuth({...fixture.auth,profile:{...fixture.auth.profile,id:'replacement-user'}});
+    else if(revoke==='read')grants.length=0;
+    else fixture.workspace.pages[0].connection_status='disconnected';
+    waiting.resolve(filterEnvelope([filterItem('private-stale-list','PRIVATE_PREVIOUS_ACTOR_INBOX')]));await selected;
+    assert.doesNotMatch(fixture.document.querySelector('#items').innerHTML,/PRIVATE_PREVIOUS_ACTOR_INBOX/);
+    assert.equal(fixture.document.querySelectorAll('[data-context-id]').length,0);
+  }
+});
+
+test('in-flight conversation details cannot render private messages after actor replacement or read revocation',async()=>{
+  for(const revoke of ['actor','read']){
+    const waiting=inboxDeferred(),grants=['social_inbox.read'];const fixture=await app({permissions:grants,socialHook:body=>body.action==='detail'?waiting.promise:undefined});
+    await fixture.document.querySelector('#fp').onchange({target:{value:PAGE_A}});
+    const opened=fixture.document.querySelectorAll('[data-context-id]')[0].onclick();await flush();
+    if(revoke==='actor')fixture.replaceAuth({...fixture.auth,profile:{...fixture.auth.profile,id:'replacement-user'}});else grants.length=0;
+    const context=fixture.contexts.get(PAGE_A+':messenger');waiting.resolve({ok:true,data:{...context,messages:[{id:'private',seq:1,text:'PRIVATE_LATE_CONVERSATION'}]},meta:{pageId:PAGE_A}});await opened;
+    assert.doesNotMatch(fixture.document.querySelector('#thread').innerHTML,/PRIVATE_LATE_CONVERSATION/);
+    assert.equal(Boolean(fixture.document.querySelector('#suggest')),false);
+  }
+});
+
+test('revoking draft permission during edit prevents the following approval request and re-disables editing',async()=>{
+  const waiting=inboxDeferred(),grants=['social_inbox.read','social_inbox.reply_draft'];
+  const fixture=await app({permissions:grants,socialHook:body=>body.action==='edit'?waiting.promise:undefined});await openFirst(fixture);
+  await fixture.document.querySelector('#suggest').onclick();const area=fixture.document.querySelector('#thread').querySelector('textarea');area.value='Reviewed synthetic edit';area.oninput();
+  const reviewed=fixture.document.querySelector('#approve').onclick();await flush();grants.splice(grants.indexOf('social_inbox.reply_draft'),1);
+  waiting.resolve({ok:true,data:{id:'reply-1',conversationId:'same-context',state:'draft',version:2,text:'PRIVATE_LATE_EDIT'},meta:{pageId:PAGE_A}});await reviewed;
+  assert.equal(fixture.calls.filter(call=>call.action==='approve').length,0);
+  assert.doesNotMatch(area.value,/PRIVATE_LATE_EDIT/);assert.equal(area.disabled,true);
+  const count=fixture.calls.length;await fixture.document.querySelector('#suggest').onclick();assert.equal(fixture.calls.length,count);
+});
+
+test('detached old-Page draft and order-review handlers cannot issue a request against the newly selected Page',async()=>{
+  const fixture=await app({phase9Messaging:true,hostname:'localhost'});await openFirst(fixture);
+  const suggest=fixture.document.querySelector('#suggest'),review=fixture.document.querySelector('#order-intent-refresh');
+  await fixture.document.querySelector('#fp').onchange({target:{value:PAGE_B}});
+  const count=fixture.calls.length;await suggest.onclick();await review.onclick();assert.equal(fixture.calls.length,count);
+});
+
+test('explicit selected-Page read denial blocks Inbox transport despite the global read permission',async()=>{
+  const fixture=await app({permissions:['social_inbox.read'],configure:workspace=>workspace.pages[0].access.push({user_id:'u1',can_read:false,can_reply:false,can_assign:false})});
+  await fixture.document.querySelector('#fp').onchange({target:{value:PAGE_A}});
+  assert.equal(fixture.calls.length,0);assert.equal(fixture.document.querySelectorAll('[data-context-id]').length,0);
+});
+
+
+test('an assignment grant revoked after thread rendering cannot use the cached routing controls',async()=>{
+  const grants=['social_inbox.read','social_inbox.assign','social_inbox.reassign'];
+  const fixture=await app({assignment:{assignee_id:null,team_id:null},permissions:grants,configure:routingWorkspace});await openFirst(fixture);
+  const agent=fixture.document.querySelector('#agent');agent.value='backup-b:target';agent.onchange();
+  const assign=fixture.document.querySelector('#assign');assert.equal(assign.disabled,false);
+  grants.splice(grants.indexOf('social_inbox.assign'),1);await assign.onclick();
+  assert.equal(fixture.routingCalls.length,0);assert.equal(assign.disabled,true);
+});
+
+test('a Page reply override changed while suggestion is pending cannot publish its returned draft',async()=>{
+  const waiting=inboxDeferred(),fixture=await app({socialHook:body=>body.action==='suggest'?waiting.promise:undefined});await openFirst(fixture);
+  const pending=fixture.document.querySelector('#suggest').onclick();await flush();
+  fixture.workspace.pages[0].access.push({user_id:'u1',can_read:true,can_reply:false,can_assign:true});
+  waiting.resolve({ok:true,data:{id:'private-draft',conversationId:'same-context',version:1,state:'draft',text:'PRIVATE_REVOKED_PAGE_REPLY'},meta:{pageId:PAGE_A}});await pending;
+  const area=fixture.document.querySelector('#thread').querySelector('textarea');assert.doesNotMatch(area.value,/PRIVATE_REVOKED_PAGE_REPLY/);assert.equal(area.disabled,true);
+  const count=fixture.calls.length;await fixture.document.querySelector('#approve').onclick();assert.equal(fixture.calls.length,count);
+});
+
+
+test('detached Inbox list rows cannot open an old context after Page, resource or filter replacement',async()=>{
+  for(const change of ['page','resource','status']){
+    const fixture=await app();await fixture.document.querySelector('#fp').onchange({target:{value:PAGE_A}});
+    const row=fixture.document.querySelectorAll('[data-context-id]')[0];
+    if(change==='page')await fixture.document.querySelector('#fp').onchange({target:{value:PAGE_B}});
+    else if(change==='resource')await fixture.document.querySelector('#fr').onchange({target:{value:'comment'}});
+    else await fixture.document.querySelector('#fs').onchange({target:{value:'review'}});
+    const count=fixture.calls.length;await row.onclick();assert.equal(fixture.calls.length,count,'Detached '+change+' row must not request detail in the current selection');
+  }
+});
+
+test('older same-actor workspace refresh cannot replace the latest Page authorization metadata',async()=>{
+  const old=inboxDeferred(),latest=inboxDeferred();let reads=0;
+  const fixture=await app({workspaceLoad:()=>{reads++;return reads===1?undefined:reads===2?old.promise:latest.promise;}});
+  const refresh=fixture.document.querySelector('#inbox-refresh'),first=refresh.onclick();await flush();const second=refresh.onclick();await flush();
+  const freshState=structuredClone(fixture.workspace),staleState=structuredClone(fixture.workspace);
+  freshState.pages[0].name='LATEST_VALID_WORKSPACE';staleState.pages[0].name='STALE_AUTHORIZATION_WORKSPACE';
+  latest.resolve(freshState);await second;old.resolve(staleState);await first;
+  assert.equal(fixture.workspaceLoads.length,3);assert.match(fixture.document.querySelector('#social-pane').innerHTML,/LATEST_VALID_WORKSPACE/);assert.doesNotMatch(fixture.document.querySelector('#social-pane').innerHTML,/STALE_AUTHORIZATION_WORKSPACE/);
+});
+
+
+test('Page reply denial visibly disables both approval and generic-mode send despite retained global grants',async()=>{
+  const fixture=await app();await openFirst(fixture);await fixture.document.querySelector('#suggest').onclick();
+  const area=fixture.document.querySelector('#thread').querySelector('textarea'),approve=fixture.document.querySelector('#approve'),send=fixture.document.querySelector('#send');
+  assert.equal(approve.disabled,false);
+  const access={user_id:'u1',can_read:true,can_reply:false,can_assign:true};fixture.workspace.pages[0].access.push(access);area.oninput();
+  assert.equal(approve.disabled,true);assert.equal(area.disabled,true);
+  access.can_reply=true;area.oninput();await approve.onclick();assert.equal(send.disabled,false,'Fixture must exercise the generic legacy mode rather than the release-wide send kill switch');
+  access.can_reply=false;area.oninput();assert.equal(send.disabled,true);
+  const count=fixture.calls.length;await send.onclick();assert.equal(fixture.calls.length,count);
 });

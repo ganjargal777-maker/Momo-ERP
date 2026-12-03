@@ -1,0 +1,139 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-12-04",
+  "timezone": "Asia/Ulaanbaatar",
+  "scope": "existing_protected_application_and_separate_Auth_backup_full_row_retention",
+  "status": "PASS_FOR_EXECUTED_ISOLATED_SCOPE",
+  "productionGo": "NOT_ASSERTED",
+  "productionWrites": 0,
+  "newProductionExports": 0,
+  "externalServiceRequests": 0,
+  "originalBackupHashesStillMatch": true,
+  "credentialValuesPrinted": false,
+  "privateRowValuesPrinted": false,
+  "focusedTests": {
+    "passed": 11,
+    "failed": 0,
+    "skipped": 0
+  },
+  "database": "isolated-local-postgresql17.6.1.166",
+  "applicationTables": 62,
+  "applicationFunctions": {
+    "public": 41,
+    "momo_bot_private": 0,
+    "momo_core_private": 10,
+    "momo_messaging": 32,
+    "momo_social_private": 12
+  },
+  "separateAuthTables": 26,
+  "separateAuthRows": 49,
+  "fullRowRetention": {
+    "algorithm": "HMAC-SHA256; private random per-run key; private individual-row multiset fingerprints",
+    "applicationTransactionRollback": {
+      "status": "PASS",
+      "tables": 62,
+      "baselineRows": 138,
+      "currentRows": 138,
+      "additionalRows": 0,
+      "baselineAggregateHmac": "4944a83351343e419be1abfae5503c8db4a12d62eb8bb4a16d326b73a039be22",
+      "currentAggregateHmac": "4944a83351343e419be1abfae5503c8db4a12d62eb8bb4a16d326b73a039be22",
+      "exactProjectionEqual": true,
+      "originalRowMultiplicityPreserved": true,
+      "rowsPrinted": false,
+      "keyPrinted": false
+    },
+    "applicationArchiveRollback": {
+      "status": "PASS",
+      "tables": 62,
+      "baselineRows": 138,
+      "currentRows": 138,
+      "additionalRows": 0,
+      "baselineAggregateHmac": "4944a83351343e419be1abfae5503c8db4a12d62eb8bb4a16d326b73a039be22",
+      "currentAggregateHmac": "4944a83351343e419be1abfae5503c8db4a12d62eb8bb4a16d326b73a039be22",
+      "exactProjectionEqual": true,
+      "originalRowMultiplicityPreserved": true,
+      "rowsPrinted": false,
+      "keyPrinted": false
+    },
+    "applicationReviewedMigration": {
+      "status": "PASS",
+      "tables": 62,
+      "baselineRows": 138,
+      "currentRows": 138,
+      "additionalRows": 0,
+      "baselineAggregateHmac": "01959b9492eed4b1eca0a42abddcb9466e1d53931198b61a3618a9e0ef40c7ad",
+      "currentAggregateHmac": "01959b9492eed4b1eca0a42abddcb9466e1d53931198b61a3618a9e0ef40c7ad",
+      "exactProjectionEqual": true,
+      "originalRowMultiplicityPreserved": true,
+      "rowsPrinted": false,
+      "keyPrinted": false
+    },
+    "separateAuthArchiveRollback": {
+      "status": "PASS",
+      "tables": 26,
+      "baselineRows": 49,
+      "currentRows": 49,
+      "additionalRows": 0,
+      "baselineAggregateHmac": "c615a057daeb36c3eb2d8ac194ccb4a3d4a6900b4b9b9b56688b791f6e259bce",
+      "currentAggregateHmac": "c615a057daeb36c3eb2d8ac194ccb4a3d4a6900b4b9b9b56688b791f6e259bce",
+      "exactProjectionEqual": true,
+      "originalRowMultiplicityPreserved": true,
+      "rowsPrinted": false,
+      "keyPrinted": false
+    },
+    "projection": "Original explicit column names/order/PostgreSQL types; newly added columns excluded; missing/type-changed originals fail",
+    "reviewedMigrationNormalizations": {
+      "migration": "202612010002_bootstrap_khoroolol_social.sql",
+      "target": "Only existing Khoroolol Page/team and the unique active bootstrap Admin; identities not printed",
+      "expectedChanges": [
+        "target Page external_page_id/credential_reference null-only fill",
+        "target membership is_active=true",
+        "target Page/Admin can_read/can_reply/can_assign=true"
+      ],
+      "volatileException": "Only the existing target facebook_pages.updated_at is masked; every unrelated row/field remains exact",
+      "permittedNewRows": [
+        "public.permissions",
+        "public.role_permissions",
+        "public.facebook_pages",
+        "public.social_teams",
+        "public.social_team_members",
+        "public.social_page_teams",
+        "public.social_page_user_access"
+      ]
+    },
+    "combinedAuthApplicationRestoreVerified": false,
+    "singleConsistentSourceSnapshotVerified": false,
+    "rawRowsPrinted": false,
+    "keysPrinted": false
+  },
+  "pendingMigrationsRollbackRehearsed": 2,
+  "pendingMigrationsApplied": 2,
+  "backupSourceHashes": {
+    "schema.sql": "cf37f423833678eb902c08904e50de0a2311cdd6e27e2545f650c4dc4ef3759d",
+    "public_data.sql": "660277026c8b9b975dc69a00a45f8db91f577a608978fbaaf4c00081656e19e6",
+    "history_schema.sql": "ae56295c7e66a8b46ab50df6f00cf57f7866f2478a17fbe3910d9def39e836ab",
+    "history_data.sql": "5ac626816d3289812cedc490050bba6a9ac9b8c83983a72e97e9f3042de768a9",
+    "auth_schema.sql": "cd22d2f3777a8f7d29cc1d86b644b6196a11b76a8d5946d139ae01193fd36973",
+    "auth_data.sql": "2e5d91eb9bffa59e958b5b4b881566e3d1f742519006d3b53d7c93838e1f486e"
+  },
+  "privateSanitizedLogSha256": "95e26345a0b67e3af3d269a31c97ae96809d219a00c485b739f0e3c2cf1b9e91",
+  "unchangedLimitations": {
+    "singleConsistentOriginalSnapshotVerified": false,
+    "combinedRealAuthApplicationTriggerVerification": false,
+    "authManagedMigrationDataIncluded": false,
+    "storageObjectBytesRestored": false,
+    "hostedProviderConfigurationRestored": false,
+    "sourceBackupFreshness": "existing_20261202_artifacts_only; no_new_production_snapshot_or_current_state_assertion"
+  },
+  "isolation": {
+    "target": "new_owned_disposable_local_PostgreSQL17_container",
+    "network": "dedicated_local_bridge_with_verified_loopback_publish; SQL_uses_container_Unix_socket",
+    "remoteDatabaseConnection": false,
+    "registryPull": false,
+    "originalBackupFilesOnlyRead": true,
+    "originalBackupHashesUnchanged": true,
+    "originalBackupMountedIntoContainer": false,
+    "temporaryContainerCleanup": "owned_helper_completed_successfully"
+  },
+  "createdAt": "2026-12-03T23:37:41.090Z"
+}

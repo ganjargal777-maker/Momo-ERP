@@ -80,10 +80,10 @@
   }
   const service=mockMode?new MockService():new window.MomoSocialService(auth);
   let storage;try{storage=window.sessionStorage;}catch{storage=null;}
-  const inbox=new window.MomoSocialInboxSession({invoke:body=>service.invokeSocial(body),storage,storageKey:'momo-social-send-v1:'+auth.profile.organizationId+':'+auth.profile.id});
+  const inbox=new window.MomoSocialInboxSession({invoke:body=>guardedInboxRequest(body),storage,storageKey:'momo-social-send-v1:'+auth.profile.organizationId+':'+auth.profile.id});
   let state={pages:[],teams:[],profiles:[],agents:[],conversations:[],saved:[],knowledge:[],flags:{}};
   let activeTab='inbox',activeThread=null,lastAiAnswer=null,selectedPageId=null,selectedResource='messenger',selectedStatus='',selectedTeamId='',selectedAgentId='';
-  let aiReady=false,aiBusy=false,aiSaveBusy=false;
+  let aiReady=false,aiBusy=false,aiSaveBusy=false,workspaceLoadGeneration=0;
   const aiActorId=auth.profile.id,aiOrganizationId=auth.profile.organizationId;
   const aiContextCurrent=()=>window.nexerpAuth===auth&&auth.profile?.id===aiActorId&&auth.profile?.organizationId===aiOrganizationId;
   const canUseAi=()=>aiReady&&aiContextCurrent()&&(mockMode||(auth.can('ai_assistant.use')&&state.flags?.momo_ai_ui===true));
@@ -96,13 +96,44 @@
   const pane=()=>document.querySelector('#social-pane');
   const profileName=id=>{const profile=state.profiles.find(p=>p.id===id);return profile?([profile.last_name,profile.first_name].filter(Boolean).join(' ')||profile.email):'-';};
   const showError=error=>{if(error.code==='selection_changed')return;const message=(error.message||String(error))+(error.code?' ['+error.code+']':'')+(error.requestId?' · ID: '+error.requestId:'')+(error.retryAfter?' · '+error.retryAfter+' секундийн дараа шалгана уу.':'');window.showToast?window.showToast(message,'error'):alert(message);};
+  const inboxActionPermissions={capabilities:'social_inbox.read',list:'social_inbox.read',detail:'social_inbox.read',history:'social_inbox.read',reply:'social_inbox.read',settings:'social_inbox.read',order_intents:'social_inbox.read',suggest:'social_inbox.reply_draft',edit:'social_inbox.reply_draft',approve:'social_inbox.reply_draft',send:'social_inbox.reply_send',update:'social_inbox.assign'};
+  function canReadInbox(pageId=selectedPageId){
+    if(!aiContextCurrent()||(!mockMode&&(!auth.can('social_inbox.read')||state.flags?.social_inbox_ui!==true)))return false;
+    const page=state.pages.find(item=>item.id===pageId);if(!page?.is_active||(!mockMode&&page.connection_status==='disconnected'))return false;
+    const access=page.access?.find(row=>row.user_id===auth.profile.id);return mockMode||!access||access.can_read===true;
+  }
+  function inboxRequestAllowed(body){
+    const permission=Object.hasOwn(inboxActionPermissions,body?.action)?inboxActionPermissions[body.action]:null;if(!permission||!canReadInbox(body.pageId))return false;
+    if(mockMode)return true;
+    if(!auth.can(permission))return false;
+    const access=state.pages.find(page=>page.id===body.pageId)?.access?.find(row=>row.user_id===auth.profile.id);
+    const action=permission==='social_inbox.assign'?'assign':permission==='social_inbox.reply_draft'||permission==='social_inbox.reply_send'?'reply':'read';
+    return !access||access['can_'+action]===true;
+  }
+  function clearUnreadableInbox(){
+    inboxLoadGeneration++;threadGeneration++;activeContextId=null;inboxItems=[];inboxCapabilities=null;nextCursor=null;
+    inboxStatus='Нэвтрэлт эсвэл Page-ийн унших эрх/холболт өөрчлөгдсөн. Дахин нэвтэрнэ үү.';
+    const thread=document.querySelector('#thread'),customer=document.querySelector('#customer');
+    if(thread)thread.innerHTML='<div class="inbox-empty"><h2>'+inboxStatus+'</h2></div>';
+    if(customer)customer.innerHTML='';drawInbox();
+  }
+  // Server JWT/RLS remains authoritative; recheck before and after each await
+  // so a late response cannot enter another actor's current Inbox view.
+  async function guardedInboxRequest(body){
+    const allowed=()=>inboxRequestAllowed(body);
+    const denied=()=>{if(body?.pageId===selectedPageId&&!canReadInbox(body.pageId))clearUnreadableInbox();return Object.assign(new Error('Нэвтрэлт эсвэл Page-ийн үйлдлийн эрх өөрчлөгдсөн.'),{code:'authorization_changed'});};
+    if(!allowed())throw denied();
+    let response;try{response=await service.invokeSocial(body);}catch(error){if(!allowed())throw denied();throw error;}
+    if(!allowed())throw denied();return response;
+  }
   aiView.innerHTML='<div class="page-heading"><div><p class="eyebrow">MOMO AI</p><h1>Ажилтны туслах</h1><p>ERP-ийн баталгаатай мэдээлэлд тулгуурлана.</p></div><span class="integration-status pending" id="ai-mode">Ачаалж байна</span></div><div class="ai-workspace"><section class="panel ai-chat"><div class="ai-chat-head"><span class="ai-avatar">AI</span><div><strong>MOMO AI</strong><small>Баталгаатай source байхгүй бол зохиохгүй</small></div></div><div class="ai-chat-body" id="ai-log"></div><form class="ai-composer" id="ai-form"><input name="query" maxlength="500" placeholder="Барааны нэр эсвэл SKU" disabled><button class="icon-btn" disabled>➤</button></form></section><aside class="panel ai-side"><h3>Хадгалсан хариулт</h3><div id="saved-replies"><p>Хариулт алга.</p></div><label for="save-ai-title">Хадгалсан хариултын нэр</label><input id="save-ai-title" name="savedReplyTitle" maxlength="120" value="Бэлэн хариулт" disabled><button id="save-ai" disabled>Сүүлийн хариултыг хадгалах</button></aside></div>';
   socialView.innerHTML='<div class="page-heading"><div><p class="eyebrow">MULTI-PAGE</p><h1>Чат шүүх</h1><p>Page, баг, ажилтан болон SLA хяналт.</p></div><span class="integration-status pending" id="social-mode">Page сонгоно уу</span></div><div class="social-ops-tabs"><button class="active" data-tab="inbox">Inbox</button><button data-tab="pages">Page</button><button data-tab="teams">Баг</button><button data-tab="analytics">Үзүүлэлт</button></div><div id="social-pane"></div>';
   async function reload(renderAfter=true,authorized=()=>true){
     if(!aiContextCurrent())return false;
     const actor=window.nexerpAuth,actorId=auth.profile.id,organizationId=auth.profile.organizationId;
-    const current=()=>actor===auth&&aiContextCurrent()&&auth.profile.id===actorId&&auth.profile.organizationId===organizationId&&authorized();
-    if(!current())return false;
+    const actorCurrent=()=>actor===auth&&aiContextCurrent()&&auth.profile.id===actorId&&auth.profile.organizationId===organizationId&&authorized();
+    if(!actorCurrent())return false;
+    const generation=++workspaceLoadGeneration,current=()=>generation===workspaceLoadGeneration&&actorCurrent();
     aiReady=false;syncAiControls();
     try{
       const loaded=await service.loadWorkspace();if(!current())return false;
@@ -150,7 +181,8 @@
     document.querySelector('#items').innerHTML=rows.map(item=>'<button class="social-item" data-context-id="'+esc(item.id)+'"><b>'+esc(item.participant?.name||item.author?.name||item.participant?.id||item.id)+'</b><span>'+esc(item.text||item.details?.product||'Харилцаа')+'</span><small>'+esc(item.status)+' · v'+esc(item.version)+'</small></button>').join('')||'<p class="social-empty">'+(selectedPageId?'Ачаалсан илэрц алга.':'Page сонгоно уу.')+'</p>';
     document.querySelector('#inbox-status').textContent=inboxStatus;
     document.querySelector('#inbox-more').hidden=!nextCursor;
-    document.querySelectorAll('[data-context-id]').forEach(button=>button.onclick=()=>openConversation(rows.find(item=>item.id===button.dataset.contextId)));
+    const renderedPageId=selectedPageId,renderedResource=selectedResource,renderedLoad=inboxLoadGeneration;
+    document.querySelectorAll('[data-context-id]').forEach(button=>button.onclick=()=>{if(renderedPageId!==selectedPageId||renderedResource!==selectedResource||renderedLoad!==inboxLoadGeneration)return;return openConversation(rows.find(item=>item.id===button.dataset.contextId));});
   }
   async function loadInbox(append=false){
     if(!selectedPageId)return;
@@ -179,6 +211,7 @@
     }catch(error){if(error.code==='selection_changed'||loadGeneration!==inboxLoadGeneration)return;inboxStatus=error.message;showError(error);drawInbox();}
   }
   async function openConversation(summary){
+    if(!summary||!canReadInbox()){if(summary)clearUnreadableInbox();return;}
     const token=++threadGeneration;activeContextId=summary.id;
     try{const response=await inbox.request('detail',{id:summary.id});if(token!==threadGeneration)return;renderConversation(response.data,response.meta||{},token);}
     catch(error){if(token===threadGeneration)showError(error);}
@@ -188,9 +221,8 @@
     const externalAssignmentId=assignmentExternalId(context.id);
     const pageTeamIds=new Set(page?.teamIds||[page?.primary,page?.backup].filter(Boolean));
     const pageTeams=state.teams.filter(team=>team.is_active&&pageTeamIds.has(team.id));
-    const ownPageAccess=page?.access?.find(access=>access.user_id===auth.profile.id);
-    const pageAllows=action=>!ownPageAccess||(ownPageAccess.can_read===true&&ownPageAccess['can_'+action]===true);
-    const mayAssign=auth.can('social_inbox.read')&&auth.can('social_inbox.assign')&&pageAllows('assign');
+    const pageAllows=action=>{const access=state.pages.find(item=>item.id===page?.id)?.access?.find(row=>row.user_id===auth.profile.id);return !access||(access.can_read===true&&access['can_'+action]===true);};
+    const mayAssign=()=>canReadInbox(page?.id)&&auth.can('social_inbox.assign')&&pageAllows('assign');
     const targets=pageTeams.flatMap(team=>state.agents.filter(agent=>{
       const access=page?.access?.find(row=>row.user_id===agent.id);
       return agent.status==='online'&&team.members.includes(agent.id)&&state.profiles.some(profile=>profile.id===agent.id&&profile.status==='active')&&(!access||(access.can_read===true&&access.can_reply===true));
@@ -206,9 +238,9 @@
       panel.innerHTML='<h4>Чатаас ялгасан захиалгын мэдээлэл</h4><button id="order-intent-refresh" class="btn secondary">Хадгалсан мэдээллийг шалгах</button><div id="order-intent-details">Мэдээлэл шалгаагүй.</div><small>Баталгаажаагүй чатны мэдээлэл. ERP захиалга үүсгэх болон холбох ажиллагаа энэ хувилбарт идэвхгүй.</small>';
       thread.appendChild(panel);
       const refresh=panel.querySelector('#order-intent-refresh'),details=panel.querySelector('#order-intent-details');
-      const readable=()=>aiContextCurrent()&&auth.can('social_inbox.read')&&state.flags?.social_inbox_ui===true;
+      const readable=()=>canReadInbox(page?.id);
       refresh.onclick=async()=>{
-        if(refresh.disabled)return;
+        if(!current()||refresh.disabled)return;
         if(!readable()){refresh.disabled=true;details.textContent='Нэвтрэлт эсвэл унших эрх өөрчлөгдсөн. Дахин нэвтэрнэ үү.';return;}
         refresh.disabled=true;details.textContent='Хадгалсан мэдээллийг шалгаж байна…';
         try{
@@ -226,35 +258,37 @@
     textarea.value=draft?.text||'';
     function renderMessages(){thread.querySelector('.thread-messages').innerHTML=selectedResource==='comment'?'<div class="thread-message">'+esc(context.text)+'</div>':[...messages.values()].sort((a,b)=>(a.seq||0)-(b.seq||0)).map(message=>'<div class="thread-message"><small>'+esc(message.direction)+' · '+esc(message.delivery||'')+'</small><p>'+esc(message.text)+'</p></div>').join('');}
     function controls(){
+      if(!canReadInbox(page?.id)){textarea.disabled=true;thread.querySelectorAll('button,select').forEach(control=>control.disabled=true);return;}
+      const mayDraft=auth.can('social_inbox.reply_draft')&&pageAllows('reply');
       const dirty=Boolean(draft&&textarea.value!==draft.text),editable=draft&&['draft','approved'].includes(draft.state);
-      textarea.disabled=busy||awaitingCheck||Boolean(draft&&!editable);
-      thread.querySelector('#suggest').disabled=busy||awaitingCheck||!auth.can('social_inbox.reply_draft');
-      thread.querySelector('#approve').disabled=busy||awaitingCheck||!auth.can('social_inbox.reply_draft')||!editable||(!dirty&&draft.state==='approved');
-      thread.querySelector('#send').disabled=window.__NEXERP_CONFIG__?.uiMode==='ai-social'||window.__NEXERP_CONFIG__?.phase9Messaging===true||busy||awaitingCheck||!auth.can('social_inbox.reply_send')||draft?.state!=='approved'||dirty||(!isMock&&(!inboxCapabilities?.sending||(selectedResource==='comment'&&!inboxCapabilities?.commentSending)))||context.paused||context.deleted||context.status==='done'||(selectedResource==='messenger'&&context.replyAllowed===false);
-      thread.querySelector('#knowledge').disabled=busy||!auth.can('ai_suggestions.create')||!draft||!['approved','sent'].includes(draft.state)||dirty;
+      textarea.disabled=!mayDraft||busy||awaitingCheck||Boolean(draft&&!editable);
+      thread.querySelector('#suggest').disabled=busy||awaitingCheck||!mayDraft;
+      thread.querySelector('#approve').disabled=busy||awaitingCheck||!mayDraft||!editable||(!dirty&&draft.state==='approved');
+      thread.querySelector('#send').disabled=window.__NEXERP_CONFIG__?.uiMode==='ai-social'||window.__NEXERP_CONFIG__?.phase9Messaging===true||busy||awaitingCheck||!pageAllows('reply')||!auth.can('social_inbox.reply_send')||draft?.state!=='approved'||dirty||(!isMock&&(!inboxCapabilities?.sending||(selectedResource==='comment'&&!inboxCapabilities?.commentSending)))||context.paused||context.deleted||context.status==='done'||(selectedResource==='messenger'&&context.replyAllowed===false);
+      thread.querySelector('#knowledge').disabled=busy||!pageAllows('reply')||!auth.can('ai_suggestions.create')||!draft||!['approved','sent'].includes(draft.state)||dirty;
       thread.querySelector('#reply-refresh').disabled=busy||!draft?.id;
       const target=targets.find(item=>item.key===thread.querySelector('#agent').value);
       const same=Boolean(target&&assignment?.assignee_id===target.agent.id&&assignment?.team_id===target.team.id);
-      thread.querySelector('#assign').disabled=busy||!assignment||!mayAssign||!target||same||Boolean(assignment.assignee_id&&!auth.can('social_inbox.reassign'));
-      thread.querySelector('#smart-assign').disabled=busy||Boolean(assignment)||!mayAssign;
-      thread.querySelector('#claim').disabled=busy||!assignment||!mayAssign;
+      thread.querySelector('#assign').disabled=busy||!assignment||!mayAssign()||!target||same||Boolean(assignment.assignee_id&&!auth.can('social_inbox.reassign'));
+      thread.querySelector('#smart-assign').disabled=busy||Boolean(assignment)||!mayAssign();
+      thread.querySelector('#claim').disabled=busy||!assignment||!mayAssign();
       thread.querySelector('#resolve').disabled=busy||!assignment||!auth.can('social_inbox.read')||!auth.can('social_inbox.resolve')||!pageAllows('reply');
       status.textContent=(isMock?'Mock · ':'')+(awaitingCheck?'Илгээгдсэн эсэх тодорхойгүй. Ижил operation хадгалагдсан; эхлээд төлөв шалгана уу.':draft?'Төлөв: '+draft.state+' · v'+draft.version+(draft.state==='sent'&&!isMock?(draft.remoteId?' · Meta баталгаажуулсан':' · remote ID-г шалгана уу.'):''):'Draft үүсээгүй.');
     }
-    async function run(operation){if(busy)return;busy=true;controls();try{await operation();}catch(error){if(current())showError(error);}finally{busy=false;if(current())controls();}}
-    async function poll(){if(!draft)return;await inbox.pollReply(draft.id,{onUpdate:(reply)=>{if(!current())return;draft=reply;textarea.value=reply.text||textarea.value;awaitingCheck=false;controls();}});}
+    async function run(operation,allowed=()=>true){if(!current()||busy)return;if(!canReadInbox(page?.id)){clearUnreadableInbox();return;}if(!allowed()){controls();showError(new Error('Энэ үйлдлийг хийх эрх эсвэл төлөв өөрчлөгдсөн.'));return;}busy=true;controls();try{await operation();}catch(error){if(current())showError(error);}finally{busy=false;if(current())controls();}}
+    async function poll(){if(!draft)return;await inbox.pollReply(draft.id,{onUpdate:(reply)=>{if(!current()||!canReadInbox(page?.id))throw Object.assign(new Error('Харилцааны эрх өөрчлөгдсөн.'),{code:'selection_changed'});draft=reply;textarea.value=reply.text||textarea.value;awaitingCheck=false;controls();}});}
     textarea.oninput=controls;
     thread.querySelector('#suggest').onclick=()=>run(async()=>{const response=await inbox.request('suggest',{id:context.id});if(!current())return;draft=response.data;textarea.value=draft.text;});
     thread.querySelector('#approve').onclick=()=>run(async()=>{if(!draft)return;if(textarea.value!==draft.text){const edited=await inbox.request('edit',{reply:{id:draft.id,version:draft.version,text:textarea.value}});if(!current())return;draft=edited.data;}const approved=await inbox.request('approve',{reply:{id:draft.id,version:draft.version}});if(current())draft=approved.data;});
     thread.querySelector('#send').onclick=()=>run(async()=>{if(!draft)return;try{const response=await inbox.sendReply(draft);if(!current())return;draft={...draft,state:response.data.state,version:response.data.version};await poll();}catch(error){if(current())awaitingCheck=true;throw error;}});
     thread.querySelector('#reply-refresh').onclick=()=>run(poll);
-    thread.querySelector('#knowledge').onclick=()=>run(async()=>{await service.addKnowledge({pageId:selectedPageId,title:'Шалгасан хариу · '+context.id,answer:draft.text,sourceReplyId:draft.id});});
+    thread.querySelector('#knowledge').onclick=()=>run(async()=>{await service.addKnowledge({pageId:selectedPageId,title:'Шалгасан хариу · '+context.id,answer:draft.text,sourceReplyId:draft.id});},()=>auth.can('ai_suggestions.create')&&pageAllows('reply')&&draft&&['approved','sent'].includes(draft.state)&&textarea.value===draft.text);
     thread.querySelector('#history-more').onclick=()=>run(async()=>{if(historyComplete)return;const response=await inbox.request('history',{id:context.id,filters:{after:historyAfter,limit:100}});if(!current())return;response.data.items.forEach(message=>messages.set(message.id,message));historyAfter=response.data.nextAfter;historyComplete=historyAfter===null;thread.querySelector('#history-more').hidden=historyComplete;renderMessages();});
     thread.querySelector('#agent').onchange=controls;
-    thread.querySelector('#close-context').disabled=!mayAssign||!auth.can('social_inbox.resolve')||!pageAllows('reply');
+    thread.querySelector('#close-context').disabled=!mayAssign()||!auth.can('social_inbox.resolve')||!pageAllows('reply');
     thread.querySelector('#assign').onclick=()=>run(async()=>{
       if(!assignment)throw new Error('Гар оноолтын өмнө Smart хуваарилалт үүсгэнэ үү.');
-      if(!mayAssign)throw new Error('Энэ Page-д оноох эрх байхгүй.');
+      if(!mayAssign())throw new Error('Энэ Page-д оноох эрх байхгүй.');
       const target=targets.find(item=>item.key===thread.querySelector('#agent').value);
       if(!target)throw new Error('Сонгосон Page-ийн идэвхтэй багийн онлайн ажилтан сонгоно уу.');
       if(assignment.assignee_id===target.agent.id&&assignment.team_id===target.team.id)return;
@@ -262,15 +296,15 @@
       if(action==='transfer'&&!auth.can('social_inbox.reassign'))throw new Error('Оноосон харилцааг шилжүүлэх тусдаа эрх шаардлагатай.');
       await service.updateConversation(assignment,action,target.team.id,target.agent.id);
       await reload(false);if(current())await openConversation(context);
-    });
+    },mayAssign);
     thread.querySelector('#smart-assign').onclick=()=>run(async()=>{
-      if(assignment||!mayAssign)throw new Error('Smart хуваарилалт үүсгэх нөхцөл хангагдсангүй.');
+      if(assignment||!mayAssign())throw new Error('Smart хуваарилалт үүсгэх нөхцөл хангагдсангүй.');
       await service.smartAssign(page.id,externalAssignmentId);
       await reload(false);if(current())await openConversation(context);
     });
-    thread.querySelector('#claim').onclick=()=>run(async()=>{await service.updateConversation(assignment,'claim');await reload(false);if(current())await openConversation(context);});
-    thread.querySelector('#resolve').onclick=()=>run(async()=>{await service.updateConversation(assignment,'resolve');await reload(false);if(current())await openConversation(context);});
-    thread.querySelector('#close-context').onclick=()=>run(async()=>{await inbox.request('update',{id:context.id,patch:{expectedVersion:context.version,status:'done'}});if(current())await openConversation(context);});
+    thread.querySelector('#claim').onclick=()=>run(async()=>{await service.updateConversation(assignment,'claim');await reload(false);if(current())await openConversation(context);},mayAssign);
+    thread.querySelector('#resolve').onclick=()=>run(async()=>{await service.updateConversation(assignment,'resolve');await reload(false);if(current())await openConversation(context);},()=>auth.can('social_inbox.resolve')&&pageAllows('reply'));
+    thread.querySelector('#close-context').onclick=()=>run(async()=>{await inbox.request('update',{id:context.id,patch:{expectedVersion:context.version,status:'done'}});if(current())await openConversation(context);},()=>mayAssign()&&auth.can('social_inbox.resolve')&&pageAllows('reply'));
     renderMessages();controls();
   }
 

@@ -2,13 +2,14 @@
 // PostgreSQL 17 container. Optional Auth rows stay in a separate local database;
 // production connection credentials are never loaded or used.
 import assert from 'node:assert/strict';
-import { createHash } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { LOCAL_PG17_IMAGE_TAG, startDockerPostgres15 } from './local-social-docker.mjs';
 import { APPLICATION_BACKUP_SCHEMAS, inspectApplicationBackup, copyRowCounts } from './audit-backup-coverage.mjs';
+import { retentionLayout, retentionSql, digestRetentionRows, compareRetentionRows } from './backup-row-retention.mjs';
 
 const root = resolve(join(dirname(fileURLToPath(import.meta.url)), '..'));
 const backupDir = resolve(process.env.MOMO_PRODUCTION_BACKUP_DIR || '');
@@ -94,6 +95,7 @@ const authMigrationHistoryDataIncluded = validateAuthBackup
 const historyVersions = parseMigrationVersions(readFileSync(files['history_data.sql'], 'utf8'));
 const temp = mkdtempSync(join(tmpdir(), 'momo-production-restore-'));
 const sanitized = {};
+const retentionKey = randomBytes(32); // never printed, persisted or passed to psql
 try {
   for (const name of requiredFiles) {
     const target = join(temp, name);
@@ -151,6 +153,54 @@ try {
       'functions',(select coalesce(json_agg(x order by x), '[]') from (select n.nspname||'.'||p.proname||'('||pg_get_function_identity_arguments(p.oid)||'):'||md5(pg_get_functiondef(p.oid))||':'||coalesce(p.proacl::text,'') x from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname in (${applicationScope})) q),
       'policies',(select coalesce(json_agg(x order by x), '[]') from (select schemaname||'.'||tablename||':'||policyname||':'||cmd x from pg_policies where schemaname in (${applicationScope})) q)
     )`));
+
+  const rowSnapshot = (database, tables, { baselineLayout, phase = 'raw', policies = {} } = {}) => {
+    assert.ok(tables.every(name => /^[a-z_][a-z0-9_]*\.[a-z_][a-z0-9_]*$/u.test(name)), 'invalid local retention scope');
+    const schemas = [...new Set(tables.map(name => name.split('.')[0]))].map(name => "'" + name + "'").join(',');
+    const metadata = JSON.parse(psql(database, `select coalesce(json_agg(json_build_object(
+      'schema',n.nspname,'table',c.relname,'name',a.attname,'type',format_type(a.atttypid,a.atttypmod),'ordinal',a.attnum)
+      order by n.nspname,c.relname,a.attnum),'[]') from pg_attribute a join pg_class c on c.oid=a.attrelid
+      join pg_namespace n on n.oid=c.relnamespace where n.nspname in (${schemas}) and c.relkind in ('r','p') and a.attnum>0 and not a.attisdropped`));
+    const layout = retentionLayout(metadata,tables,baselineLayout);
+    const sqlPath = join(temp,'row-retention-' + randomUUID() + '.sql');
+    try {
+      writeFileSync(sqlPath,retentionSql(layout,{phase,policies}),{mode:0o600,flag:'wx'});
+      // All data stays in the isolated process; no raw row is logged/returned.
+      // Batched stdin avoids large SQL arguments and puts no HMAC key in SQL.
+      return digestRetentionRows(layout,psqlFile(database,sqlPath,'-q','-At'),retentionKey);
+    } catch {
+      throw new Error('Isolated full-row retention snapshot failed; private row data not printed');
+    } finally { rmSync(sqlPath,{force:true}); }
+  };
+
+  const bootstrapRetentionPolicy = () => {
+    if (!socialBootstrapPending) return {};
+    const admins = JSON.parse(psql('postgres',`select coalesce(json_agg(json_build_object('id',x.id,'organization',x.organization_id)),'[]') from (
+      select distinct p.id,p.organization_id from public.profiles p join public.user_roles ur on ur.user_id=p.id
+      join public.roles r on r.id=ur.role_id and r.organization_id=p.organization_id where p.status::text='active' and lower(r.name)='admin') x`));
+    assert.equal(admins.length,1,'retention bootstrap requires exactly one active Admin');
+    const admin = admins[0]; assert.match(admin.id,uuidPattern); assert.match(admin.organization,uuidPattern);
+    const pages = JSON.parse(psql('postgres',`select coalesce(json_agg(id::text),'[]') from public.facebook_pages where organization_id='${admin.organization}'::uuid and (external_page_id='390502957490832' or name='MOMO SHOP Хороолол')`));
+    const teams = JSON.parse(psql('postgres',`select coalesce(json_agg(id::text),'[]') from public.social_teams where organization_id='${admin.organization}'::uuid and name='Хороолол сошиал баг'`));
+    assert.ok(pages.length <= 1 && teams.length <= 1,'retention bootstrap target is ambiguous');
+    for (const id of [...pages,...teams]) assert.match(id,uuidPattern);
+    const policies = {};
+    if (pages.length) {
+      const when = `t."id"='${pages[0]}'::uuid`;
+      policies['public.facebook_pages'] = {
+        external_page_id:{when,before:"to_jsonb(coalesce(t.\"external_page_id\",'390502957490832'))",after:'to_jsonb(t."external_page_id")'},
+        credential_reference:{when,before:"to_jsonb(coalesce(t.\"credential_reference\",'render:momoshop-messenger-bot:META_PAGE_ACCESS_TOKEN'))",after:'to_jsonb(t."credential_reference")'},
+        // The reviewed migration intentionally sets only this target's clock.
+        updated_at:{when,before:"'null'::jsonb",after:"'null'::jsonb"},
+      };
+      const accessWhen = `t."page_id"='${pages[0]}'::uuid and t."user_id"='${admin.id}'::uuid`;
+      policies['public.social_page_user_access'] = Object.fromEntries(['can_read','can_reply','can_assign'].map(column => [column,
+        {when:accessWhen,before:'to_jsonb(true)',after:'to_jsonb(t."'+column+'")'}]));
+    }
+    if (teams.length) policies['public.social_team_members'] = {is_active:{
+      when:`t."team_id"='${teams[0]}'::uuid and t."user_id"='${admin.id}'::uuid`,before:'to_jsonb(true)',after:'to_jsonb(t."is_active")'}};
+    return policies;
+  };
 
   try {
     psql('postgres', `
@@ -211,12 +261,19 @@ try {
       }
     }
     const baseline = catalogSnapshot('postgres');
+    const applicationTables = [...applicationBackup.counts.keys()];
+    const fullRowsBefore = rowSnapshot('postgres',applicationTables);
+    const migrationPolicy = bootstrapRetentionPolicy();
+    const expectedRowsAfterMigration = rowSnapshot('postgres',applicationTables,{baselineLayout:fullRowsBefore.layout,phase:'before',policies:migrationPolicy});
+    const authTables = validateAuthBackup ? [...parsedAuth.counts.keys()].map(name => 'auth.' + name) : [];
+    const authRowsBefore = validateAuthBackup ? rowSnapshot('auth_restore',authTables) : null;
 
     pg.execInContainer(['pg_dump', '-h', '/tmp', '-U', 'momo_local', '-Fc', '-f', '/tmp/pre-migration.dump', 'postgres']);
     psqlFile('postgres', rollbackSql);
     assert.deepEqual(catalogSnapshot('postgres'), baseline, 'pending migration transaction did not roll back cleanly');
     for (const [table, expected] of parsed.counts) assert.equal(count('postgres', table), expected, 'rollback changed restored data in ' + table);
     assertApplicationRows('postgres');
+    const transactionRowRetention = compareRetentionRows(fullRowsBefore,rowSnapshot('postgres',applicationTables,{baselineLayout:fullRowsBefore.layout}));
 
     for (let i = 0; i < migrations.length; i++) {
       psqlFile('postgres', migrations[i].path, '--single-transaction');
@@ -249,6 +306,9 @@ try {
       assert.equal(Number(psql('postgres', `select count(*) from public.social_team_members tm join public.social_teams t on t.id=tm.team_id join public.profiles p on p.id=tm.user_id where t.name='Хороолол сошиал баг' and t.organization_id=p.organization_id and tm.is_active`)), 1, 'Khoroolol team member bootstrap mismatch');
       assert.equal(Number(psql('postgres', `select count(*) from public.social_page_user_access a join public.facebook_pages p on p.id=a.page_id join public.profiles pr on pr.id=a.user_id where p.external_page_id='390502957490832' and p.organization_id=pr.organization_id and a.can_read and a.can_reply and a.can_assign`)), 1, 'Khoroolol Page access bootstrap mismatch');
     }
+    const allowedAdditions = new Set(['public.permissions','public.role_permissions',...[...additiveBootstrapTables].map(name=>'public.'+name)]);
+    const migrationRowRetention = compareRetentionRows(expectedRowsAfterMigration,
+      rowSnapshot('postgres',applicationTables,{baselineLayout:fullRowsBefore.layout,phase:'after',policies:migrationPolicy}),{allowAdditionalRows:allowedAdditions});
 
     pg.execInContainer(['createdb', '-h', '/tmp', '-U', 'momo_local', 'rollback_fixture']);
     pg.execInContainer(['pg_restore', '-h', '/tmp', '-U', 'momo_local', '--exit-on-error', '--dbname', 'rollback_fixture', '/tmp/pre-migration.dump']);
@@ -256,6 +316,15 @@ try {
     assert.equal(Number(psql('rollback_fixture', 'select count(*) from supabase_migrations.schema_migrations')), historyVersions.size, 'rollback backup migration history mismatch');
     for (const [table, expected] of parsed.counts) assert.equal(count('rollback_fixture', table), expected, 'rollback backup row mismatch for ' + table);
     assertApplicationRows('rollback_fixture');
+    const archiveRowRetention = compareRetentionRows(fullRowsBefore,rowSnapshot('rollback_fixture',applicationTables,{baselineLayout:fullRowsBefore.layout}));
+    let authArchiveRowRetention = {status:'SKIPPED',reason:'explicit_Auth_backup_validation_not_enabled'};
+    if (validateAuthBackup) {
+      compareRetentionRows(authRowsBefore,rowSnapshot('auth_restore',authTables,{baselineLayout:authRowsBefore.layout}));
+      pg.execInContainer(['pg_dump','-h','/tmp','-U','momo_local','-Fc','-f','/tmp/separate-auth-pre-migration.dump','auth_restore']);
+      pg.execInContainer(['createdb','-h','/tmp','-U','momo_local','auth_rollback_fixture']);
+      pg.execInContainer(['pg_restore','-h','/tmp','-U','momo_local','--exit-on-error','--dbname','auth_rollback_fixture','/tmp/separate-auth-pre-migration.dump']);
+      authArchiveRowRetention = compareRetentionRows(authRowsBefore,rowSnapshot('auth_rollback_fixture',authTables,{baselineLayout:authRowsBefore.layout}));
+    }
 
     const evidence = {
       status: 'PASS', database: 'isolated-local-postgresql17.6.1.166', productionWrites: 0,
@@ -267,6 +336,18 @@ try {
       applicationRowsBySchema: applicationBackup.rowsBySchema,
       applicationFunctionsBySchema: applicationBackup.functionCounts,
       privateSchemaRowsAndRollbackVerified: true,
+      fullRowRetention:{ algorithm:'HMAC-SHA256; private random per-run key; private individual-row multiset fingerprints',
+        applicationTransactionRollback:transactionRowRetention, applicationArchiveRollback:archiveRowRetention,
+        applicationReviewedMigration:migrationRowRetention, separateAuthArchiveRollback:authArchiveRowRetention,
+        projection:'Original explicit column names/order/PostgreSQL types; newly added columns excluded; missing/type-changed originals fail',
+        reviewedMigrationNormalizations:socialBootstrapPending ? {
+          migration:'202612010002_bootstrap_khoroolol_social.sql',
+          target:'Only existing Khoroolol Page/team and the unique active bootstrap Admin; identities not printed',
+          expectedChanges:['target Page external_page_id/credential_reference null-only fill','target membership is_active=true','target Page/Admin can_read/can_reply/can_assign=true'],
+          volatileException:'Only the existing target facebook_pages.updated_at is masked; every unrelated row/field remains exact',
+          permittedNewRows:[...allowedAdditions],
+        } : null,
+        combinedAuthApplicationRestoreVerified:false, singleConsistentSourceSnapshotVerified:false, rawRowsPrinted:false, keysPrinted:false },
       backupScope: 'application_schemas_plus_separate_auth_and_migration_history',
       authMigrationHistoryDataIncluded,
       singleConsistentSnapshotVerified: false, storageObjectsRestored: false,
@@ -278,5 +359,6 @@ try {
     console.log(JSON.stringify(evidence, null, 2));
   } finally { await pg.stop(); }
 } finally {
+  retentionKey.fill(0);
   rmSync(temp, { recursive: true, force: true });
 }
