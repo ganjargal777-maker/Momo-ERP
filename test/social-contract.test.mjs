@@ -195,9 +195,36 @@ test('AI-only staff skip Page registry RPC and retain saved replies/history with
   assert.equal(queries.includes('products'),false);assert.equal(queries.includes('inventory_balances'),false);
 });
 
+test('Inbox assignment reads batch just the requested IDs for the selected organization and Page', async () => {
+  const { MomoSocialService } = exportsFor();
+  const requests = [];
+  const client = { from(table) {
+    assert.equal(table, 'social_conversation_assignments');
+    const params = {};
+    return {
+      select() { return this; },
+      eq(key, value) { params[key] = value; return this; },
+      in(key, values) {
+        assert.equal(key, 'external_conversation_id');
+        requests.push({ ...params, ids: plain(values) });
+        return Promise.resolve({ data: values.map(id => ({ external_conversation_id: id })), error: null });
+      }
+    };
+  } };
+  const auth = { profile: { id: 'user', organizationId: ORG }, can: () => true, client };
+  const ids = Array.from({ length: 43 }, (_, index) => `message-${index}`);
+  const rows = await new MomoSocialService(auth).listInboxAssignments(PAGE_A, [...ids, ids[0]]);
+  assert.deepEqual(plain(rows.map(row => row.external_conversation_id)), ids);
+  assert.deepEqual(requests.map(request => request.ids.length), [20, 20, 3]);
+  assert.ok(requests.every(request => request.organization_id === ORG && request.page_id === PAGE_A));
+  auth.can = () => false;
+  assert.equal((await new MomoSocialService(auth).listInboxAssignments(PAGE_B, ids)).length, 0);
+  assert.equal(requests.length, 3);
+});
+
 function catalogFixture({ permissions = ['ai_assistant.use', 'products.read', 'inventory.read'],
   products = [{ id: PRODUCT, sku: 'SYNTHETIC-1', name: 'Synthetic product', sale_price: 10, is_active: true }],
-  stock = [], stockError = null } = {}) {
+  stock = [], stockError = null, groundedFlag = { enabled: true } } = {}) {
   const { MomoSocialService } = exportsFor(), queries = [], calls = [];
   const client = {
     from(table) {
@@ -208,6 +235,7 @@ function catalogFixture({ permissions = ['ai_assistant.use', 'products.read', 'i
         or(value) { query.expression = value; return this; },
         order(key, options) { query.ordering.push([key, options.ascending]); return this; },
         limit(value) { query.limit = value; return this; },
+        maybeSingle() { return Promise.resolve({ data: groundedFlag, error: null }); },
         then(resolve, reject) { return Promise.resolve({ data: table === 'products' ? products : [], error: null }).then(resolve, reject); }
       };
     },
@@ -225,11 +253,24 @@ test('AI catalog shares tenant-scoped literal search and verifies stock through 
   const fixture = catalogFixture({ stock: [{ product_id: PRODUCT, quantity: 0 }] });
   const rows = await fixture.service.searchCatalog('a%_*,"\\)');
   assert.equal(rows[0].verifiedQuantity, 0);
-  assert.equal(fixture.queries.length, 1); assert.equal(fixture.queries[0].table, 'products');
-  assert.deepEqual(fixture.queries[0].filters, [['organization_id', ORG], ['is_active', true]]);
-  assert.equal(fixture.queries[0].expression, 'name.imatch."(?q)a%_*,\\"\\\\)",sku.imatch."(?q)a%_*,\\"\\\\)"');
+  const [flag, products] = fixture.queries;
+  assert.equal(fixture.queries.length, 2);
+  assert.equal(flag.table, 'feature_flags');
+  assert.deepEqual(flag.filters, [['organization_id', ORG], ['key', 'momo_ai_grounded_search']]);
+  assert.equal(products.table, 'products');
+  assert.deepEqual(products.filters, [['organization_id', ORG], ['is_active', true]]);
+  assert.equal(products.expression, 'name.imatch."(?q)a%_*,\\"\\\\)",sku.imatch."(?q)a%_*,\\"\\\\)"');
   assert.deepEqual(fixture.calls, [{ name: 'core_product_stock', parameters: { product_ids: [PRODUCT] } }]);
   assert.equal(fixture.queries.some(query => query.table === 'inventory_balances'), false);
+});
+
+test('disabled or absent grounded search prevents catalog and inventory requests', async () => {
+  for (const groundedFlag of [{ enabled: false }, null]) {
+    const fixture = catalogFixture({ groundedFlag });
+    await assert.rejects(fixture.service.searchCatalog('Synthetic'), { code: 'feature_disabled' });
+    assert.deepEqual(fixture.queries.map(query => query.table), ['feature_flags']);
+    assert.equal(fixture.calls.length, 0);
+  }
 });
 
 test('AI catalog marks unreturned or unauthorized stock unknown and never infers zero from absent balances', async () => {

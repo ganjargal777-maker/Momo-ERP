@@ -123,7 +123,8 @@
         this.client.from('social_conversation_assignments').select('*').order('last_activity_at', { ascending: false }),
         this.client.from('social_saved_replies').select('*').order('updated_at', { ascending: false }),
         this.client.from('social_knowledge_entries').select('*').eq('is_active', true).order('updated_at', { ascending: false }),
-        this.client.from('feature_flags').select('key,enabled').eq('organization_id', this.organizationId).in('key', ['momo_ai_ui', 'social_inbox_ui'])
+        this.client.from('feature_flags').select('key,enabled').eq('organization_id', this.organizationId)
+          .in('key', ['momo_ai_ui', 'momo_ai_grounded_search', 'social_inbox_ui'])
       ]);
       for (const [label, result] of Object.entries({ pages, teams, members, pageTeams, access, presence, profiles, conversations, replies, knowledge, flags })) fail(label, result.error);
       const profileMap = new Map(profiles.data.map(p => [p.id, p]));
@@ -144,6 +145,27 @@
         knowledge: knowledge.data,
         flags: Object.fromEntries(flags.data.map(flag => [flag.key, flag.enabled]))
       };
+    }
+
+    async listInboxAssignments(pageId, externalIds) {
+      if (!uuid.test(pageId ?? '') || !this.auth.can('social_inbox.read')) return [];
+      const ids = [...new Set(externalIds)];
+      const batches = [];
+      // The assignment key is unique per Page. Reading only IDs from one Inbox
+      // page avoids both the Data API row cap and unbounded URL parameters.
+      for (let offset = 0; offset < ids.length; offset += 20) {
+        batches.push(ids.slice(offset, offset + 20));
+      }
+      const rows = await Promise.all(batches.map(async batch => {
+        const result = await this.client.from('social_conversation_assignments')
+          .select('id,page_id,external_conversation_id,team_id,assignee_id,version')
+          .eq('organization_id', this.organizationId).eq('page_id', pageId)
+          .in('external_conversation_id', batch);
+        const assignments = one(result, 'Inbox хуваарилалт унших');
+        if (!Array.isArray(assignments)) throw new Error('Inbox хуваарилалтын хариу буруу байна.');
+        return assignments;
+      }));
+      return rows.flat();
     }
 
     async savePage(input) {
@@ -213,8 +235,13 @@
       // ai_assistant.erp_read is a legacy permission label, not a product or
       // inventory RLS grant. Reuse the existing catalog contract without
       // broadening database permissions or treating hidden stock as zero.
-      if (this.auth.can?.('ai_assistant.use') !== true) {
+      if (this.auth.can?.('ai_assistant.use') !== true || this.auth.can('products.read') !== true) {
         throw Object.assign(new Error('AI туслах ашиглах эрх байхгүй.'), { code: '42501' });
+      }
+      const flag = one(await this.client.from('feature_flags').select('enabled')
+        .eq('organization_id', this.organizationId).eq('key', 'momo_ai_grounded_search').maybeSingle(), 'AI тохиргоо унших');
+      if (flag?.enabled !== true) {
+        throw Object.assign(new Error('ERP бараанд суурилсан AI хайлт идэвхгүй байна.'), { code: 'feature_disabled' });
       }
       const core = new window.MomoCoreService(this.auth);
       const products = (await core.searchProducts(q)).slice(0, 8);
