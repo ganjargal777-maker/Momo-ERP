@@ -86,10 +86,11 @@
   let aiReady=false,aiBusy=false,aiSaveBusy=false,workspaceLoadGeneration=0;
   const aiActorId=auth.profile.id,aiOrganizationId=auth.profile.organizationId;
   const aiContextCurrent=()=>window.nexerpAuth===auth&&auth.profile?.id===aiActorId&&auth.profile?.organizationId===aiOrganizationId;
-  const canUseAi=()=>aiReady&&aiContextCurrent()&&(mockMode||(auth.can('ai_assistant.use')&&state.flags?.momo_ai_ui===true));
+  const aiAccessCurrent=()=>aiContextCurrent()&&(mockMode||(auth.can('ai_assistant.use')&&state.flags?.momo_ai_ui===true));
+  const canUseAi=()=>aiReady&&aiAccessCurrent();
   const canSaveAiContext=()=>aiContextCurrent()&&(mockMode||(auth.can('ai_assistant.use')&&auth.can('ai_suggestions.create')));
   const canSaveAi=()=>canUseAi()&&canSaveAiContext();
-  function syncAiControls(){const enabled=canUseAi()&&!aiBusy&&!aiSaveBusy;document.querySelector('#ai-form')?.querySelectorAll('input,button').forEach(element=>element.disabled=!enabled);const saveEnabled=enabled&&canSaveAi()&&Boolean(lastAiAnswer);for(const id of ['save-ai','save-ai-title']){const control=document.querySelector('#'+id);if(control)control.disabled=!saveEnabled;}}
+  function syncAiControls(){if(!aiAccessCurrent()){activeThread=null;lastAiAnswer=null;const log=document.querySelector('#ai-log');if(log)log.innerHTML='';}const enabled=canUseAi()&&!aiBusy&&!aiSaveBusy;document.querySelector('#ai-form')?.querySelectorAll('input,button').forEach(element=>element.disabled=!enabled);const saveEnabled=enabled&&canSaveAi()&&Boolean(lastAiAnswer);for(const id of ['save-ai','save-ai-title']){const control=document.querySelector('#'+id);if(control)control.disabled=!saveEnabled;}if(!canUseAi())renderSavedReplies();}
   let inboxItems=[],inboxCapabilities=null,nextCursor=null,activeContextId=null,threadGeneration=0,inboxLoadGeneration=0,inboxStatus='';
   const filteredInboxPageSize=100,filteredInboxMaxPages=20;
   const canManage=auth.can('social_teams.manage')&&auth.can('pages.manage');
@@ -98,7 +99,7 @@
   const showError=error=>{if(error.code==='selection_changed')return;const message=(error.message||String(error))+(error.code?' ['+error.code+']':'')+(error.requestId?' · ID: '+error.requestId:'')+(error.retryAfter?' · '+error.retryAfter+' секундийн дараа шалгана уу.':'');window.showToast?window.showToast(message,'error'):alert(message);};
   const inboxActionPermissions={capabilities:'social_inbox.read',list:'social_inbox.read',detail:'social_inbox.read',history:'social_inbox.read',reply:'social_inbox.read',settings:'social_inbox.read',order_intents:'social_inbox.read',suggest:'social_inbox.reply_draft',edit:'social_inbox.reply_draft',approve:'social_inbox.reply_draft',send:'social_inbox.reply_send',update:'social_inbox.assign'};
   function canReadInbox(pageId=selectedPageId){
-    if(!aiContextCurrent()||(!mockMode&&(!auth.can('social_inbox.read')||state.flags?.social_inbox_ui!==true)))return false;
+    if(!aiReady||!aiContextCurrent()||(!mockMode&&(!auth.can('social_inbox.read')||state.flags?.social_inbox_ui!==true)))return false;
     const page=state.pages.find(item=>item.id===pageId);if(!page?.is_active||(!mockMode&&page.connection_status==='disconnected'))return false;
     const access=page.access?.find(row=>row.user_id===auth.profile.id);return mockMode||!access||access.can_read===true;
   }
@@ -129,19 +130,20 @@
   aiView.innerHTML='<div class="page-heading"><div><p class="eyebrow">MOMO AI</p><h1>Ажилтны туслах</h1><p>ERP-ийн баталгаатай мэдээлэлд тулгуурлана.</p></div><span class="integration-status pending" id="ai-mode">Ачаалж байна</span></div><div class="ai-workspace"><section class="panel ai-chat"><div class="ai-chat-head"><span class="ai-avatar">AI</span><div><strong>MOMO AI</strong><small>Баталгаатай source байхгүй бол зохиохгүй</small></div></div><div class="ai-chat-body" id="ai-log"></div><form class="ai-composer" id="ai-form"><input name="query" maxlength="500" placeholder="Барааны нэр эсвэл SKU" disabled><button class="icon-btn" disabled>➤</button></form></section><aside class="panel ai-side"><h3>Хадгалсан хариулт</h3><div id="saved-replies"><p>Хариулт алга.</p></div><label for="save-ai-title">Хадгалсан хариултын нэр</label><input id="save-ai-title" name="savedReplyTitle" maxlength="120" value="Бэлэн хариулт" disabled><button id="save-ai" disabled>Сүүлийн хариултыг хадгалах</button></aside></div>';
   socialView.innerHTML='<div class="page-heading"><div><p class="eyebrow">MULTI-PAGE</p><h1>Чат шүүх</h1><p>Page, баг, ажилтан болон SLA хяналт.</p></div><span class="integration-status pending" id="social-mode">Page сонгоно уу</span></div><div class="social-ops-tabs"><button class="active" data-tab="inbox">Inbox</button><button data-tab="pages">Page</button><button data-tab="teams">Баг</button><button data-tab="analytics">Үзүүлэлт</button></div><div id="social-pane"></div>';
   async function reload(renderAfter=true,authorized=()=>true){
-    if(!aiContextCurrent())return false;
+    if(!aiContextCurrent()){syncAiControls();clearUnreadableInbox();return false;}
     const actor=window.nexerpAuth,actorId=auth.profile.id,organizationId=auth.profile.organizationId;
     const actorCurrent=()=>actor===auth&&aiContextCurrent()&&auth.profile.id===actorId&&auth.profile.organizationId===organizationId&&authorized();
     if(!actorCurrent())return false;
     const generation=++workspaceLoadGeneration,current=()=>generation===workspaceLoadGeneration&&actorCurrent();
+    const discardStale=()=>{if(!aiContextCurrent()){syncAiControls();clearUnreadableInbox();}return false;};
     aiReady=false;syncAiControls();
     try{
-      const loaded=await service.loadWorkspace();if(!current())return false;
+      const loaded=await service.loadWorkspace();if(!current())return discardStale();
       state=loaded;aiReady=true;
       if(selectedPageId&&!state.pages.some(p=>p.id===selectedPageId&&p.is_active)){selectedPageId=null;inbox.selectPage(null,selectedResource);inboxItems=[];inboxCapabilities=null;}
       if(!canUseAi())lastAiAnswer=null;
       syncAiControls();if(renderAfter)render();if(canUseAi())renderSavedReplies();return true;
-    }catch(error){if(!current())return false;aiReady=false;lastAiAnswer=null;syncAiControls();document.querySelector('#ai-mode').textContent='Өгөгдөл ачаалсангүй';throw error;}
+    }catch(error){if(!current())return discardStale();aiReady=false;lastAiAnswer=null;syncAiControls();clearUnreadableInbox();document.querySelector('#ai-mode').textContent='Өгөгдөл ачаалсангүй';throw error;}
   }
   const assignmentExternalId=id=>selectedResource==='comment'?'comment:'+id:id;
   function assignmentFor(id){return state.conversations.find(c=>c.page_id===selectedPageId&&c.external_conversation_id===assignmentExternalId(id));}
@@ -167,7 +169,7 @@
     document.querySelector('#fs').value=selectedStatus;
     document.querySelector('#fp').onchange=event=>selectInbox(event.target.value||null,selectedResource);
     document.querySelector('#fr').onchange=event=>selectInbox(selectedPageId,event.target.value);
-    document.querySelector('#inbox-refresh').onclick=async()=>{if(await reload(false)!==true||!aiContextCurrent())return;renderInbox();await loadInbox(false);};
+    document.querySelector('#inbox-refresh').onclick=async()=>{try{if(await reload(false)!==true||!aiContextCurrent())return;render();if(activeTab==='inbox'&&(mockMode||state.flags?.social_inbox_ui===true))await loadInbox(false);}catch(error){showError(error);}};
     document.querySelector('#inbox-more').onclick=()=>loadInbox(true);
     document.querySelector('#ft').onchange=async event=>{selectedTeamId=event.target.value;selectedAgentId='';inboxItems=[];nextCursor=null;renderInbox();await loadInbox(false);};
     document.querySelector('#fa').onchange=async event=>{selectedAgentId=event.target.value;inboxItems=[];nextCursor=null;drawInbox();await loadInbox(false);};
@@ -314,13 +316,13 @@ function renderPages(){pane().innerHTML=`<div class="management-head"><h2>Page M
 function renderTeams(){pane().innerHTML=`<div class="management-head"><h2>Team Management</h2>${canManage?'<button class="btn primary" id="add-team">Баг нэмэх</button>':''}</div><div class="management-grid">${state.teams.map(t=>`<article class="management-card"><b>${esc(t.name)}</b><span>Ахлагч: ${esc(t.leader||profileName(t.leader_id))}</span><span>${t.members.length} ажилтан · ${state.pages.filter(p=>p.primary===t.id||p.backup===t.id).length}/${t.page_capacity||'∞'} Page</span><span>Идэвхтэй ачаалал: ${state.agents.filter(a=>t.members.includes(a.id)).reduce((s,a)=>s+a.load,0)}</span>${canManage?`<button class="btn secondary" data-edit-team="${t.id}">Засах</button>`:''}</article>`).join('')}</div>`;document.querySelector('#add-team')?.addEventListener('click',()=>editTeam());document.querySelectorAll('[data-edit-team]').forEach(b=>b.onclick=()=>editTeam(state.teams.find(x=>x.id===b.dataset.editTeam)))}
 async function editTeam(team=null){const name=prompt('Багийн нэр',team?.name||'');if(!name)return;const capacity=Number(prompt('Page capacity',team?.page_capacity||8));if(!Number.isInteger(capacity)||capacity<1)return showError(new Error('Capacity нь 1-ээс их бүхэл тоо байна.'));const leaderEmail=prompt('Ахлагчийн email',state.profiles.find(x=>x.id===team?.leader_id)?.email||''),leader=state.profiles.find(x=>x.email.toLowerCase()===String(leaderEmail||'').toLowerCase()),memberEmails=prompt('Гишүүдийн email-ийг таслалаар тусгаарлана',(team?.members||[]).map(id=>state.profiles.find(x=>x.id===id)?.email).filter(Boolean).join(', '))||'',members=memberEmails.split(',').map(x=>x.trim().toLowerCase()).filter(Boolean).map(email=>state.profiles.find(x=>x.email.toLowerCase()===email)).filter(Boolean);try{await service.saveTeam({id:team?.id,name,leaderId:leader?.id||null,capacity,isActive:true,memberIds:[...new Set(members.map(x=>x.id))]});await reload()}catch(e){showError(e)}}
 
-function aiMessage(role,text){const d=document.createElement('div');d.className=`ai-message ${role}`;d.textContent=text;document.querySelector('#ai-log').appendChild(d)}function renderSavedReplies(){const t=document.querySelector('#saved-replies');if(t)t.innerHTML=state.saved.length?state.saved.map(r=>`<article><b>${esc(r.title||'Хадгалсан хариулт')}</b><p>${esc(r.content||r.answer)}</p></article>`).join(''):'<p>Хариулт алга.</p>'}
+function aiMessage(role,text){const d=document.createElement('div');d.className=`ai-message ${role}`;d.textContent=text;document.querySelector('#ai-log').appendChild(d)}function renderSavedReplies(){const t=document.querySelector('#saved-replies');if(t)t.innerHTML=!canUseAi()?'<p>AI туслахын эрх болон тохиргоо баталгаажаагүй байна.</p>':state.saved.length?state.saved.map(r=>`<article><b>${esc(r.title||'Хадгалсан хариулт')}</b><p>${esc(r.content||r.answer)}</p></article>`).join(''):'<p>Хариулт алга.</p>'}
 function verifiedPrice(product){for(const value of[product.discount_price,product.sale_price]){if(typeof value==='number'&&Number.isFinite(value)&&value>=0)return value;if(typeof value==='string'&&/^(?:0|[1-9]\d*)(?:\.\d+)?$/u.test(value)){const parsed=Number(value);if(Number.isFinite(parsed))return parsed;}}return null;}
 function groundedProductAnswer(products){if(!products.length)return'Баталгаатай барааны мэдээлэл олдсонгүй. Үнэ, үлдэгдэл зохиож хариулахгүй.';return products.map(product=>{const price=verifiedPrice(product),name=product.name||'Нэр баталгаажаагүй',sku=product.sku?` (${product.sku})`:'';return`${name}${sku} — үнэ: ${price===null?'баталгаажаагүй':price.toLocaleString('mn-MN')+'₮'}, үлдэгдэл: ${Number.isSafeInteger(product.verifiedQuantity)&&product.verifiedQuantity>=0?product.verifiedQuantity+' ш':'баталгаажаагүй'}`;}).join('\n');}
 document.querySelector('#ai-form').onsubmit=async event=>{
   event.preventDefault();
   if(aiBusy||aiSaveBusy)return;
-  if(!canUseAi()){showError(new Error('AI туслах ашиглах эрх эсвэл тохиргоо идэвхгүй байна.'));return;}
+  if(!canUseAi()){syncAiControls();showError(new Error('AI туслах ашиглах эрх эсвэл тохиргоо идэвхгүй байна.'));return;}
   const query=event.currentTarget.elements.query.value.trim();if(!query)return;
   aiBusy=true;lastAiAnswer=null;syncAiControls();
   try{

@@ -1,0 +1,55 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-12-07",
+  "status": "PASS",
+  "publicRuntimeFetched": true,
+  "publicRuntimeOnly": true,
+  "sourceRuntimeRestored": true,
+  "sourceBuildHashesMatch": true,
+  "assets": [
+    {
+      "file": "social.js",
+      "sha256": "214a33d7d812d668d06b6c8a651730dfecbb7247ab5bab7ee266140523540fe4"
+    },
+    {
+      "file": "social-service.js",
+      "sha256": "0ff7c50ec2cb319672bb7ed892b4ed5150abf6b2c122cd34eab515f24216e6c3"
+    },
+    {
+      "file": "navigation-policy.js",
+      "sha256": "fe8e12daa081bd5a7fc8071d5ca1289c9b74b1856a89c5bbd38d0235643d9899"
+    },
+    {
+      "file": "auth.js",
+      "sha256": "92ce05c8a0b69024071aec0070409bc169d56a6c8e5d52dbe5a5560803fa2328"
+    },
+    {
+      "file": "index.html",
+      "sha256": "dbf84d1d12d04e0a3f9195ff68c07e701324c05ed79aa3587522b844b80b29ec"
+    },
+    {
+      "file": "about.html",
+      "sha256": "1b14d7aedc7248c2a0f8df303fb79ece3494d99d9b6e83e62bb7b4c16f18af9b"
+    }
+  ],
+  "uiMode": "ai-social",
+  "phase9Review": true,
+  "legacyCatalogPublished": false,
+  "publicFiles": [
+    "index.html",
+    "about.html",
+    "styles.css",
+    "app.js",
+    "auth.js",
+    "navigation-policy.js",
+    "core-service.js",
+    "core-ui.js",
+    "social-service.js",
+    "social.js",
+    "favicon.svg",
+    "runtime-config.js"
+  ],
+  "productionWrites": 0,
+  "deployed": false,
+  "createdAt": "2026-12-07T02:26:12.555Z"
+}

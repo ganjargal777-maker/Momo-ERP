@@ -10,7 +10,7 @@ import { runInNewContext } from 'node:vm';
 const ROOT = resolve(import.meta.dirname, '..');
 const ORIGIN = 'https://erp.momoshop.mn';
 const REF = 'lxjkkqypiwnnrjmnpick';
-const PUBLIC_FILES = ['index.html', 'styles.css', 'app.js', 'auth.js', 'navigation-policy.js',
+const PUBLIC_FILES = ['index.html', 'about.html', 'styles.css', 'app.js', 'auth.js', 'navigation-policy.js',
   'core-service.js', 'core-ui.js', 'social-service.js', 'social.js', 'favicon.svg', 'runtime-config.js'];
 const sha256 = value => createHash('sha256').update(value).digest('hex');
 const git = (...args) => execFileSync('git', args, { cwd: ROOT, windowsHide: true, maxBuffer: 8 * 1024 * 1024 });
@@ -77,7 +77,12 @@ export async function runProductionUiChecks({ execute = false, expectedCommit,
     const config = parseRuntime(bodies.get('runtime-config.js').toString('utf8'));
     check('runtime_public_fields_project_and_review_adapter', { projectRef: REF, uiMode: config.uiMode, phase9Messaging: config.phase9Messaging, secretValuesReported: false });
 
-    const html = bodies.get('index.html').toString('utf8'), app = bodies.get('app.js').toString('utf8');
+    const html = bodies.get('index.html').toString('utf8'), about = bodies.get('about.html').toString('utf8'), app = bodies.get('app.js').toString('utf8');
+    for (const marker of ['МНИ гэрэлт нар ХХК', '7120593', 'MOMO SHOP', 'Албан ёсны бүртгэлийн хаяг', 'Дэлгүүрийн хаяг']) {
+      expect(html.includes(marker) && about.includes(marker), 'public_legal_identity_missing');
+    }
+    expect(!/runtime-config|supabase|service[_-]?role|access[_-]?token/iu.test(about), 'public_legal_page_exposes_private_runtime');
+    check('public_legal_identity_and_address_evidence', { publicAboutPath: '/about.html', runtimeLoadedByAbout: false });
     const legacyViews = ['dashboard', 'leads', 'orders', 'delivery', 'products', 'warehouse', 'finance', 'reports', 'customers', 'settings'];
     expect(legacyViews.every(view => html.includes('data-view="' + view + '"')), 'legacy_menu_code_missing');
     expect(html.includes('id="auth-profile"') && html.includes('id="login-form"') && html.includes('id="reset-password-form"'), 'auth_controls_missing');

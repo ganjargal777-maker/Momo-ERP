@@ -739,3 +739,117 @@ test('Page reply denial visibly disables both approval and generic-mode send des
   access.can_reply=false;area.oninput();assert.equal(send.disabled,true);
   const count=fixture.calls.length;await send.onclick();assert.equal(fixture.calls.length,count);
 });
+
+test('saved replies remain private when the initial AI permission or feature flag is denied',async()=>{
+  for(const denied of ['permission','flag']){
+    const fixture=await app({permissions:denied==='permission'?['social_inbox.read']:null,configure:workspace=>{
+      workspace.saved.push({id:'private-saved',title:'PRIVATE_AI_SAVED_REPLY',content:'Private organization answer'});
+      if(denied==='flag')workspace.flags.momo_ai_ui=false;
+    }});
+    assert.ok(aiInputs(fixture).every(control=>control.disabled));
+    assert.doesNotMatch(fixture.document.querySelector('#saved-replies').innerHTML,/PRIVATE_AI_SAVED_REPLY|Private organization answer/);
+    assert.equal(fixture.aiCalls.length,0);
+  }
+});
+
+test('revoked AI access clears previously rendered transcript and saved replies before refusing another save',async()=>{
+  for(const revoked of ['actor','permission','flag']){
+    const grants=['social_inbox.read','ai_assistant.use','ai_suggestions.create'];
+    const fixture=await app({permissions:grants,configure:workspace=>workspace.saved.push({id:'private-saved',title:'PRIVATE_AI_SAVED_REPLY',content:'Private organization answer'})});
+    await aiSubmit(fixture,'PRIVATE_PREVIOUS_AI_QUERY');
+    assert.equal(fixture.document.querySelector('#ai-log').children.length,2);
+    assert.match(fixture.document.querySelector('#saved-replies').innerHTML,/PRIVATE_AI_SAVED_REPLY/);
+    if(revoked==='actor')fixture.replaceAuth({...fixture.auth,profile:{...fixture.auth.profile,id:'replacement-actor'}});
+    else if(revoked==='permission')grants.splice(grants.indexOf('ai_assistant.use'),1);
+    else fixture.workspace.flags.momo_ai_ui=false;
+    await fixture.document.querySelector('#save-ai').onclick();
+    assert.equal(fixture.document.querySelector('#ai-log').children.length,0,'Previous AI transcript must be removed after '+revoked+' revocation');
+    assert.doesNotMatch(fixture.document.querySelector('#saved-replies').innerHTML,/PRIVATE_AI_SAVED_REPLY|Private organization answer/);
+    assert.ok(aiInputs(fixture).every(control=>control.disabled));
+    assert.equal(fixture.aiCalls.filter(call=>call.operation==='save').length,0);
+  }
+});
+
+test('failed workspace refresh clears stale Inbox authorization and permits only an explicit successful retry',async()=>{
+  let reads=0;
+  const fixture=await app({workspaceLoad:()=>{if(++reads===2)throw new Error('Synthetic workspace refresh unavailable');},configure:workspace=>workspace.saved.push({id:'private-saved',title:'PRIVATE_AI_SAVED_REPLY',content:'Private organization answer'})});
+  await openFirst(fixture);
+  const row=fixture.document.querySelectorAll('[data-context-id]')[0],suggest=fixture.document.querySelector('#suggest'),pageSelector=fixture.document.querySelector('#fp');
+  assert.match(fixture.document.querySelector('#thread').querySelector('.thread-messages').innerHTML,/Page A fixture/);
+  await assert.doesNotReject(fixture.document.querySelector('#inbox-refresh').onclick());
+  assert.equal(Boolean(fixture.document.querySelector('#thread').querySelector('.thread-messages')),false);
+  assert.equal(fixture.document.querySelectorAll('[data-context-id]').length,0);
+  assert.doesNotMatch(fixture.document.querySelector('#saved-replies').innerHTML,/PRIVATE_AI_SAVED_REPLY/);
+  assert.ok(aiInputs(fixture).every(control=>control.disabled));
+  const count=fixture.calls.length;
+  await row.onclick();await suggest.onclick();await pageSelector.onchange({target:{value:PAGE_B}});
+  assert.equal(fixture.calls.length,count,'Old Page metadata must not authorize requests after refresh failure');
+  await fixture.document.querySelector('#inbox-refresh').onclick();
+  assert.ok(aiInputs(fixture).every(control=>!control.disabled));
+  assert.equal(fixture.document.querySelectorAll('[data-context-id]').length,1);
+  assert.equal(fixture.calls.at(-1).pageId,PAGE_B);
+});
+
+test('actor replacement before workspace refresh clears previous private UI without fetching another workspace',async()=>{
+  const fixture=await app({configure:workspace=>workspace.saved.push({id:'private-saved',title:'PRIVATE_AI_SAVED_REPLY',content:'Private organization answer'})});
+  await openFirst(fixture);await aiSubmit(fixture,'PRIVATE_PREVIOUS_AI_QUERY');
+  const count=fixture.calls.length;
+  fixture.replaceAuth({...fixture.auth,profile:{...fixture.auth.profile,organizationId:'replacement-organization'}});
+  await fixture.document.querySelector('#inbox-refresh').onclick();
+  assert.equal(fixture.workspaceLoads.length,1);assert.equal(fixture.calls.length,count);
+  assert.equal(Boolean(fixture.document.querySelector('#thread').querySelector('.thread-messages')),false);
+  assert.equal(fixture.document.querySelectorAll('[data-context-id]').length,0);
+  assert.equal(fixture.document.querySelector('#ai-log').children.length,0);
+  assert.doesNotMatch(fixture.document.querySelector('#saved-replies').innerHTML,/PRIVATE_AI_SAVED_REPLY/);
+});
+
+test('workspace refresh respects a newly disabled Social Inbox feature instead of rebuilding the Inbox',async()=>{
+  const fixture=await app();await openFirst(fixture);const count=fixture.calls.length;
+  fixture.workspace.flags.social_inbox_ui=false;
+  await fixture.document.querySelector('#inbox-refresh').onclick();
+  assert.match(fixture.document.querySelector('#social-pane').innerHTML,/Чат шүүх хэсгийг идэвхжүүлээгүй/);
+  assert.equal(Boolean(fixture.document.querySelector('#fp')),false);
+  assert.equal(fixture.calls.length,count);assert.ok(aiInputs(fixture).every(control=>!control.disabled));
+});
+
+test('workspace refresh settling after actor or organization replacement removes both previous private views',async()=>{
+  for(const outcome of ['success','failure'])for(const changed of ['actor','organization']){
+    const pending=deferred();let reads=0;
+    const fixture=await app({workspaceLoad:()=>++reads===1?undefined:pending.promise,configure:workspace=>workspace.saved.push({id:'private-saved',title:'PRIVATE_AI_SAVED_REPLY',content:'Private organization answer'})});
+    await openFirst(fixture);await aiSubmit(fixture,'PRIVATE_PREVIOUS_AI_QUERY');
+    const row=fixture.document.querySelectorAll('[data-context-id]')[0],count=fixture.calls.length;
+    const refresh=fixture.document.querySelector('#inbox-refresh').onclick();await flush();
+    assert.equal(fixture.document.querySelector('#ai-log').children.length,2);
+    assert.ok(fixture.document.querySelector('#thread').querySelector('.thread-messages'));
+    if(changed==='actor')fixture.replaceAuth({...fixture.auth,profile:{...fixture.auth.profile,id:'replacement-actor'}});
+    else fixture.auth.profile.organizationId='replacement-organization';
+    if(outcome==='success')pending.resolve(fixture.workspace);else pending.reject(new Error('Synthetic old-actor refresh failure'));
+    await refresh;
+    assert.equal(Boolean(fixture.document.querySelector('#thread').querySelector('.thread-messages')),false,changed+' '+outcome+' must clear old Inbox');
+    assert.equal(fixture.document.querySelectorAll('[data-context-id]').length,0);
+    assert.equal(fixture.document.querySelector('#ai-log').children.length,0,changed+' '+outcome+' must clear old AI transcript');
+    assert.doesNotMatch(fixture.document.querySelector('#saved-replies').innerHTML,/PRIVATE_AI_SAVED_REPLY/);
+    assert.ok(aiInputs(fixture).every(control=>control.disabled));
+    await row.onclick();assert.equal(fixture.calls.length,count);assert.equal(fixture.workspaceLoads.length,2);
+  }
+});
+
+test('older same-actor workspace completion or failure cannot clear a newer valid Inbox and AI view',async()=>{
+  for(const outcome of ['success','failure']){
+    const old=deferred(),latest=deferred();let reads=0;
+    const fixture=await app({workspaceLoad:()=>++reads===1?undefined:reads===2?old.promise:latest.promise});
+    await openFirst(fixture);await aiSubmit(fixture,'Initial synthetic query');
+    const refresh=fixture.document.querySelector('#inbox-refresh'),first=refresh.onclick();await flush();const second=refresh.onclick();await flush();
+    latest.resolve(fixture.workspace);await second;
+    await fixture.document.querySelectorAll('[data-context-id]')[0].onclick();await aiSubmit(fixture,'Latest authorized synthetic query');
+    const thread=fixture.document.querySelector('#thread').querySelector('.thread-messages'),transcript=fixture.document.querySelector('#ai-log').children.map(message=>message.textContent),count=fixture.calls.length;
+    assert.ok(thread);assert.equal(transcript.length,4);
+    if(outcome==='success')old.resolve(fixture.workspace);else old.reject(new Error('Synthetic stale refresh failure'));
+    await first;
+    assert.equal(fixture.document.querySelector('#thread').querySelector('.thread-messages'),thread);
+    assert.deepEqual(fixture.document.querySelector('#ai-log').children.map(message=>message.textContent),transcript);
+    assert.equal(fixture.document.querySelectorAll('[data-context-id]').length,1);
+    assert.ok(aiInputs(fixture).every(control=>!control.disabled));
+    assert.equal(fixture.calls.length,count);assert.equal(fixture.errors.length,0);
+  }
+});

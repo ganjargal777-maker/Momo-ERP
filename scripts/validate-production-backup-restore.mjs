@@ -1,5 +1,6 @@
 // Restores the protected application logical backup into an isolated, disposable
-// PostgreSQL 17 container. Optional Auth rows stay in a separate local database;
+// PostgreSQL 17 container. Optional combined Auth validation uses another NEW
+// database with real restored Auth tables/functions and only synthetic probes;
 // production connection credentials are never loaded or used.
 import assert from 'node:assert/strict';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
@@ -10,6 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { LOCAL_PG17_IMAGE_TAG, startDockerPostgres15 } from './local-social-docker.mjs';
 import { APPLICATION_BACKUP_SCHEMAS, inspectApplicationBackup, copyRowCounts } from './audit-backup-coverage.mjs';
 import { retentionLayout, retentionSql, digestRetentionRows, compareRetentionRows } from './backup-row-retention.mjs';
+import { validateCombinedBackupRestore } from './combined-backup-restore.mjs';
 
 const root = resolve(join(dirname(fileURLToPath(import.meta.url)), '..'));
 const backupDir = resolve(process.env.MOMO_PRODUCTION_BACKUP_DIR || '');
@@ -17,6 +19,8 @@ const dockerBin = process.env.MOMO_LOCAL_DOCKER_BIN;
 const extraMigrationDirValue = process.env.MOMO_EXTRA_MIGRATION_DIR;
 const pendingMigrationNamesValue = process.env.MOMO_PENDING_MIGRATIONS;
 const validateAuthBackup = process.env.MOMO_VALIDATE_AUTH_BACKUP === 'true';
+const validateCombinedAuth = process.env.MOMO_VALIDATE_COMBINED_AUTH_BACKUP === 'true';
+if (validateCombinedAuth && !validateAuthBackup) throw new Error('Combined restore requires explicit Auth backup validation');
 const requiredFiles = ['schema.sql', 'public_data.sql', 'history_schema.sql', 'history_data.sql',
   ...(validateAuthBackup ? ['auth_schema.sql', 'auth_data.sql'] : [])];
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
@@ -326,6 +330,11 @@ try {
       authArchiveRowRetention = compareRetentionRows(authRowsBefore,rowSnapshot('auth_rollback_fixture',authTables,{baselineLayout:authRowsBefore.layout}));
     }
 
+    const combinedAuthApplication = validateCombinedAuth ? validateCombinedBackupRestore({ pg,temp,psql,psqlFile,rowSnapshot,sanitized,
+      applicationSql:readFileSync(files['schema.sql'],'utf8'),authSql:readFileSync(files['auth_schema.sql'],'utf8'),
+      applicationBefore:fullRowsBefore,authBefore:authRowsBefore,applicationTables,authTables,rollbackSql,migrations,
+      expectedMigrationRows:expectedRowsAfterMigration,migrationPolicy,allowedAdditions })
+      : {status:'SKIPPED',reason:'explicit_combined_Auth_backup_validation_not_enabled'};
     const evidence = {
       status: 'PASS', database: 'isolated-local-postgresql17.6.1.166', productionWrites: 0,
       authRowsCopied: restoredAuthRows, authTablesRestored: restoredAuthTables,
@@ -347,8 +356,10 @@ try {
           volatileException:'Only the existing target facebook_pages.updated_at is masked; every unrelated row/field remains exact',
           permittedNewRows:[...allowedAdditions],
         } : null,
-        combinedAuthApplicationRestoreVerified:false, singleConsistentSourceSnapshotVerified:false, rawRowsPrinted:false, keysPrinted:false },
-      backupScope: 'application_schemas_plus_separate_auth_and_migration_history',
+        combinedAuthApplicationRestoreVerified:combinedAuthApplication.status==='PASS_FOR_EXECUTED_LOCAL_SCOPE',
+        singleConsistentSourceSnapshotVerified:false, rawRowsPrinted:false, keysPrinted:false },
+      combinedAuthApplication,
+      backupScope: validateCombinedAuth ? 'application_and_real_Auth_in_one_isolated_database_plus_separate_baselines' : 'application_schemas_plus_separate_auth_and_migration_history',
       authMigrationHistoryDataIncluded,
       singleConsistentSnapshotVerified: false, storageObjectsRestored: false,
       pendingMigrationsRollbackRehearsed: migrations.length, pendingMigrationsApplied: migrations.length,

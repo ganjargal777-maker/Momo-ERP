@@ -1,0 +1,58 @@
+{
+  "schemaVersion": 2,
+  "scope": "frontend-only",
+  "databaseBackup": false,
+  "authBackup": false,
+  "productionWrites": 0,
+  "authMutations": 0,
+  "startedAt": "2026-12-02T17:41:35.965Z",
+  "baselineCommit": "c007a8db4f84f776049d3689109f16f61b572008",
+  "expectedUiMode": "ai-social",
+  "productionOrigin": "https://erp.momoshop.mn",
+  "previousDeploymentOrigin": null,
+  "previousDeploymentId": null,
+  "projectRef": "lxjkkqypiwnnrjmnpick",
+  "checks": [
+    {
+      "name": "baseline_public_allowlist",
+      "status": "PASS",
+      "files": 12,
+      "excludedLegacyCatalogs": true
+    },
+    {
+      "name": "production_static_snapshot_matches_baseline",
+      "status": "PASS",
+      "files": 12,
+      "runtimeProjectBinding": "lxjkkqypiwnnrjmnpick"
+    },
+    {
+      "name": "isolated_frontend_restore_matches_manifest",
+      "status": "PASS",
+      "files": 12
+    },
+    {
+      "name": "restored_runtime_stays_bound_to_reviewed_project",
+      "status": "PASS"
+    },
+    {
+      "name": "immutable_previous_deployment_matches_snapshot",
+      "status": "BLOCKED",
+      "reason": "Fresh immutable deployment origin/ID were not provided. Retained public snapshot and isolated restore are verified independently."
+    },
+    {
+      "name": "owned_isolated_restore_cleanup",
+      "status": "PASS"
+    }
+  ],
+  "networkRequests": 12,
+  "status": "BLOCKED",
+  "runtime": {
+    "projectRef": "lxjkkqypiwnnrjmnpick",
+    "uiMode": "ai-social",
+    "phase9Messaging": true
+  },
+  "snapshotDirectory": "C:\\Users\\begii\\OneDrive\\Documents\\ChatGPT\\Чат шүүх чат бот үүсгэх\\.worktrees\\production-ui-backup-20261202\\0ce3eb03-1a05-47f7-bd29-193ed9fcc0ae",
+  "manifestSha256": "e5baeb34c200a24ce5485970e7f219320eb4e45aff55ffc466d8a7a6ba304e4e",
+  "frontendBackupRestore": "PASS",
+  "finishedAt": "2026-12-02T17:41:41.579Z"
+}

@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-12-07",
+  "scope": "actual_cua_browser_local_synthetic_fixture",
+  "status": "PASS",
+  "authoredFiles": [
+    "dist/social.js",
+    "dist/social-service.js"
+  ],
+  "checks": [
+    "explicit_synthetic_banner",
+    "Page_selection",
+    "draft_generation",
+    "employee_edit",
+    "approve_version_3",
+    "send_control_disabled_after_approval",
+    "unknown_SKU_no_invented_price_or_stock",
+    "Page_change_clears_previous_approved_draft"
+  ],
+  "browserErrors": 0,
+  "externalBackendConnections": false,
+  "realMessagesSent": 0,
+  "productionAcceptance": false,
+  "fixtureClosed": true,
+  "createdAt": "2026-12-07T02:25:35.277Z"
+}

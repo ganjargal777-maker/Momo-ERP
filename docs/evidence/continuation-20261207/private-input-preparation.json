@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-12-07",
+  "scope": "private_local_input_template_only",
+  "sourceProjectRef": "lxjkkqypiwnnrjmnpick",
+  "connectionFile": "C:\\Users\\begii\\AppData\\Local\\MomoShop\\production-backup-input-20261207\\connection.json",
+  "destination": "C:\\Users\\begii\\AppData\\Local\\MomoShop\\production-backup-input-20261207\\captures",
+  "passwordSet": false,
+  "ownerOnlyAclVerified": true,
+  "outsideGit": true,
+  "ca": {
+    "source": "https://supabase-downloads.s3-ap-southeast-1.amazonaws.com/prod/ssl/prod-ca-2021.crt",
+    "sha256": "700723581420dd1ac98fd7e9ac529f0ef210eadcaf87fc868a3ad7d114c2f3b7",
+    "isCA": true,
+    "validTo": "Apr 26 10:56:53 2031 GMT",
+    "systemTrustStoreChanged": false
+  },
+  "databaseConnections": 0,
+  "productionCaptureExecuted": false,
+  "productionSettingsChanged": false,
+  "createdAt": "2026-12-07T02:22:03.549Z"
+}

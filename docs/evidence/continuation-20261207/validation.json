@@ -1,0 +1,49 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-12-07",
+  "timezone": "Asia/Ulaanbaatar",
+  "scope": "final_local_feature_branch",
+  "regression": {
+    "command": "node --test test/*.test.mjs",
+    "optIn": "MOMO_LOCAL_DOCKER_BIN=existing_local_docker_executable",
+    "total": 354,
+    "pass": 352,
+    "fail": 0,
+    "skipped": 2,
+    "skipReasons": [
+      "separate external LOCAL_DB_URL test entry; compatibility checks execute in allocated PG15 harness",
+      "own-assigned-only policy intentionally outside current contract"
+    ]
+  },
+  "focused": {
+    "uiService": {
+      "pass": 76,
+      "fail": 0,
+      "skipped": 0
+    },
+    "captureDockerCoverage": {
+      "pass": 18,
+      "fail": 0,
+      "skipped": 0
+    },
+    "captureDefaultInert": {
+      "pass": 15,
+      "fail": 0,
+      "skipped": 3
+    },
+    "combinedRestoreHelpers": {
+      "pass": 14,
+      "fail": 0,
+      "skipped": 0
+    }
+  },
+  "actualCombinedRestore": "PASS_FOR_EXECUTED_ISOLATED_SCOPE",
+  "actualCuaBrowser": "PASS_SYNTHETIC_ONLY",
+  "build": "PASS_SOURCE_BUILD_HASHES_MATCH",
+  "independentReview": "NO_BLOCKING_FINDINGS",
+  "productionCapture": "BLOCKED_database_password_required",
+  "productionDeployment": false,
+  "productionGo": "NO_GO",
+  "realMessengerSends": 0,
+  "createdAt": "2026-12-07T02:29:45.837Z"
+}
