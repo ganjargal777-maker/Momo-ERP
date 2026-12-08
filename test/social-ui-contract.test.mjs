@@ -165,6 +165,40 @@ test('status filter restarts server pagination without a cursor and ignores the 
   assert.equal(fixture.errors.length,0);
 });
 
+test('changing the employee filter closes an open conversation excluded by the filter',async()=>{
+  const row=filterAssignment('same-context','u1');
+  const {document,errors}=await app({configure:workspace=>configureInboxFilters(workspace,[row])});
+  await document.querySelector('#fp').onchange({target:{value:PAGE_A}});
+  await document.querySelectorAll('[data-context-id]')[0].onclick();
+  assert.ok(document.querySelector('#approve'));
+
+  const employee=document.querySelector('#fa');employee.value='u2';
+  await employee.onchange({target:employee});
+
+  assert.equal(document.querySelectorAll('[data-context-id]').length,0);
+  assert.ok(!document.querySelector('#approve'),'The excluded conversation editor must close');
+  assert.doesNotMatch(document.querySelector('#customer').innerHTML,/fake-customer/);
+  assert.equal(errors.length,0);
+});
+
+test('a pending detail response cannot reopen a conversation after the status filter changes',async()=>{
+  const detail=inboxDeferred();
+  const {document,calls,errors}=await app({socialHook:body=>body.action==='detail'?detail.promise:undefined});
+  await document.querySelector('#fp').onchange({target:{value:PAGE_A}});
+  const detailRequest=document.querySelectorAll('[data-context-id]')[0].onclick();
+  assert.ok(calls.some(call=>call.action==='detail'));
+
+  const status=document.querySelector('#fs');status.value='done';
+  await status.onchange({target:status});
+  detail.resolve({ok:true,data:filterItem('same-context'),meta:{mode:'live',pageId:PAGE_A,externalPageId:'12345'}});
+  await detailRequest;
+
+  assert.equal(document.querySelectorAll('[data-context-id]').length,0);
+  assert.ok(!document.querySelector('#approve'),'The previous detail response must be discarded');
+  assert.ok(document.querySelector('#thread').querySelector('.inbox-empty'));
+  assert.equal(errors.length,0);
+});
+
 test('closing a conversation under an active status filter removes its row and details',async()=>{
   const {document,calls,errors}=await app();
   await document.querySelector('#fp').onchange({target:{value:PAGE_A}});

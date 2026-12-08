@@ -139,8 +139,8 @@
     document.querySelector('#inbox-refresh').onclick=async()=>{if(await reload(false)!==true||!aiContextCurrent())return;renderInbox();await loadInbox(false);};
     document.querySelector('#inbox-more').onclick=()=>loadInbox(true);
     document.querySelector('#ft').onchange=async event=>{selectedTeamId=event.target.value;selectedAgentId='';inboxItems=[];nextCursor=null;renderInbox();await loadInbox(false);};
-    document.querySelector('#fa').onchange=async event=>{selectedAgentId=event.target.value;inboxItems=[];nextCursor=null;drawInbox();await loadInbox(false);};
-    document.querySelector('#fs').onchange=async event=>{selectedStatus=event.target.value;inboxItems=[];nextCursor=null;drawInbox();await loadInbox(false);};
+    document.querySelector('#fa').onchange=async event=>{selectedAgentId=event.target.value;inboxItems=[];nextCursor=null;renderInbox();await loadInbox(false);};
+    document.querySelector('#fs').onchange=async event=>{selectedStatus=event.target.value;inboxItems=[];nextCursor=null;renderInbox();await loadInbox(false);};
     drawInbox();
   }
   async function selectInbox(pageId,resource){if(pageId!==selectedPageId){selectedTeamId='';selectedAgentId='';}inboxLoadGeneration++;selectedPageId=pageId;selectedResource=resource;inbox.selectPage(pageId,resource);inboxItems=[];inboxAssignments.clear();inboxCapabilities=null;nextCursor=null;inboxStatus='';renderInbox();if(pageId)await loadInbox(false);}
