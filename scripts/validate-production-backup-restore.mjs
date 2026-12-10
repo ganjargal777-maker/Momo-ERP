@@ -1,5 +1,6 @@
-// Restores the read-only production logical backup into an isolated, disposable
-// PostgreSQL 15 container. Production credentials and Auth rows are never loaded.
+// Historical public-only pending-migration validation in disposable PostgreSQL.
+// Optional Auth validation uses a separate database, not a combined real-Auth
+// application restore. Current private-schema captures must use the full gate.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
@@ -7,6 +8,7 @@ import { tmpdir } from 'node:os';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { LOCAL_PG17_IMAGE_TAG, startDockerPostgres15 } from './local-social-docker.mjs';
+import { assertLegacyPublicBackupScope } from './legacy-backup-scope.mjs';
 
 const root = resolve(join(dirname(fileURLToPath(import.meta.url)), '..'));
 const backupDir = resolve(process.env.MOMO_PRODUCTION_BACKUP_DIR || '');
@@ -39,6 +41,14 @@ const files = Object.fromEntries(requiredFiles.map(name => {
   return [name, path];
 }));
 const sha256 = path => createHash('sha256').update(readFileSync(path)).digest('hex');
+// Reject unsupported modern captures before copying private SQL or starting
+// Docker. A historical limited PASS is never a production rollout gate.
+const manifestPath = join(backupDir, 'capture-manifest.json');
+const legacyBackupScope = assertLegacyPublicBackupScope({
+  schemaSql: readFileSync(files['schema.sql'], 'utf8'),
+  applicationDataSql: readFileSync(files['public_data.sql'], 'utf8'),
+  ...(existsSync(manifestPath) ? { manifestText: readFileSync(manifestPath, 'utf8') } : {}),
+});
 
 function parseCopySections(sql, wantedSchema = 'public') {
   const counts = new Map();
@@ -234,6 +244,7 @@ try {
 
     const evidence = {
       status: 'PASS', database: 'isolated-local-postgresql17.6.1.166', productionWrites: 0,
+      ...legacyBackupScope,
       authRowsCopied: restoredAuthRows, authTablesRestored: restoredAuthTables,
       syntheticAuthStubs: parsed.profileIds.length,
       restoredPublicTables: parsed.counts.size, restoredMigrationCount: historyVersions.size,
