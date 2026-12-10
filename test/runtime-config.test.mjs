@@ -37,7 +37,7 @@ test('two-module release is default and full-mode rollback is explicit', () => {
 });
 
 for (const target of ['production', 'preview']) {
-  test(`Vercel ${target} defaults to Chat and two modules without exposing server send controls`, () => {
+  test(`Vercel ${target} retains Chat, AI and authorized reports without exposing server send controls`, () => {
     for (const ref of ['lxjkkqypiwnnrjmnpick', 'mmvmvweitrhlgqtjadaz']) {
       const config = resolveRuntimeConfig(settings({
         VITE_SUPABASE_URL: `https://${ref}.supabase.co`, VERCEL: '1', VERCEL_ENV: target,
@@ -53,7 +53,10 @@ for (const target of ['production', 'preview']) {
       assert.equal(policy.initial('dashboard'), 'ai-inbox');
       assert.equal(policy.allowed('ai-assistant'), true);
       assert.equal(policy.allowed('ai-inbox'), true);
-      for (const view of ['dashboard', 'leads', 'orders', 'delivery', 'products', 'warehouse', 'finance', 'reports', 'customers', 'settings']) {
+      assert.equal(policy.allowed('reports'), true);
+      assert.equal(policy.comingSoon('reports'), false);
+      assert.equal(policy.initial('reports'), 'reports');
+      for (const view of ['dashboard', 'leads', 'orders', 'delivery', 'products', 'warehouse', 'finance', 'customers', 'settings']) {
         assert.equal(policy.comingSoon(view), true, `${target}: ${view} remains suspended`);
         assert.equal(policy.allowed(view), false);
       }

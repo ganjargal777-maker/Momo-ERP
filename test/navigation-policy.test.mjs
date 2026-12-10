@@ -1,9 +1,12 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {readFileSync} from 'node:fs';import {runInNewContext} from 'node:vm';
 const window={};runInNewContext(readFileSync(new URL('../dist/navigation-policy.js',import.meta.url),'utf8'),{window});
 const create=window.MomoNavigationPolicy.create;
+
+
 test('two-module release defaults to Inbox even with a bookmarked legacy module',()=>{
   const p=create({mode:'ai-social',can:()=>true});assert.equal(p.initial('orders'),'ai-inbox');assert.equal(p.initial('ai-assistant'),'ai-inbox');
-  for(const name of ['dashboard','leads','orders','delivery','products','warehouse','finance','reports','customers','settings']){assert.equal(p.comingSoon(name),true);assert.equal(p.allowed(name),false);}
+  for(const name of ['dashboard','leads','orders','delivery','products','warehouse','finance','customers','settings']){assert.equal(p.comingSoon(name),true);assert.equal(p.allowed(name),false);}
+  assert.equal(p.comingSoon('reports'),false);assert.equal(p.allowed('reports'),true);assert.equal(p.initial('reports'),'reports');
   assert.equal(p.allowed('ai-assistant'),true);assert.equal(p.allowed('ai-inbox'),true);
 });
 test('two-module navigation never grants a missing permission and rejects unknown/deep-link targets',()=>{
@@ -13,6 +16,19 @@ test('two-module navigation never grants a missing permission and rejects unknow
 });
 test('full-mode rollback preserves legacy permissions and valid requested views',()=>{
   const p=create({mode:'full',can:p=>['orders.read','social_inbox.read'].includes(p)});assert.equal(p.initial('ai-inbox'),'ai-inbox');assert.equal(p.allowed('orders'),true);assert.equal(p.allowed('settings'),false);assert.equal(p.comingSoon('orders'),false);assert.throws(()=>create({mode:'unknown'}));
+});
+
+test('report-only employees can open reports in the restricted release without other module grants',()=>{
+  for(const permission of ['reports.view','reports.manage']){
+    const p=create({mode:'ai-social',can:code=>code===permission});
+    assert.equal(p.initial(),'reports');assert.equal(p.initial('reports'),'reports');
+    assert.equal(p.allowed('reports'),true);assert.equal(p.allowed('settings'),false);
+    assert.equal(p.allowed('ai-inbox'),false);assert.equal(p.allowed('orders'),false);
+  }
+  const denied=create({mode:'ai-social',can:code=>code==='reports.edit'});
+  assert.equal(denied.allowed('reports'),false);assert.equal(denied.initial('reports'),null);
+  const local=create({mode:'ai-social',localMock:true,can:()=>false});
+  assert.equal(local.allowed('reports'),false);assert.equal(local.allowed('ai-inbox'),true);
 });
 
 

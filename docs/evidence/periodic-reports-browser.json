@@ -1,0 +1,63 @@
+{
+  "checkedAtUtc": "2026-12-10T08:15:52.409Z",
+  "scope": "fresh-loopback-GoTrue-PostgREST-PG15-Chromium",
+  "checks": [
+    {
+      "name": "all non-production-bootstrap migrations compile on the fresh local database",
+      "status": "PASS"
+    },
+    {
+      "name": "report-only employee can navigate directly to released Reports",
+      "status": "PASS"
+    },
+    {
+      "name": "manual inputs calculate change, target achievement and spend/revenue immediately",
+      "status": "PASS"
+    },
+    {
+      "name": "save persists inputs and automatically stores AI for the exact department and version",
+      "status": "PASS"
+    },
+    {
+      "name": "Slide show supports fullscreen dialog, keyboard navigation, exit and focus restoration",
+      "status": "PASS"
+    },
+    {
+      "name": "unsaved changes hide stale AI and slideshow clearly identifies the draft",
+      "status": "PASS"
+    },
+    {
+      "name": "reload retains inputs and past weekly reports remain immutable in archive",
+      "status": "PASS"
+    },
+    {
+      "name": "monthly and quarterly tabs create separate idempotent current reports",
+      "status": "PASS"
+    },
+    {
+      "name": "manager assigns an employee to a department with edit access",
+      "status": "PASS"
+    },
+    {
+      "name": "report layout fits a mobile viewport without page-level horizontal overflow",
+      "status": "PASS"
+    },
+    {
+      "name": "assigned employee can edit only their department and revoked edit rights become read-only",
+      "status": "PASS"
+    }
+  ],
+  "status": "PASS",
+  "productionWrites": 0,
+  "externalEmails": 0,
+  "liveOpenAIRequests": 0,
+  "hostedProductionVerified": false,
+  "aiProvider": "synthetic mock; actual auth/RLS/store handler",
+  "iconMockOnly": true,
+  "appliedMigrations": 20,
+  "departmentCount": 2,
+  "pageErrors": [],
+  "aiProviderRequests": 2,
+  "ownedStackCleaned": true,
+  "cleanupFailures": []
+}

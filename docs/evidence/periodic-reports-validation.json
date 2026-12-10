@@ -1,0 +1,54 @@
+{
+  "checkedAtUtc": "2026-12-10T07:31:22.912Z",
+  "scope": "local-only-synthetic",
+  "status": "PASS",
+  "productionRollout": "BLOCKED",
+  "productionWrites": 0,
+  "liveOpenAIRequests": 0,
+  "tests": {
+    "regression": {
+      "command": "npm test",
+      "pass": 294,
+      "fail": 0,
+      "skipped": 3
+    },
+    "reportDatabase": {
+      "command": "node --test test/report-db.local.test.mjs with explicit owned local Docker",
+      "pass": 11,
+      "fail": 0,
+      "skipped": 0
+    },
+    "browser": {
+      "command": "node scripts/browser-reports-acceptance.mjs with explicit local Docker and Chromium",
+      "pass": 11,
+      "fail": 0,
+      "skipped": 0,
+      "providerMock": true
+    },
+    "publicBuild": {
+      "pass": true,
+      "publicFiles": 15,
+      "reportAssets": 4,
+      "legacyCatalogPublished": false
+    },
+    "syntaxAndWhitespace": {
+      "pass": true
+    }
+  },
+  "commit": "not performed",
+  "push": "not performed",
+  "deployment": "not performed",
+  "remoteVerification": "SKIPPED",
+  "blockers": [
+    "Current production backup/restore and rollback acceptance not independently verified in this task",
+    "Existing server OPENAI_API_KEY and REPORT_AI_MODEL availability not remotely verified"
+  ],
+  "unmodifiedProductionSystems": [
+    "ERP",
+    "Supabase",
+    "Meta/Messenger",
+    "Render",
+    "Vercel",
+    "GitHub"
+  ]
+}

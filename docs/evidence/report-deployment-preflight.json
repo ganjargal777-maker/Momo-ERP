@@ -1,0 +1,36 @@
+{
+  "checkedAtUtc": "2026-12-10T08:17:57.612Z",
+  "release": "periodic-department-reports",
+  "baseCommit": "1e42efd9df46be538bf8d66ec29cd9224724146b",
+  "status": "READY_FOR_BACKUP_GATE",
+  "scope": "report-only; unrelated Boost/core/social changes excluded",
+  "regression": {
+    "pass": 312,
+    "fail": 0,
+    "skipped": 3
+  },
+  "localBrowser": {
+    "pass": 11,
+    "fail": 0,
+    "providerMock": true,
+    "productionWrites": 0
+  },
+  "publicFrontendBackup": {
+    "status": "PASS",
+    "files": 13,
+    "isolatedRestore": "PASS",
+    "previousDeploymentId": "FvDigW8cfeSZTPw82LHkyuHSvGmh"
+  },
+  "publicBuild": {
+    "status": "PASS",
+    "files": 16,
+    "reportAssets": 4
+  },
+  "ai": {
+    "existingProductionKeyFound": false,
+    "liveProviderRequests": 0,
+    "credentialLocationQuestionPending": true
+  },
+  "productionDatabaseChanged": false,
+  "productionDeploymentChanged": false
+}

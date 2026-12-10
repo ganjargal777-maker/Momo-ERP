@@ -34,3 +34,6 @@ verify_jwt = true
 
 [functions.bot-access-check]
 verify_jwt = false
+
+[functions.report-analysis]
+verify_jwt = true
