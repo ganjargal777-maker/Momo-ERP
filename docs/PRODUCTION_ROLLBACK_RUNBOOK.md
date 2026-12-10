@@ -7,13 +7,52 @@ explicit deployment approval and a fresh logical or platform backup.
 
 1. Confirm the linked project ref is `lxjkkqypiwnnrjmnpick`.
 2. Record `supabase migration list --remote` and the application commit SHA.
-3. Create separate schema and data dumps with `supabase db dump --remote`.
-4. Store the dumps outside Git, restrict filesystem access to the operator, and
-   record SHA-256 hashes.
-5. Restore the dumps into an isolated Supabase/PostgreSQL environment and check
-   Auth user, profile, organization, role, and orphan counts.
-6. Apply every pending migration to the restored copy and run database, RLS,
-   authentication, invitation, and browser acceptance tests.
+3. Create one canonical custom-format `pg_dump` archive from one read-only
+   consistent source snapshot. Include `public`, `momo_bot_private`,
+   `momo_core_private`, `momo_messaging`, `momo_social_private`,
+   `momo_reports_private`, `momo_employee_private`, `auth` and
+   `supabase_migrations`. Derive application, Auth and migration-history SQL
+   projections offline from that same archive; independent dump invocations do
+   not establish a common snapshot.
+4. Store the archive and projections outside Git with owner-only filesystem
+   access. Record archive/manifest/file SHA-256 hashes, source table counts,
+   archive table inventory and actual restore input hashes. Do not print raw
+   Auth, employee, payroll or business rows in evidence.
+5. Validate current captures with the postdeploy manifest gate below, then
+   restore all application schemas, real Auth and history together in one
+   isolated database. Verify every captured table, original-row retention,
+   foreign keys, Owner identity, grants, RLS, local Auth/session probes and
+   archive recovery. Separate Auth stubs or a no-op profile trigger do not prove
+   the combined application/Auth restore.
+6. Restore an already-deployed capture as-is; do not replay the Social bundle.
+   For a future release, explicitly review the pending SQL list and local-file
+   to remote-history mapping before applying it to the restored copy. Run the
+   relevant rollback, RLS, authentication and browser tests locally. Never send
+   real invitations or write synthetic records to production for acceptance.
+
+## Current Social backup integrity gate
+
+Use `postdeploy` for current production captures, including empty employee
+tables. The three employee-private tables, public role/grant/assignment/scope
+tables and configured Owner row must be included. Compare the complete source
+inventory with the archive and restore; minimum required tables alone do not
+prove that every current table was captured.
+
+```powershell
+node scripts/validate-social-backup-manifest.mjs --execute --phase postdeploy --backup-directory '<absolute private capture directory>' --expected-archive-sha256 '<recorded archive SHA-256>' --expected-manifest-sha256 '<recorded manifest SHA-256>'
+```
+
+A manifest PASS verifies integrity and coverage only: `restoreVerified` and
+`productionRolloutReady` remain false until the separate combined restore and
+acceptance evidence is reviewed. Keep that evidence hash-linked to the same
+archive and source snapshot.
+
+`npm run validate:production-backup` is the historical public-only migration
+checker. It rejects current private-schema/unified-role captures before Docker
+starts. Any legacy PASS is explicitly limited, with
+`fullApplicationRestoreVerified`, `combinedAuthApplicationRestoreVerified`,
+`singleConsistentSnapshotVerified` and `productionRolloutReady` all false; it
+must not be used as the current production backup gate.
 
 ## Rollback decision
 
