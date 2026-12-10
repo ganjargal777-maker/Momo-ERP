@@ -1,0 +1,389 @@
+{
+  "releaseId": "boost-20261210T085645Z-aeae8c6d",
+  "directory": "C:\\Users\\begii\\.codex\\releases\\boost-20261210T085645Z-aeae8c6d",
+  "preparedAtUtc": "2026-12-10T08:56:47.477Z",
+  "productionOrigin": "https://erp.momoshop.mn",
+  "source": "Exact current public ERP baseline plus Boost-only overlay",
+  "deploymentPerformed": false,
+  "productionWrites": 0,
+  "liveMetaRequests": 0,
+  "uiMode": "ai-social",
+  "supabaseOrigin": "https://lxjkkqypiwnnrjmnpick.supabase.co",
+  "publicKeySha256": "0083e6cede2fea5b7f7e0940f2ede360fd79a4e842721f8d3d71442f3a25a4cf",
+  "preservedBehavior": [
+    "Every already-deployed app, auth, core, social, report and styles byte",
+    "Current live UI mode: ai-social",
+    "Existing navigation access, released modules and initial routes verified under individual/all/denied grants",
+    "Existing public about page and logo",
+    "Exact production runtime configuration bytes including current review flags"
+  ],
+  "excludedLocalChanges": [
+    "All unrelated authored app/auth/core/social/report modifications; their current LIVE versions are retained",
+    "Products catalog and private/server files"
+  ],
+  "files": [
+    {
+      "path": "about.html",
+      "bytes": 2899,
+      "baselineSha256": "53fcbd5192735690720b4d56a118f4b270ef3de5baad8224401ce20db29a6391",
+      "releaseSha256": "53fcbd5192735690720b4d56a118f4b270ef3de5baad8224401ce20db29a6391",
+      "change": "preserved"
+    },
+    {
+      "path": "app.js",
+      "bytes": 49220,
+      "baselineSha256": "eda9d281783a0af8739778633a1e13e9a9bdf5867fc477ac2faf0b57da30d22c",
+      "releaseSha256": "eda9d281783a0af8739778633a1e13e9a9bdf5867fc477ac2faf0b57da30d22c",
+      "change": "preserved"
+    },
+    {
+      "path": "assets/momo-shop-logo.png",
+      "bytes": 470101,
+      "baselineSha256": "d511f7c5f5d1ae78af35b210ecc3c5130379426c3a9e76d1e0de91b5ea10c5a0",
+      "releaseSha256": "d511f7c5f5d1ae78af35b210ecc3c5130379426c3a9e76d1e0de91b5ea10c5a0",
+      "change": "preserved"
+    },
+    {
+      "path": "auth.js",
+      "bytes": 16865,
+      "baselineSha256": "5081d3c8ed93a4b7cd5265458c801724bb2d9147240de3cb0cf51d7724021b3e",
+      "releaseSha256": "5081d3c8ed93a4b7cd5265458c801724bb2d9147240de3cb0cf51d7724021b3e",
+      "change": "preserved"
+    },
+    {
+      "path": "boost-model.js",
+      "bytes": 5115,
+      "baselineSha256": null,
+      "releaseSha256": "2d871f5942fe525b254f329eb90a2f63cddfb504230c9560f8e59d596f4eddf0",
+      "change": "boost-overlay"
+    },
+    {
+      "path": "boost-service.js",
+      "bytes": 12554,
+      "baselineSha256": null,
+      "releaseSha256": "0856caf725112d0e1772caf0e1e799de7d667d270116c335bb61963c63494096",
+      "change": "boost-overlay"
+    },
+    {
+      "path": "boost-ui.js",
+      "bytes": 21429,
+      "baselineSha256": null,
+      "releaseSha256": "141bd7cbce81bf33d347ecc966de177561a496aed2f639629fa31b9b01606f35",
+      "change": "boost-overlay"
+    },
+    {
+      "path": "boost.css",
+      "bytes": 5426,
+      "baselineSha256": null,
+      "releaseSha256": "e6eed323784df96e6653c90a46318440d6af4b644f4c1b4bdb0286b2b6a846fa",
+      "change": "boost-overlay"
+    },
+    {
+      "path": "core-service.js",
+      "bytes": 20186,
+      "baselineSha256": "d50df516c215ff2cc7af2000762466e8d6c1eb066f241e0b792857d9d074dc63",
+      "releaseSha256": "d50df516c215ff2cc7af2000762466e8d6c1eb066f241e0b792857d9d074dc63",
+      "change": "preserved"
+    },
+    {
+      "path": "core-ui.js",
+      "bytes": 45429,
+      "baselineSha256": "7795412d62f588bd484c7afb68c276d4071d1c922c09fc06ed8033bca39a36a6",
+      "releaseSha256": "7795412d62f588bd484c7afb68c276d4071d1c922c09fc06ed8033bca39a36a6",
+      "change": "preserved"
+    },
+    {
+      "path": "favicon.svg",
+      "bytes": 235,
+      "baselineSha256": "31bf070b405aebe78cd177949210f63e570518fb3cb400d6609769c9b29dc26e",
+      "releaseSha256": "31bf070b405aebe78cd177949210f63e570518fb3cb400d6609769c9b29dc26e",
+      "change": "preserved"
+    },
+    {
+      "path": "index.html",
+      "bytes": 34189,
+      "baselineSha256": "92f4a25776a9576bf58b1e8c7429074f845f872a0fc0709d912b8203a3e4fe00",
+      "releaseSha256": "9a11f9397499b634709a2f2858ee045446dfad01e2eb7d2c99ce31561252546d",
+      "change": "boost-patch"
+    },
+    {
+      "path": "navigation-policy.js",
+      "bytes": 1405,
+      "baselineSha256": "66f5e3de20246f142304196d95b671e2dd322c71d6322b71d2814758d96830b0",
+      "releaseSha256": "0c9d4727e7609ae2a05a4fba7032f8779e1fbc3e5e2a12d8c1eccc601de1dc47",
+      "change": "boost-patch"
+    },
+    {
+      "path": "report-model.js",
+      "bytes": 13241,
+      "baselineSha256": "70592868d010a0f33f8e3f1cf631b8620a88661ace7d5dfdded0334a8ed26563",
+      "releaseSha256": "70592868d010a0f33f8e3f1cf631b8620a88661ace7d5dfdded0334a8ed26563",
+      "change": "preserved"
+    },
+    {
+      "path": "report-service.js",
+      "bytes": 6394,
+      "baselineSha256": "e2d6aadf15ca4accd0786ec9bdac75f650b8cad844f5b89717b951369191bf51",
+      "releaseSha256": "e2d6aadf15ca4accd0786ec9bdac75f650b8cad844f5b89717b951369191bf51",
+      "change": "preserved"
+    },
+    {
+      "path": "report-ui.js",
+      "bytes": 38963,
+      "baselineSha256": "0337721b6b5f1e20b18d878d93ff5bdcf1149ee7398d989a395c0cd5d8125e77",
+      "releaseSha256": "0337721b6b5f1e20b18d878d93ff5bdcf1149ee7398d989a395c0cd5d8125e77",
+      "change": "preserved"
+    },
+    {
+      "path": "reports.css",
+      "bytes": 15764,
+      "baselineSha256": "de7c6ac1586031ecd87552bc09513b40f03747d8a8fa397bc14f5cfa9752ac14",
+      "releaseSha256": "de7c6ac1586031ecd87552bc09513b40f03747d8a8fa397bc14f5cfa9752ac14",
+      "change": "preserved"
+    },
+    {
+      "path": "runtime-config.js",
+      "bytes": 189,
+      "baselineSha256": "c2b011a966232e3a944a42c58726e3dd45e8f2a8b8eee3660e222b74c8460f41",
+      "releaseSha256": "c2b011a966232e3a944a42c58726e3dd45e8f2a8b8eee3660e222b74c8460f41",
+      "change": "preserved"
+    },
+    {
+      "path": "social-service.js",
+      "bytes": 20454,
+      "baselineSha256": "54e08b179da3f1934f607b6eda47b8120e36c0a00ce7693e6d0b0c686238078f",
+      "releaseSha256": "54e08b179da3f1934f607b6eda47b8120e36c0a00ce7693e6d0b0c686238078f",
+      "change": "preserved"
+    },
+    {
+      "path": "social.js",
+      "bytes": 44780,
+      "baselineSha256": "72f168b99dd4324ff709bc42c403c9abbc8a7c657c34ee714f7bd3201a96ba98",
+      "releaseSha256": "72f168b99dd4324ff709bc42c403c9abbc8a7c657c34ee714f7bd3201a96ba98",
+      "change": "preserved"
+    },
+    {
+      "path": "styles.css",
+      "bytes": 49592,
+      "baselineSha256": "b2a1de9a0a16b9c4f3fae90896240a134ce2878deb0bb9c78afe24cf42cc8213",
+      "releaseSha256": "b2a1de9a0a16b9c4f3fae90896240a134ce2878deb0bb9c78afe24cf42cc8213",
+      "change": "preserved"
+    }
+  ],
+  "baselineResponseHeaders": [
+    {
+      "path": "index.html",
+      "cacheControl": "public, max-age=0, must-revalidate",
+      "contentType": "text/html; charset=utf-8",
+      "etag": "W/\"3149b18af1e16dc148a1f6f80ebaebbe\"",
+      "security": {
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "no-referrer",
+        "x-frame-options": "DENY"
+      }
+    },
+    {
+      "path": "styles.css",
+      "cacheControl": "public, max-age=0, must-revalidate",
+      "contentType": "text/css; charset=utf-8",
+      "etag": "W/\"9a9040f526ee61cc42aa40c8b382a42f\"",
+      "security": {
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "no-referrer",
+        "x-frame-options": "DENY"
+      }
+    },
+    {
+      "path": "favicon.svg",
+      "cacheControl": "public, max-age=0, must-revalidate",
+      "contentType": "image/svg+xml",
+      "etag": "\"01e68f25c7cfacd283df8f163c54aaa0\"",
+      "security": {
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "no-referrer",
+        "x-frame-options": "DENY"
+      }
+    },
+    {
+      "path": "runtime-config.js",
+      "cacheControl": "no-store, max-age=0",
+      "contentType": "application/javascript; charset=utf-8",
+      "etag": "\"2271f4e14a26d9ce0e47f76ec0641627\"",
+      "security": {
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "no-referrer",
+        "x-frame-options": "DENY"
+      }
+    },
+    {
+      "path": "navigation-policy.js",
+      "cacheControl": "public, max-age=0, must-revalidate",
+      "contentType": "application/javascript; charset=utf-8",
+      "etag": "W/\"5be751b2478ce54818d989e3188bdfeb\"",
+      "security": {
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "no-referrer",
+        "x-frame-options": "DENY"
+      }
+    },
+    {
+      "path": "core-service.js",
+      "cacheControl": "public, max-age=0, must-revalidate",
+      "contentType": "application/javascript; charset=utf-8",
+      "etag": "W/\"3636e574902c793d2468c5035b1150d9\"",
+      "security": {
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "no-referrer",
+        "x-frame-options": "DENY"
+      }
+    },
+    {
+      "path": "core-ui.js",
+      "cacheControl": "public, max-age=0, must-revalidate",
+      "contentType": "application/javascript; charset=utf-8",
+      "etag": "W/\"ed0082bcda30373565f6cee60d75ec55\"",
+      "security": {
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "no-referrer",
+        "x-frame-options": "DENY"
+      }
+    },
+    {
+      "path": "auth.js",
+      "cacheControl": "no-cache, max-age=0, must-revalidate",
+      "contentType": "application/javascript; charset=utf-8",
+      "etag": "W/\"d22e590fa00daf85e1add71dc020605f\"",
+      "security": {
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "no-referrer",
+        "x-frame-options": "DENY"
+      }
+    },
+    {
+      "path": "app.js",
+      "cacheControl": "public, max-age=0, must-revalidate",
+      "contentType": "application/javascript; charset=utf-8",
+      "etag": "W/\"bad827600fea701583719e837bceef25\"",
+      "security": {
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "no-referrer",
+        "x-frame-options": "DENY"
+      }
+    },
+    {
+      "path": "social-service.js",
+      "cacheControl": "public, max-age=0, must-revalidate",
+      "contentType": "application/javascript; charset=utf-8",
+      "etag": "W/\"56f35617b94342c1db1c1ab2994e56ad\"",
+      "security": {
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "no-referrer",
+        "x-frame-options": "DENY"
+      }
+    },
+    {
+      "path": "social.js",
+      "cacheControl": "public, max-age=0, must-revalidate",
+      "contentType": "application/javascript; charset=utf-8",
+      "etag": "W/\"82c59a8b6c16513e5f9aac83e032e6c3\"",
+      "security": {
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "no-referrer",
+        "x-frame-options": "DENY"
+      }
+    },
+    {
+      "path": "reports.css",
+      "cacheControl": "public, max-age=0, must-revalidate",
+      "contentType": "text/css; charset=utf-8",
+      "etag": "W/\"b46527d5eae9c690384a87024ab350a2\"",
+      "security": {
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "no-referrer",
+        "x-frame-options": "DENY"
+      }
+    },
+    {
+      "path": "report-model.js",
+      "cacheControl": "public, max-age=0, must-revalidate",
+      "contentType": "application/javascript; charset=utf-8",
+      "etag": "W/\"a40f9d237e85ee39537486bf289e22a4\"",
+      "security": {
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "no-referrer",
+        "x-frame-options": "DENY"
+      }
+    },
+    {
+      "path": "report-service.js",
+      "cacheControl": "public, max-age=0, must-revalidate",
+      "contentType": "application/javascript; charset=utf-8",
+      "etag": "W/\"862338cb7fda8384da3cd6a32a645277\"",
+      "security": {
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "no-referrer",
+        "x-frame-options": "DENY"
+      }
+    },
+    {
+      "path": "report-ui.js",
+      "cacheControl": "public, max-age=0, must-revalidate",
+      "contentType": "application/javascript; charset=utf-8",
+      "etag": "W/\"882e1c2b1abdba103ec3a625ba080dde\"",
+      "security": {
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "no-referrer",
+        "x-frame-options": "DENY"
+      }
+    },
+    {
+      "path": "assets/momo-shop-logo.png",
+      "cacheControl": "public, max-age=0, must-revalidate",
+      "contentType": "image/png",
+      "etag": "\"eca06a022e881ae92603483c056cf9a5\"",
+      "security": {
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "no-referrer",
+        "x-frame-options": "DENY"
+      }
+    },
+    {
+      "path": "about.html",
+      "cacheControl": "public, max-age=0, must-revalidate",
+      "contentType": "text/html; charset=utf-8",
+      "etag": "W/\"7887f03e60f57a44cff3cb72e5f60153\"",
+      "security": {
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "no-referrer",
+        "x-frame-options": "DENY"
+      }
+    }
+  ],
+  "rollback": {
+    "directory": "C:\\Users\\begii\\.codex\\releases\\boost-20261210T085645Z-aeae8c6d\\rollback",
+    "prepared": true,
+    "deploymentVerified": false
+  },
+  "localValidation": {
+    "status": "PASS",
+    "files": 21,
+    "preserved": 15,
+    "patched": [
+      "index.html",
+      "navigation-policy.js"
+    ],
+    "added": [
+      "boost-model.js",
+      "boost-service.js",
+      "boost-ui.js",
+      "boost.css"
+    ]
+  },
+  "browserAcceptance": {
+    "status": "PENDING",
+    "productionVerified": false
+  },
+  "docs": {
+    "buildOutput": "https://vercel.com/docs/build-output-api/configuration"
+  }
+}
