@@ -158,3 +158,5 @@ Production нэвтрүүлэлт **BLOCKED**: энэ ажлын хүрээнд 
 ## Байршуулалтын тусгаарласан хувилбар — 2026-12-10
 
 Одоогийн production `1e42efd9df46be538bf8d66ec29cd9224724146b` эх кодод суурилан зөвхөн тайлангийн өөрчлөлтийг тусгаарласан. Legal болон deployed core/social файлуудыг SHA256-аар хэвээр тулгасан. Тусгаарласан regression:312 PASS,0 FAIL,3 SKIPPED; local browser:11 PASS. Production өгөгдлийн сангийн нөөц/restore gate болон AI credential холболтын төлөвийг `docs/evidence/report-deployment-preflight.json` болон дараагийн deployment evidence-ээс үзнэ.
+
+Шинэ consistent backup болон 62 application/real Auth/159 FK/full-row retention/transaction/archive rollback gate PASS болсон. Зөвхөн report migration production-д `20261210084606` ledger version-оор нэвтэрсэн; локал `20261210071123` migration-тай SHA256 ижил. `report-analysis` v1 ACTIVE, JWT хамгаалалттай. Frontend promotion болон шинэ AI key setup үргэлжилж байна; эцсийн live шалгалтыг deployment evidence-ээр тусад нь батална.

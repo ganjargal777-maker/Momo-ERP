@@ -2,7 +2,7 @@
   "checkedAtUtc": "2026-12-10T08:17:57.612Z",
   "release": "periodic-department-reports",
   "baseCommit": "1e42efd9df46be538bf8d66ec29cd9224724146b",
-  "status": "READY_FOR_BACKUP_GATE",
+  "status": "BACKEND_DEPLOYED_FRONTEND_READY",
   "scope": "report-only; unrelated Boost/core/social changes excluded",
   "regression": {
     "pass": 312,
@@ -29,8 +29,45 @@
   "ai": {
     "existingProductionKeyFound": false,
     "liveProviderRequests": 0,
-    "credentialLocationQuestionPending": true
+    "credentialLocationQuestionPending": false,
+    "secureNewKeySetupRequested": true
   },
-  "productionDatabaseChanged": false,
-  "productionDeploymentChanged": false
+  "productionDatabaseChanged": true,
+  "productionDeploymentChanged": false,
+  "databaseBackup": {
+    "status": "PASS",
+    "singleConsistentSnapshotVerified": true,
+    "sourceTables": 90,
+    "restoredApplicationTables": 62,
+    "restoredPublicTables": 33,
+    "migrationHistory": 30,
+    "checkedForeignKeys": 159,
+    "realAuthProfileSessionGuards": "PASS",
+    "fullRowRetention": "PASS",
+    "transactionRollback": "PASS",
+    "archiveRollback": "PASS",
+    "privateArchiveSha256": "b3c0a68e021829ba9458a2ad77f4c050917e34b85af4d6e07a2e1185fe1e7c5c",
+    "manifestSha256": "6dff3443f0b1847dd6bae15803e483774928c2d5c3f121d50472a11656d985d6",
+    "allSixRestoreInputsHashLinked": true,
+    "roleGlobalsIncluded": false,
+    "rawLegacyConsistencyFlag": false,
+    "consistencyNote": "Independent read-only exported-snapshot capture and exact restored-input hashes prove the source snapshot; legacy validator hardcoded flag retained unchanged."
+  },
+  "migration": {
+    "name": "periodic_department_reports",
+    "localVersion": "20261210071123",
+    "remoteVersion": "20261210084606",
+    "sha256": "86c25de94074701b80ff91ecbbff5533f0c86767e675fe49a0502cfaa6a10bb7",
+    "rlsEnabled": true,
+    "authenticatedDirectDml": false,
+    "newRoleGrants": "qualifying existing system Admin only",
+    "businessDataDeletedOrOverwritten": false
+  },
+  "edgeFunction": {
+    "name": "report-analysis",
+    "version": 1,
+    "status": "ACTIVE",
+    "verifyJwt": true,
+    "secretConfigured": false
+  }
 }
