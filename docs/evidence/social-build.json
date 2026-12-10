@@ -1,62 +1,68 @@
 {
-  "checkedAtUtc": "2026-12-10T09:34:19.950Z",
+  "checkedAtUtc": "2026-12-10T10:50:13.049Z",
   "status": "PASS",
+  "source": "exact Git index blobs; platform-neutral bytes matching Linux deployment",
+  "buildDirectory": "C:\\Users\\begii\\AppData\\Local\\Temp\\MomoERP-social-reviewed-build-oHJ1XM\\build",
   "files": [
     {
       "name": "index.html",
-      "sha256": "6a845e49861549af115f693a18b0e272449398c419778a5267a7735c273ea5bc"
+      "sha256": "1335a19f873f42abe3c1e69f0f91df29c9638613e141104b238bd618e8a795c7"
     },
     {
       "name": "about.html",
-      "sha256": "1b14d7aedc7248c2a0f8df303fb79ece3494d99d9b6e83e62bb7b4c16f18af9b"
+      "sha256": "53fcbd5192735690720b4d56a118f4b270ef3de5baad8224401ce20db29a6391"
     },
     {
       "name": "styles.css",
-      "sha256": "cfe8432b710a8cc999effdff20ee6950c7d307166cb63091ae0a3c8671f66d10"
+      "sha256": "b2a1de9a0a16b9c4f3fae90896240a134ce2878deb0bb9c78afe24cf42cc8213"
     },
     {
       "name": "app.js",
-      "sha256": "3d2084533f142d87f01d1574868f91b8a180d364f9dadd8021eec32737c4f6df"
+      "sha256": "b4eb7b6d0d690e3015ce4ba75b365cf3354ead50d10c8ccce04a4c5f452c21e8"
     },
     {
       "name": "auth.js",
-      "sha256": "07f1d1c5f24943efbd47992796d256d2cf919f2f5e7cbca5b609d7c7711b565f"
+      "sha256": "c651fce79ac0208eac4bf10d4170bd447265850723ea3c3957b8d91ef3fd4c20"
     },
     {
       "name": "navigation-policy.js",
-      "sha256": "f98ca860d383a861c7fcaeade4ee05ab9ae45b69eb86337c9b626afd79935f2f"
+      "sha256": "af6a8109f14f7d1cb11c27f8cd3749a1ece65676064c0bb80b6408f328ae1051"
     },
     {
       "name": "core-service.js",
-      "sha256": "708281a45d3122302d68f7dce04e522c1d451938fa347d4f05f983b96f249d13"
+      "sha256": "d50df516c215ff2cc7af2000762466e8d6c1eb066f241e0b792857d9d074dc63"
     },
     {
       "name": "core-ui.js",
-      "sha256": "d252671ef15b54be33becad9e0e25466fb55fcb40e741cadbea9138c450635a0"
+      "sha256": "fb51069d1e4a17f183e80212c829796dac8e04163e8f1d1a40e6015f59945af7"
+    },
+    {
+      "name": "settings-ui.js",
+      "sha256": "f44ea732c69ff72d2b323be0f253488ee2c6281a0f2d8fa5051c401f20c49414"
     },
     {
       "name": "social-service.js",
-      "sha256": "0150c8acb29f600e60b76caf75974256bad307595034431333e18696682bc6cc"
+      "sha256": "54e08b179da3f1934f607b6eda47b8120e36c0a00ce7693e6d0b0c686238078f"
     },
     {
       "name": "social.js",
-      "sha256": "b47d6c141f1cd1db2ce4e8d3a358987eabbe28cdaffb6c47aacce2dd5a3bdec0"
+      "sha256": "72f168b99dd4324ff709bc42c403c9abbc8a7c657c34ee714f7bd3201a96ba98"
     },
     {
       "name": "report-model.js",
-      "sha256": "088e7d664d5acd0903f74ba246a13b7e38cb3bd61e6be9200302caff9b7eb3e0"
+      "sha256": "cf349ba9bd97ef901c88ec94e3c534aa17a12dea7ee3c2e31d288559c1ff62c0"
     },
     {
       "name": "report-service.js",
-      "sha256": "f7816d690e62f26de4b6cb795b052972a35ca1230f39b86aabc3ffce9cbdc415"
+      "sha256": "62430278200a4f9b7ddd106b09546d386d6615f6a6021f2aeeb7b8d72a266833"
     },
     {
       "name": "report-ui.js",
-      "sha256": "0eca2c203858396ea0b454fb9d11a87e64d8b2a06c605ac796afedcfb303b0ec"
+      "sha256": "6675c9b6ad27f03fb38e18df62aac9b3bb93f6bc727b450e107831daf20335a6"
     },
     {
       "name": "reports.css",
-      "sha256": "1cf285ba39619115a887a65fc3ad2b3d0cc6a1d18cae10fe59ac3a8b8ac24f97"
+      "sha256": "0179466a82ea16c3a08d3c1e1221c74235a382979692bc194ad11fd22dcc9943"
     },
     {
       "name": "employee-social-model.js",
@@ -64,39 +70,51 @@
     },
     {
       "name": "employee-social-service.js",
-      "sha256": "427f7fe582989b01913ccc9174cbe7e00e2470a341bfb3c96d4c642b9a2a04df"
+      "sha256": "8c48581fcdff8e2749270e8cf0d79c3f7df5829b6686813bab6edeeb1b10e6fa"
     },
     {
       "name": "employee-social-ui.js",
-      "sha256": "7a79913ae5bffb7b212337fbb19c75db7e1e172557e0b180506f016464517b32"
+      "sha256": "67d4d55efe682a5572e71ff6928f51aa6e75708f090fdbb97ed7b29ad31d53e4"
     },
     {
       "name": "employee-social.css",
       "sha256": "33968101a93b20c7e7dba60790fd0860ea5e23f203e85284a7c2727e8aab8778"
     },
     {
+      "name": "settings-permissions.js",
+      "sha256": "2354ffff985f106e1ebe113f0e8a2c5919c86af392b68b715f19b103979cc604"
+    },
+    {
+      "name": "settings-permissions.css",
+      "sha256": "4272a51b9702086ea72cce16e96a4d718d2d8062133fb1c865f4f5adfbf0207b"
+    },
+    {
       "name": "boost-model.js",
-      "sha256": "6f1f2802e7c82b6776de60b93da030041b59c508fbb3dd529ede1a1f3e0dbd1d"
+      "sha256": "2d871f5942fe525b254f329eb90a2f63cddfb504230c9560f8e59d596f4eddf0"
     },
     {
       "name": "boost-service.js",
-      "sha256": "1d77d7aff749ca5c24384ba19f7cc51c478f7ca777f966d4758127ce5f652712"
+      "sha256": "0856caf725112d0e1772caf0e1e799de7d667d270116c335bb61963c63494096"
     },
     {
       "name": "boost-ui.js",
-      "sha256": "faf2f377770ddd8a3b09303ec31da2a9c02fe8e7b2aa3cf1379fce3eaa926eda"
+      "sha256": "141bd7cbce81bf33d347ecc966de177561a496aed2f639629fa31b9b01606f35"
     },
     {
       "name": "boost.css",
-      "sha256": "247fa1b538a29752afb993c85fe2f8a22dc9e8e97487b5033b38fbd1c2118b5e"
+      "sha256": "e6eed323784df96e6653c90a46318440d6af4b644f4c1b4bdb0286b2b6a846fa"
     },
     {
       "name": "favicon.svg",
-      "sha256": "b105241825afa1f4d1e2e738578f6580918484e059229797746818fe079250dc"
+      "sha256": "31bf070b405aebe78cd177949210f63e570518fb3cb400d6609769c9b29dc26e"
     },
     {
       "name": "runtime-config.js",
       "sha256": "c2b011a966232e3a944a42c58726e3dd45e8f2a8b8eee3660e222b74c8460f41"
+    },
+    {
+      "name": "assets/momo-shop-logo.png",
+      "sha256": "d511f7c5f5d1ae78af35b210ecc3c5130379426c3a9e76d1e0de91b5ea10c5a0"
     }
   ],
   "runtimeUnchanged": true,

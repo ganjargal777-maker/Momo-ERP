@@ -15,9 +15,9 @@ import { PUBLIC_FILES } from './build-deployment.mjs';
 
 const root=resolve(import.meta.dirname,'..');
 const types={'.html':'text/html','.js':'application/javascript','.css':'text/css','.svg':'image/svg+xml','.png':'image/png'};
-export async function runEmployeeSocialBrowserAcceptance({dockerBin,chromiumPath}={}) {
+export async function runEmployeeSocialBrowserAcceptance({dockerBin,chromiumPath,rollbackDirectory}={}) {
   const evidence={checkedAtUtc:new Date().toISOString(),scope:'synthetic-fresh-loopback-GoTrue-PostgREST-PG15-full-ERP-shell-Chromium',status:'FAIL',checks:[],productionWrites:0,externalMessages:0,externalPayments:0,hostedProductionVerified:false,socialProviderMocked:false,iconsMocked:true};
-  let server,stack,database,browser,config,activePage,stage='start';
+  let server,stack,database,browser,config,activePage,stage='start',staticRoot=join(root,'dist');
   const secrets=[],pageErrors=[],contexts=[];
   const safe=value=>secrets.reduce((text,secret)=>secret?text.replaceAll(secret,'[REDACTED]'):text,String(value)).replace(/https?:\/\/[^\s"'<>]+/gu,address=>{try{const u=new URL(address);return u.origin+u.pathname;}catch{return '[URL]';}}).slice(0,450);
   const check=async(name,fn)=>{stage=name;await fn();evidence.checks.push({name,status:'PASS'});console.log('PASS '+name);};
@@ -29,7 +29,7 @@ export async function runEmployeeSocialBrowserAcceptance({dockerBin,chromiumPath
         if(pathname==='/runtime-config.js'){res.writeHead(200,{'Content-Type':'application/javascript','Cache-Control':'no-store'});res.end('window.__NEXERP_CONFIG__='+JSON.stringify(config)+';');return;}
         const relative=pathname==='/'?'index.html':decodeURIComponent(pathname.slice(1));
         if(!PUBLIC_FILES.includes(relative)&&!/^assets\/[a-zA-Z0-9._-]+\.png$/u.test(relative))throw new Error('Not public');
-        res.writeHead(200,{'Content-Type':(types[extname(relative)]??'application/octet-stream')+'; charset=utf-8','Cache-Control':'no-store'});res.end(await readFile(join(root,'dist',relative)));
+        res.writeHead(200,{'Content-Type':(types[extname(relative)]??'application/octet-stream')+'; charset=utf-8','Cache-Control':'no-store'});res.end(await readFile(join(staticRoot,relative)));
       }catch{res.writeHead(404);res.end();}
     });
     server.listen(0,'127.0.0.1');await once(server,'listening');const origin='http://127.0.0.1:'+server.address().port;
@@ -48,14 +48,14 @@ export async function runEmployeeSocialBrowserAcceptance({dockerBin,chromiumPath
     const presetIds=Object.fromEntries((await database.query('SELECT id,preset_key FROM public.roles WHERE organization_id=$1 AND preset_key IS NOT NULL',[org])).rows.map(row=>[row.preset_key,row.id]));
     const admin=createClient(stack.apiUrl,stack.serviceKey,{auth:{persistSession:false,autoRefreshToken:false}}),users={};
     await check('synthetic employees are active with zero ERP business roles',async()=>{
-      for(const [key,department]of [['developer','Техник'],['employee','Маркетинг'],['finance','Санхүү'],['head','Маркетинг'],['otherhead','Борлуулалт'],['manager','Маркетинг'],['director','Удирдлага'],['other','Борлуулалт'],['foreign','Бусад']]){
+      for(const [key,department]of [['developer','Техник'],['technician','Техник'],['employee','Маркетинг'],['finance','Санхүү'],['head','Маркетинг'],['otherhead','Борлуулалт'],['manager','Маркетинг'],['director','Удирдлага'],['other','Борлуулалт'],['foreign','Бусад']]){
         const created=await admin.auth.admin.createUser({email:`social-${key}@example.invalid`,password,email_confirm:true,app_metadata:{organization_id:key==='foreign'?foreignOrg:org},user_metadata:{first_name:'SYNTHETIC '+key}});assert.equal(created.error,null);users[key]=created.data.user.id;
         await database.query("UPDATE public.profiles SET organization_id=$2,status='active',first_name=$3,department=$4,position='SYNTHETIC role' WHERE id=$1",[users[key],key==='foreign'?foreignOrg:org,'SYNTHETIC '+key,department]);
       }
       assert.equal(Number((await database.query('SELECT count(*) n FROM public.user_roles WHERE user_id=ANY($1::uuid[])',[Object.values(users)])).rows[0].n),0);
       // Explicit local fixture bootstrap of the technical administrator only.
-      await database.query('INSERT INTO public.user_roles(user_id,role_id,assigned_by) VALUES($1,$2,$1)',[users.developer,presetIds.developer]);
-      evidence.syntheticAccounts=Object.keys(users).length;evidence.fixtureBootstrap='system presets seeded in two new synthetic organizations; one Developer ERP preset bootstrap, all staff roles assigned through actual Settings UI';
+      await database.query('INSERT INTO public.user_roles(user_id,role_id,assigned_by) VALUES($1,$2,$1)',[users.developer,presetIds.developer]);await database.query('INSERT INTO momo_reports_private.settings_owners(organization_id,user_id) VALUES($1,$2)',[org,users.developer]);
+      evidence.syntheticAccounts=Object.keys(users).length;evidence.fixtureBootstrap='system presets seeded in two new synthetic organizations; one Developer ERP preset and explicit private configured Owner bootstrap; all staff roles assigned through actual Settings UI';
     });
     const sdk=await readFile(join(root,'node_modules/@supabase/supabase-js/dist/umd/supabase.js'));
     browser=await chromium.launch({executablePath:chromiumPath,headless:true});
@@ -77,11 +77,11 @@ export async function runEmployeeSocialBrowserAcceptance({dockerBin,chromiumPath
     const settings=async page=>{await page.locator('[data-view="settings"]').click();await page.locator('#view-settings.active').waitFor();await page.locator('[data-settings-tab="users"]').click();};
     const assign=async(page,user,roleId)=>{await settings(page);const select=page.locator('[data-assign-role="'+user+'"]');await select.selectOption(roleId);await page.waitForFunction(({user,roleId})=>{const select=document.querySelector('[data-assign-role="'+user+'"]');return select&&!select.disabled&&select.value===roleId;},{user,roleId});};
     const openSocial=async page=>{await page.locator('[data-view="employee-social"]').click();await ready(page);};
-    const developer=await login('developer');let customReaderRole,otherPage;
+    const developer=await login('developer');let customReaderRole,otherPage,technicianPage;
     await check('technical Developer uses one Settings role selector for all ERP and Social assignments',async()=>{
       assert.equal(await developer.evaluate(()=>window.nexerpAuth.employeeAccess),true);assert.equal(await developer.evaluate(()=>window.nexerpAuth.can('users.manage')),true);assert.equal(await developer.evaluate(()=>window.nexerpAuth.can('social.payroll.prepare')),false);
-      for(const [key,preset]of [['finance','finance'],['head','department_head'],['otherhead','department_head'],['manager','manager'],['director','director']])await assign(developer,users[key],presetIds[preset]);
-      assert.equal(Number((await database.query('SELECT count(*) n FROM public.user_roles WHERE user_id=ANY($1::uuid[])',[Object.values(users)])).rows[0].n),6);
+      for(const [key,preset]of [['technician','developer'],['finance','finance'],['head','department_head'],['otherhead','department_head'],['manager','manager'],['director','director']])await assign(developer,users[key],presetIds[preset]);
+      assert.equal(Number((await database.query('SELECT count(*) n FROM public.user_roles WHERE user_id=ANY($1::uuid[])',[Object.values(users)])).rows[0].n),7);
       await openSocial(developer);await tab(developer,'access');assert.equal(await developer.locator('[data-es-form="access"]').count(),0);assert.equal(await developer.locator('a[href="#settings"]').count(),1);await tab(developer,'payroll');assert.equal(await developer.locator('[data-es-form="payroll"]').count(),0);
     });
     await check('Settings clones locked preset, persists granular scopes and renders module matrix',async()=>{
@@ -98,10 +98,14 @@ export async function runEmployeeSocialBrowserAcceptance({dockerBin,chromiumPath
       await developer.locator('#add-user').click();await developer.locator('#user-modal.open').waitFor();assert.equal(await developer.locator('#new-user-role').inputValue(),presetIds.operator);await developer.locator('#user-modal-cancel').click();
       evidence.invitationSubmission='SKIPPED; create form/default role verified, no external invitation submitted';
     });
+    await check('non-owner Developer raw grants do not confer configured Owner controls',async()=>{
+      const technician=technicianPage=await login('technician');assert.equal(await technician.evaluate(()=>window.nexerpAuth.settingsOwner),false);assert.equal(await technician.evaluate(()=>window.nexerpAuth.can('settings.manage')),false);assert.equal(await technician.locator('[data-view="settings"]').isVisible(),false);await tab(technician,'access');assert.equal(await technician.locator('a[href="#settings"]').count(),0);
+      const denied=await technician.evaluate(async()=>{const result=await window.nexerpAuth.client.rpc('settings_role_context');return {code:result.error?.code??null};});assert.equal(denied.code,'42501');assert.equal(Number((await database.query("SELECT count(*) n FROM public.user_roles ur JOIN public.role_permissions rp ON rp.role_id=ur.role_id WHERE ur.user_id=$1 AND rp.permission_code='users.manage'",[users.technician])).rows[0].n),1);
+    });
     const employee=await login('employee');
     await check('role-less employee reads directory and remains denied unrelated ERP modules',async()=>{
       assert.equal(await employee.locator('.es-tabs button').count(),7);assert.equal(await employee.locator('[data-view="ai-inbox"]').isVisible(),false);assert.equal(await employee.locator('[data-view="reports"]').isVisible(),false);assert.deepEqual(await employee.evaluate(()=>window.nexerpAuth.permissions),[]);
-      await tab(employee,'directory');assert.equal(await employee.locator('.es-member').count(),8);assert.equal((await employee.locator('.es-body').textContent()).includes('SYNTHETIC foreign'),false);
+      await tab(employee,'directory');assert.equal(await employee.locator('.es-member').count(),9);assert.equal((await employee.locator('.es-body').textContent()).includes('SYNTHETIC foreign'),false);
       await employee.evaluate(()=>location.hash='#orders');await employee.waitForFunction(()=>location.hash==='#employee-social');assert.equal(await employee.locator('#view-orders.active').count(),0);
     });
     let taskId,leaveId,payrollId,scheduleId;
@@ -161,6 +165,27 @@ export async function runEmployeeSocialBrowserAcceptance({dockerBin,chromiumPath
     await check('signout clears private portal state and returns to actual auth gate',async()=>{
       employee.once('dialog',dialog=>dialog.accept());await employee.locator('#auth-profile').click();await employee.locator('#login-form').waitFor({state:'visible'});await employee.waitForFunction(()=>!window.nexerpAuth&&!document.querySelector('.es-portal'));assert.equal(await employee.locator('.es-portal').count(),0);
     });
+    if(rollbackDirectory){
+      await check('prepared previous CF frontend preserves Owner Settings status changes over the new backend',async()=>{
+        const rollbackRoot=resolve(rollbackDirectory),legacyIndex=await readFile(join(rollbackRoot,'index.html'),'utf8'),legacyApp=await readFile(join(rollbackRoot,'app.js'),'utf8');
+        assert.match(legacyIndex,/settings-ui\.js/u);assert.doesNotMatch(legacyIndex,/employee-social-ui\.js|settings-permissions\.js/u);assert.doesNotMatch(legacyIndex,/window\.__NEXERP_CONFIG__\s*=/u);assert.match(legacyApp,/settings_update_employee/u);
+        const recordsFingerprint=async()=>(await database.query("SELECT count(*)::integer n,md5(coalesce(jsonb_agg(to_jsonb(r) ORDER BY r.id),'[]'::jsonb)::text) fingerprint FROM momo_employee_private.records r WHERE organization_id=$1",[org])).rows[0];
+        const before=await recordsFingerprint(),ownerBefore=(await database.query('SELECT organization_id,user_id,configured_at FROM momo_reports_private.settings_owners WHERE organization_id=$1',[org])).rows[0];
+        staticRoot=rollbackRoot;activePage=developer;await developer.goto(origin+'/?rollback=cf-compat#settings');await developer.reload();await developer.locator('#view-settings.active').waitFor();
+        assert.equal(await developer.locator('[data-view="employee-social"]').count(),0);assert.equal(await developer.evaluate(()=>typeof window.MomoSettingsPermissions),'undefined');
+        await developer.locator('[data-settings-tab="users"]').click();const target=users.other;
+        const waitStatus=async status=>developer.waitForFunction(({id,status})=>{const button=document.querySelector('[data-settings-toggle="'+id+'"]'),row=button?.closest('tr');return button&&!button.disabled&&row?.cells[4]?.textContent?.trim()===status;},{id:target,status});
+        assert.equal(await developer.evaluate(()=>window.nexerpAuth.settingsOwner),true);
+        await developer.locator('[data-settings-toggle="'+target+'"]').click();await waitStatus('Идэвхгүй');assert.equal((await database.query('SELECT status FROM public.profiles WHERE id=$1',[target])).rows[0].status,'disabled');
+        await developer.locator('[data-settings-toggle="'+target+'"]').click();await waitStatus('Идэвхтэй');assert.equal((await database.query('SELECT status FROM public.profiles WHERE id=$1',[target])).rows[0].status,'active');
+        assert.deepEqual(await recordsFingerprint(),before);assert.deepEqual((await database.query('SELECT organization_id,user_id,configured_at FROM momo_reports_private.settings_owners WHERE organization_id=$1',[org])).rows[0],ownerBefore);
+        await developer.screenshot({path:join(output,'social-rollback-settings.png'),fullPage:true});
+        await technicianPage.goto(origin+'/?rollback=cf-compat#settings');await technicianPage.reload();await technicianPage.waitForFunction(()=>window.nexerpAuth&&document.body.classList.contains('auth-ready'));
+        assert.equal(await technicianPage.evaluate(()=>window.nexerpAuth.settingsOwner),false);assert.equal(await technicianPage.locator('[data-view="settings"]').isVisible(),false);assert.equal(await technicianPage.locator('#view-settings.active').count(),0);
+        const denial=await technicianPage.evaluate(async()=>{const result=await window.nexerpAuth.client.rpc('settings_role_context');return result.error?.code;});assert.equal(denial,'42501');
+        evidence.rollbackCompatibility={status:'PASS',frontend:'previous-CF-22-assets-with-status-RPC-bridge',sameNewBackend:true,syntheticStaffDisabledAndReenabled:true,storedSocialRecords:before.n,storedSocialRecordsAndPayrollUnchanged:true,configuredOwnerUnchanged:true,nonOwnerRawGrantsDenied:true,databaseRestorePerformed:false,runtimeConfig:'loopback synthetic override; artifact runtime file never loaded'};
+      });
+    }else evidence.rollbackCompatibility={status:'SKIPPED',reason:'Pass --rollback-root to verify a prepared prior frontend on the same synthetic backend.'};
     assert.deepEqual(pageErrors,[]);evidence.pageErrors=pageErrors;evidence.status='PASS';
   }catch(error){evidence.failedStage=stage;evidence.error=safe(error.message);evidence.errorCode=error.code??null;if(activePage){try{await activePage.screenshot({path:join(output,'social-browser-failure.png'),fullPage:true});}catch{}}}
   finally{
@@ -169,4 +194,4 @@ export async function runEmployeeSocialBrowserAcceptance({dockerBin,chromiumPath
   }
   await writeFile(join(output,'social-browser.json'),JSON.stringify(evidence,null,2)+'\n');return evidence;
 }
-if(process.argv[1]&&pathToFileURL(resolve(process.argv[1])).href===import.meta.url){const args=process.argv.slice(2);if(args.length!==4||args[0]!=='--docker-bin'||args[2]!=='--chromium'){console.error('Usage: node scripts/browser-employee-social-acceptance.mjs --docker-bin <local docker> --chromium <installed Chromium>');process.exitCode=2;}else{const result=await runEmployeeSocialBrowserAcceptance({dockerBin:args[1],chromiumPath:args[3]});console.log(JSON.stringify(result,null,2));if(result.status!=='PASS')process.exitCode=1;}}
+if(process.argv[1]&&pathToFileURL(resolve(process.argv[1])).href===import.meta.url){const args=process.argv.slice(2);if(![4,6].includes(args.length)||args[0]!=='--docker-bin'||args[2]!=='--chromium'||args.length===6&&args[4]!=='--rollback-root'){console.error('Usage: node scripts/browser-employee-social-acceptance.mjs --docker-bin <local docker> --chromium <installed Chromium> [--rollback-root <prepared previous frontend>]');process.exitCode=2;}else{const result=await runEmployeeSocialBrowserAcceptance({dockerBin:args[1],chromiumPath:args[3],rollbackDirectory:args[5]});console.log(JSON.stringify(result,null,2));if(result.status!=='PASS')process.exitCode=1;}}

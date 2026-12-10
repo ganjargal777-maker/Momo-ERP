@@ -11,6 +11,9 @@ import { pathToFileURL } from 'node:url';
 export const REQUIRED_BASE_SCHEMAS = Object.freeze(['public', 'momo_bot_private', 'momo_core_private',
   'momo_messaging', 'momo_social_private', 'momo_reports_private', 'auth', 'supabase_migrations']);
 export const EMPLOYEE_TABLES = Object.freeze(['memberships', 'records', 'audit']);
+export const AUTHORIZATION_TABLES = Object.freeze(['public.roles', 'public.role_permissions',
+  'public.user_roles', 'public.role_permission_scopes']);
+export const OWNER_TABLE = 'momo_reports_private.settings_owners';
 const FILES = Object.freeze(['capture.dump', 'schema.sql', 'public_data.sql', 'auth_schema.sql',
   'auth_data.sql', 'history_schema.sql', 'history_data.sql']);
 const sha = value => createHash('sha256').update(value).digest('hex');
@@ -73,6 +76,9 @@ export function validateSocialBackupManifest(options = {}) {
       Object.values(manifest.sourceRowCounts).every(value => /^(?:0|[1-9][0-9]*)$/u.test(String(value))), 'source_table_count_inventory_required');
     for (const table of ['auth.users', 'auth.identities', 'auth.sessions', 'auth.refresh_tokens', 'auth.schema_migrations', 'supabase_migrations.schema_migrations'])
       assert(Object.hasOwn(manifest.sourceRowCounts, table), 'required_auth_or_history_table_missing');
+    for (const table of AUTHORIZATION_TABLES.filter(name => options.phase === 'postdeploy' || name !== 'public.role_permission_scopes'))
+      assert(Object.hasOwn(manifest.sourceRowCounts, table), 'unified_authorization_table_backup_required');
+    assert(Object.hasOwn(manifest.sourceRowCounts, OWNER_TABLE), 'current_settings_owner_table_backup_required');
     const employeeSchemaPresent = manifest.schemas.includes('momo_employee_private');
     if (employeeSchemaPresent) {
       assert(manifest.audit.applicationSchemas.includes('momo_employee_private'), 'employee_schema_missing_from_application_projection');
@@ -91,6 +97,8 @@ export function validateSocialBackupManifest(options = {}) {
     Object.assign(report, { status: 'PASS', backupDirectory: directory, filesVerified: FILES.length,
       schemaCount: manifest.schemas.length, singleConsistentSnapshotVerified: true, employeeSchemaPresent,
       employeeTablesCovered: employeeSchemaPresent ? [...EMPLOYEE_TABLES] : [],
+      authorizationTablesCovered: AUTHORIZATION_TABLES.filter(table => Object.hasOwn(manifest.sourceRowCounts, table)),
+      settingsOwnerTableCovered: OWNER_TABLE,
       archiveSha256: options.expectedArchiveSha256, manifestSha256: options.expectedManifestSha256,
       nextGate: 'Use a private-schema-aware isolated full restore, real Auth/RBAC acceptance, row retention and migration rollback validator. The legacy generic repository restore script alone is insufficient.' });
   } catch (error) {

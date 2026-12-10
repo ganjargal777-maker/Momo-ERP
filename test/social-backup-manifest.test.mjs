@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, writeFileSync, readFileSync, rmSync } from 'node:fs';
 import { join, dirname, resolve } from 'node:path';
 import { tmpdir, userInfo } from 'node:os';
-import { validateSocialBackupManifest, REQUIRED_BASE_SCHEMAS, EMPLOYEE_TABLES, parseArguments } from '../scripts/validate-social-backup-manifest.mjs';
+import { validateSocialBackupManifest, REQUIRED_BASE_SCHEMAS, EMPLOYEE_TABLES, AUTHORIZATION_TABLES, OWNER_TABLE, parseArguments } from '../scripts/validate-social-backup-manifest.mjs';
 const sha = value => createHash('sha256').update(value).digest('hex');
 
 test('Social backup gate is inert and rejects missing explicit hashes/phase', () => {
@@ -24,6 +24,8 @@ test('predeploy absence is explicit; postdeploy requires private payroll/member/
     audit: { status: 'PASS', authMigrationHistoryDataIncluded: true, migrationHistoryDataIncluded: true,
       applicationSchemas: REQUIRED_BASE_SCHEMAS.filter(schema => !['auth', 'supabase_migrations'].includes(schema)) },
     sourceRowCounts: Object.fromEntries(['auth.users', 'auth.identities', 'auth.sessions', 'auth.refresh_tokens', 'auth.schema_migrations', 'supabase_migrations.schema_migrations'].map(name => [name, '0'])), files: [] };
+  for (const table of AUTHORIZATION_TABLES.filter(table => table !== 'public.role_permission_scopes')) manifest.sourceRowCounts[table] = '0';
+  manifest.sourceRowCounts[OWNER_TABLE] = '0';
   for (const name of ['capture.dump', 'schema.sql', 'public_data.sql', 'auth_schema.sql', 'auth_data.sql', 'history_schema.sql', 'history_data.sql']) {
     const bytes = Buffer.from('SYNTHETIC manifest fixture: ' + name); writeFileSync(join(directory, name), bytes, { mode: 0o600 });
     manifest.files.push({ name, bytes: bytes.length, sha256: sha(bytes) });
@@ -32,10 +34,15 @@ test('predeploy absence is explicit; postdeploy requires private payroll/member/
   const options = phase => { const bytes = Buffer.from(JSON.stringify(manifest)); writeFileSync(join(directory, 'capture-manifest.json'), bytes, { mode: 0o600 }); return { execute: true, phase, backupDirectory: directory, expectedArchiveSha256: manifest.archiveSha256, expectedManifestSha256: sha(bytes) }; };
   try {
     const pre = validateSocialBackupManifest(options('predeploy')); assert.equal(pre.status, 'PASS'); assert.equal(pre.restoreVerified, false); assert.equal(pre.productionRolloutReady, false);
+    delete manifest.sourceRowCounts[OWNER_TABLE];
+    assert.equal(validateSocialBackupManifest(options('predeploy')).status, 'FAIL', 'Current predeploy owner table must be captured.');
+    manifest.sourceRowCounts[OWNER_TABLE] = '0';
     assert.equal(validateSocialBackupManifest(options('postdeploy')).status, 'FAIL');
     manifest.schemas.push('momo_employee_private'); manifest.audit.applicationSchemas.push('momo_employee_private');
     assert.equal(validateSocialBackupManifest(options('postdeploy')).status, 'FAIL');
     for (const table of EMPLOYEE_TABLES) manifest.sourceRowCounts['momo_employee_private.' + table] = '0';
+    assert.equal(validateSocialBackupManifest(options('postdeploy')).status, 'FAIL', 'Postdeploy scope table must be captured too.');
+    manifest.sourceRowCounts['public.role_permission_scopes'] = '0';
     assert.equal(validateSocialBackupManifest(options('postdeploy')).status, 'PASS');
     const valid = options('postdeploy');
     writeFileSync(join(directory, 'public_data.sql'), 'SYNTHETIC tamper', { mode: 0o600 });

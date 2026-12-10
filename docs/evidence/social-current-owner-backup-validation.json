@@ -1,0 +1,242 @@
+{
+  "checkedAtUtc": "2026-12-10T10:39:01.157Z",
+  "status": "PASS_CURRENT_OWNER_COMPATIBLE_REVIEWED_BUNDLE",
+  "scope": "Only the two exact reviewed Social+unified Settings permission migrations on current Owner baseline",
+  "productionGo": "NOT_ASSERTED; root must finish remaining application/deployment gates and immediate remote drift recheck",
+  "migrations": [
+    {
+      "name": "20261210090643_employee_social_portal.sql",
+      "sha256": "0fddd143bf3721a9101d462172a0201f77e9447ca3948ff711bc81a075b01418"
+    },
+    {
+      "name": "20261210095152_unified_employee_permissions.sql",
+      "sha256": "6e4cd51fe791f71b930b0dca5ffcb98fbbdf9806d5bb433e4dedb51a2d62ccfa"
+    }
+  ],
+  "sourceSnapshotLinkage": {
+    "status": "PASS",
+    "manifestSha256": "9c62a1ebf0236ccedf2ee40b02627b5ddf801f3b240147544489a1b511ba27d8",
+    "archiveSha256": "94b157b6c1ba303ca90057727268f9617d41eb3b81635b314697d1431d0541de",
+    "sourceTables": 96,
+    "schemas": [
+      "public",
+      "momo_bot_private",
+      "momo_core_private",
+      "momo_messaging",
+      "momo_social_private",
+      "momo_reports_private",
+      "auth",
+      "supabase_migrations"
+    ],
+    "singleConsistentSnapshotVerified": true,
+    "originalPgDumpInvocations": 1,
+    "sourceSnapshotTransactionReadOnly": true,
+    "allSqlDerivedOfflineFromSameArchive": true,
+    "allSevenCaptureFileHashesVerified": true,
+    "allSixActualRestoreInputsMatchManifest": true,
+    "canonicalArchiveUnchanged": true
+  },
+  "restore": {
+    "status": "PASS",
+    "database": "isolated-local-postgresql17.6.1.166",
+    "restoredApplicationTables": 68,
+    "restoredAuthTables": 27,
+    "restoredMigrationCount": 33,
+    "pendingMigrationsApplied": 2,
+    "pendingMigrationsRollbackRehearsed": 2,
+    "newSocialSchemaTransactionRollback": true,
+    "schemaAclAndCatalogTransactionRollback": true,
+    "rollbackDatabaseRestored": true,
+    "fullRowRetention": {
+      "applicationTransactionRollback": {
+        "status": "PASS",
+        "tables": 68,
+        "baselineRows": 171,
+        "currentRows": 171,
+        "additionalRows": 0,
+        "exactProjectionEqual": true,
+        "originalRowMultiplicityPreserved": true
+      },
+      "applicationArchiveRollback": {
+        "status": "PASS",
+        "tables": 68,
+        "baselineRows": 171,
+        "currentRows": 171,
+        "additionalRows": 0,
+        "exactProjectionEqual": true,
+        "originalRowMultiplicityPreserved": true
+      },
+      "applicationReviewedMigration": {
+        "status": "PASS",
+        "tables": 68,
+        "baselineRows": 171,
+        "currentRows": 393,
+        "additionalRows": 222,
+        "exactProjectionEqual": false,
+        "originalRowMultiplicityPreserved": true
+      },
+      "separateAuthArchiveRollback": {
+        "status": "PASS",
+        "tables": 27,
+        "baselineRows": 128,
+        "currentRows": 128,
+        "additionalRows": 0,
+        "exactProjectionEqual": true,
+        "originalRowMultiplicityPreserved": true
+      }
+    },
+    "unifiedAuthorizationAdditions": {
+      "status": "PASS",
+      "newPresetRoles": 7,
+      "existingRolesChecked": 4,
+      "existingRoleNewColumns": "preset_key=NULL; role_type=custom",
+      "newPermissionCodes": 19,
+      "additiveRoleGrants": 196,
+      "exactScopeRows": 265,
+      "originalRoleColumnsStillRequireFullHmac": true,
+      "existingUserRolesAndProfilesRequireExactHmac": true,
+      "legacyManagerSupervisorOrPayrollPromotion": false,
+      "rawRowsPrinted": false
+    },
+    "combinedRealAuth": {
+      "status": "PASS_FOR_EXECUTED_LOCAL_SCOPE",
+      "singleDatabaseRealAuthApplicationRestoreVerified": true,
+      "realProfileTriggerVerified": true,
+      "restoredSessionLookupAndRPCGuardsVerified": true,
+      "checkedForeignKeys": 175,
+      "checkedReportsPrivateOwnerForeignKeys": true,
+      "syntheticAuthStubs": 0,
+      "noopProfileTriggerUsed": false,
+      "existingAuthSyntheticProbes": {
+        "checks": [
+          "real_auth_profile_trigger_enabled_and_origin_mode",
+          "confirmed_and_invited_profiles_from_real_trigger",
+          "organization_uses_trusted_app_metadata",
+          "profile_and_session_foreign_keys_deny_missing_user",
+          "actual_session_live_user_binding_expiry_and_missing_cases",
+          "enforced_revocation_denies_existing_auth_session",
+          "restored_auth_claim_functions",
+          "authenticated_profile_RLS_own_only",
+          "authenticated_auth_session_read_denied",
+          "actual_user_RPC_live_session_reaches_permission_gate",
+          "deleted_session_denied_with_stale_claims",
+          "deleted_auth_user_cascades_only_synthetic_profile_and_session"
+        ],
+        "pass": 12,
+        "runs": 2,
+        "allSyntheticWritesRolledBack": true
+      },
+      "employeeSocialProbes": {
+        "pass": 13,
+        "checks": [
+          "real_restored_Auth_trigger_creates_active_profiles",
+          "roleless_employee_context_and_narrow_directory",
+          "foreign_organization_and_external_reviewer_excluded",
+          "reviewer_legacy_Messenger_permission_preserved",
+          "finance_draft_private_and_developer_denied",
+          "unified_public_Settings_roles_and_permission_local_scopes",
+          "legacy_self_role_edit_guard_restored",
+          "configured_Owner_only_protected_Settings_permissions",
+          "published_payslip_recipient_only",
+          "department_head_approves_other_employee_leave",
+          "self_leave_approval_denied",
+          "inactive_employee_denied",
+          "all_synthetic_social_Auth_and_business_writes_rolled_back"
+        ],
+        "realAuthProfileTrigger": true,
+        "allSyntheticWritesRolledBack": true
+      },
+      "unifiedAuthorizationAdditions": {
+        "status": "PASS",
+        "newPresetRoles": 7,
+        "existingRolesChecked": 4,
+        "existingRoleNewColumns": "preset_key=NULL; role_type=custom",
+        "newPermissionCodes": 19,
+        "additiveRoleGrants": 196,
+        "exactScopeRows": 265,
+        "originalRoleColumnsStillRequireFullHmac": true,
+        "existingUserRolesAndProfilesRequireExactHmac": true,
+        "legacyManagerSupervisorOrPayrollPromotion": false,
+        "rawRowsPrinted": false
+      },
+      "combinedArchiveRecovery": {
+        "application": {
+          "status": "PASS",
+          "tables": 68,
+          "baselineRows": 171,
+          "currentRows": 171,
+          "additionalRows": 0,
+          "exactProjectionEqual": true,
+          "originalRowMultiplicityPreserved": true
+        },
+        "auth": {
+          "status": "PASS",
+          "tables": 27,
+          "baselineRows": 128,
+          "currentRows": 128,
+          "additionalRows": 0,
+          "exactProjectionEqual": true,
+          "originalRowMultiplicityPreserved": true
+        }
+      }
+    },
+    "isolation": {
+      "network": "none",
+      "publishedPorts": 0,
+      "verified": true
+    }
+  },
+  "syntheticBackendAcceptance": {
+    "database": "fresh isolated PG17 with real Owner/report baseline migrations",
+    "tests": 17,
+    "pass": 17,
+    "fail": 0,
+    "skipped": 0
+  },
+  "probeSource": {
+    "path": "scripts/employee-social-backup-probes.mjs",
+    "sha256": "fca0d30c855b185fda805924e28b1adfdf426fb05e11b36f3c25e5cf537a459c"
+  },
+  "existingStaff": {
+    "assignmentsChanged": 0,
+    "originalUserRolesAndProfilesExactHmac": true,
+    "legacyRoleOriginalColumnsExactHmac": true,
+    "newLegacyRoleFields": "preset_key=NULL;role_type=custom",
+    "legacyManagerPromotedToSupervisorOrPayroll": false,
+    "externalReviewerMarkerAndLegacyMessengerGrantPreserved": true,
+    "settingsOwnerIdentityChanged": false,
+    "originalUserRolesProfilesAndOwnerRowsExactHmac": true
+  },
+  "legacyValidatorFlags": {
+    "singleConsistentSnapshotVerified": false,
+    "explanation": "Raw legacy validator hardcodes source consistency false; independent canonical archive/manifest and seven verified file hashes above establish the single source snapshot without modifying raw validator output."
+  },
+  "limitations": [
+    "No production execution or hosted Auth/JWT signature acceptance claimed.",
+    "Storage objects/global roles/provider configuration excluded and untouched.",
+    "Real staff business-role mapping remains a separate explicit assignment step.",
+    "Apply both reviewed SQL files atomically to avoid exposing the superseded intermediate authorization model."
+  ],
+  "productionWrites": 0,
+  "providerRequests": 0,
+  "rawRowsOrCredentialsPrinted": false,
+  "allSyntheticWritesRolledBack": true,
+  "currentBaseline": {
+    "gitCommit": "cf79e1b74562d8297db2bd0350631e4bc4ab7835",
+    "remoteLatestMigration": "20261210092734",
+    "remoteMigrationCount": 33,
+    "settingsOwnersCaptured": 1,
+    "ownerPolicyPreserved": true,
+    "previous95TableEvidenceSupersededForCurrentDeployment": true
+  },
+  "protectedAdministration": {
+    "codes": [
+      "users.manage",
+      "settings.manage",
+      "reports.manage"
+    ],
+    "effectivePermissionSource": "preserved momo_reports_private.actor_permission(target,code) and actual configured Owner",
+    "allSettingsApisRequireConfiguredOwner": true,
+    "nonOwnerDirectorRetainsBusinessCapsOnly": true
+  }
+}

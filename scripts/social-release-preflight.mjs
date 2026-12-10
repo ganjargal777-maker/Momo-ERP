@@ -11,11 +11,11 @@ import { pathToFileURL } from 'node:url';
 import { validateRuntime } from './validate-ui-release-backup.mjs';
 
 const ROOT = resolve(import.meta.dirname, '..');
-export const REVIEWED_BASELINE = '358a751532fa8c26b87b4b134eced91d2b022bb3';
+export const REVIEWED_BASELINE = 'cf79e1b74562d8297db2bd0350631e4bc4ab7835';
 const ORIGIN = 'https://erp.momoshop.mn';
 const RUNTIME_SHA256 = 'c2b011a966232e3a944a42c58726e3dd45e8f2a8b8eee3660e222b74c8460f41';
 const FILES = Object.freeze(['index.html', 'about.html', 'styles.css', 'app.js', 'auth.js', 'navigation-policy.js',
-  'core-service.js', 'core-ui.js', 'social-service.js', 'social.js', 'report-model.js', 'report-service.js',
+  'core-service.js', 'core-ui.js', 'settings-ui.js', 'social-service.js', 'social.js', 'report-model.js', 'report-service.js',
   'report-ui.js', 'reports.css', 'boost-model.js', 'boost-service.js', 'boost-ui.js', 'boost.css',
   'favicon.svg', 'runtime-config.js', 'assets/momo-shop-logo.png']);
 const sha = value => createHash('sha256').update(value).digest('hex');
@@ -55,9 +55,15 @@ export async function socialReleasePreflight(options = {}) {
   const report = { schemaVersion: 1, checkedAtUtc: new Date().toISOString(), status: 'FAIL',
     scope: 'read-only-current-production-public-frontend-baseline-and-isolated-restore',
     baselineCommit: REVIEWED_BASELINE, productionOrigin: ORIGIN, networkRequests: 0,
+    rollbackDeployment: { githubDeploymentId: 8436658774, vercelDeploymentId: 'BSjUjAh1jazdq8uoyHLNsbpUoEKQ',
+      commit: REVIEWED_BASELINE, immutableOrigin: 'https://momo-e7mpua38x-momoshop1.vercel.app',
+      recordedStatus: 'success', identitySource: 'GitHub Production deployment and Vercel commit status',
+      unauthenticatedImmutableHttp: 302, protectionBypassed: false, productionRollbackExecuted: false },
     productionWrites: 0, authMutations: 0, databaseBackup: false, credentialsRead: false,
     productionRolloutReady: false,
     futureDatabaseBackup: { requiredPrivateSchema: 'momo_employee_private', requiredTables: ['memberships', 'records', 'audit'],
+      requiredOwnerTable: 'momo_reports_private.settings_owners',
+      requiredPublicTables: ['roles', 'role_permissions', 'user_roles', 'role_permission_scopes'],
       containsPrivatePayroll: true, manifestCoverageGate: 'scripts/validate-social-backup-manifest.mjs --phase postdeploy',
       restoreRequirement: 'A private-schema-aware full application/Auth restore, row retention, RBAC and rollback validation is required; the legacy generic restore script alone is insufficient.' },
     checks: [], files: [] };

@@ -1,5 +1,5 @@
 {
-  "checkedAtUtc": "2026-12-10T09:25:38.074Z",
+  "checkedAtUtc": "2026-12-10T10:47:22.849Z",
   "scope": "synthetic-fresh-loopback-GoTrue-PostgREST-PG15-full-ERP-shell-Chromium",
   "status": "PASS",
   "checks": [
@@ -12,7 +12,15 @@
       "status": "PASS"
     },
     {
-      "name": "role-less technical employee opens Social and bootstraps scoped business roles via UI",
+      "name": "technical Developer uses one Settings role selector for all ERP and Social assignments",
+      "status": "PASS"
+    },
+    {
+      "name": "Settings clones locked preset, persists granular scopes and renders module matrix",
+      "status": "PASS"
+    },
+    {
+      "name": "non-owner Developer raw grants do not confer configured Owner controls",
       "status": "PASS"
     },
     {
@@ -40,7 +48,11 @@
       "status": "PASS"
     },
     {
-      "name": "actual role revocation refresh hides Finance controls and erases private drafts",
+      "name": "Settings employee edit assigns custom role once; organization salary read stays read-only",
+      "status": "PASS"
+    },
+    {
+      "name": "actual Settings role revocation hides Finance controls and erases private drafts",
       "status": "PASS"
     },
     {
@@ -50,6 +62,10 @@
     {
       "name": "signout clears private portal state and returns to actual auth gate",
       "status": "PASS"
+    },
+    {
+      "name": "prepared previous CF frontend preserves Owner Settings status changes over the new backend",
+      "status": "PASS"
     }
   ],
   "productionWrites": 0,
@@ -58,9 +74,22 @@
   "hostedProductionVerified": false,
   "socialProviderMocked": false,
   "iconsMocked": true,
-  "appliedMigrations": 22,
-  "syntheticAccounts": 9,
-  "fixtureBootstrap": "one synthetic developer membership; all business roles assigned through actual Social UI",
+  "appliedMigrations": 24,
+  "syntheticAccounts": 10,
+  "fixtureBootstrap": "system presets seeded in two new synthetic organizations; one Developer ERP preset and explicit private configured Owner bootstrap; all staff roles assigned through actual Settings UI",
+  "invitationSubmission": "SKIPPED; create form/default role verified, no external invitation submitted",
+  "rollbackCompatibility": {
+    "status": "PASS",
+    "frontend": "previous-CF-22-assets-with-status-RPC-bridge",
+    "sameNewBackend": true,
+    "syntheticStaffDisabledAndReenabled": true,
+    "storedSocialRecords": 8,
+    "storedSocialRecordsAndPayrollUnchanged": true,
+    "configuredOwnerUnchanged": true,
+    "nonOwnerRawGrantsDenied": true,
+    "databaseRestorePerformed": false,
+    "runtimeConfig": "loopback synthetic override; artifact runtime file never loaded"
+  },
   "pageErrors": [],
   "ownedStackCleaned": true,
   "cleanupFailures": []
