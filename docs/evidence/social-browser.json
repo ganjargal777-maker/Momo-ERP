@@ -1,0 +1,67 @@
+{
+  "checkedAtUtc": "2026-12-10T09:25:38.074Z",
+  "scope": "synthetic-fresh-loopback-GoTrue-PostgREST-PG15-full-ERP-shell-Chromium",
+  "status": "PASS",
+  "checks": [
+    {
+      "name": "all non-production-bootstrap migrations compile in fresh local PG15",
+      "status": "PASS"
+    },
+    {
+      "name": "synthetic employees are active with zero ERP business roles",
+      "status": "PASS"
+    },
+    {
+      "name": "role-less technical employee opens Social and bootstraps scoped business roles via UI",
+      "status": "PASS"
+    },
+    {
+      "name": "role-less employee reads directory and remains denied unrelated ERP modules",
+      "status": "PASS"
+    },
+    {
+      "name": "actual feed, personal task, calendar event and leave saves persist through RPC",
+      "status": "PASS"
+    },
+    {
+      "name": "department head approves leave, creates and corrects persisted schedule",
+      "status": "PASS"
+    },
+    {
+      "name": "manager assigns actual task to another department head",
+      "status": "PASS"
+    },
+    {
+      "name": "Finance calculates, corrects and privately publishes a real persisted payslip",
+      "status": "PASS"
+    },
+    {
+      "name": "own pending leave can be cancelled without approval rights",
+      "status": "PASS"
+    },
+    {
+      "name": "actual role revocation refresh hides Finance controls and erases private drafts",
+      "status": "PASS"
+    },
+    {
+      "name": "real full shell fits mobile and renders synthetic Social evidence",
+      "status": "PASS"
+    },
+    {
+      "name": "signout clears private portal state and returns to actual auth gate",
+      "status": "PASS"
+    }
+  ],
+  "productionWrites": 0,
+  "externalMessages": 0,
+  "externalPayments": 0,
+  "hostedProductionVerified": false,
+  "socialProviderMocked": false,
+  "iconsMocked": true,
+  "appliedMigrations": 22,
+  "syntheticAccounts": 9,
+  "fixtureBootstrap": "one synthetic developer membership; all business roles assigned through actual Social UI",
+  "pageErrors": [],
+  "ownedStackCleaned": true,
+  "cleanupFailures": []
+}

@@ -6,7 +6,7 @@
   const date=value=>{if(typeof value!=='string'||!/^\d{4}-\d{2}-\d{2}$/u.test(value)||!Number.isFinite(Date.parse(value+'T00:00:00Z'))||new Date(value+'T00:00:00Z').toISOString().slice(0,10)!==value)throw new Error('Огноо буруу байна.');return value;};
   function cents(value) {
     const text=String(value??'');
-    if(!/^(?:0|[1-9]\d{0,12})(?:\.\d{1,2})?$/u.test(text))throw new Error('Мөнгөн дүнг эерэг тоо, хоёр хүртэл бутархай оронтой оруулна уу.');
+    if(!/^(?:0|[1-9]\d{0,12})(?:\.\d{1,2})?$/u.test(text))throw new Error('Мөнгөн дүнг 0-ээс багагүй, хоёр хүртэл бутархай оронтой оруулна уу.');
     const [whole,fraction='']=text.split('.');const result=Number(whole)*100+Number(fraction.padEnd(2,'0'));
     if(!Number.isSafeInteger(result)||result>100000000000000)throw new Error('Мөнгөн дүн зөвшөөрөгдөх хязгаараас хэтэрсэн.');return result;
   }
@@ -43,7 +43,7 @@
     const states={task:['planned','in_progress','review','done'],leave:['pending','approved','rejected','cancelled'],payroll:['draft','published']};
     if(value.status!==undefined&&!states[kind]?.includes(value.status))throw new Error('Төлөв буруу.');
     if(value.period!==undefined&&!/^20\d{2}-(?:0[1-9]|1[0-2])$/u.test(value.period))throw new Error('Цалингийн сар буруу.');
-    if(value.starts_on&&value.ends_on&&value.starts_on>value.ends_on||value.starts_at&&value.ends_at&&value.starts_at>=value.ends_at)throw new Error('Дуусах хугацаа эхлэх хугацаанаас хойш байна.');
+    if(value.starts_on&&value.ends_on&&value.starts_on>value.ends_on||value.starts_at&&value.ends_at&&value.starts_at>=value.ends_at)throw new Error('Хугацааны эхлэл, төгсгөлийг зөв оруулна уу.');
     if(kind==='payroll'&&value.base_amount!==undefined&&value.additions!==undefined&&value.deductions!==undefined)calculatePayroll(value);
     return value;
   }

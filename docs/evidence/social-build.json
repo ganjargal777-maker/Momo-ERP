@@ -1,0 +1,104 @@
+{
+  "checkedAtUtc": "2026-12-10T09:34:19.950Z",
+  "status": "PASS",
+  "files": [
+    {
+      "name": "index.html",
+      "sha256": "6a845e49861549af115f693a18b0e272449398c419778a5267a7735c273ea5bc"
+    },
+    {
+      "name": "about.html",
+      "sha256": "1b14d7aedc7248c2a0f8df303fb79ece3494d99d9b6e83e62bb7b4c16f18af9b"
+    },
+    {
+      "name": "styles.css",
+      "sha256": "cfe8432b710a8cc999effdff20ee6950c7d307166cb63091ae0a3c8671f66d10"
+    },
+    {
+      "name": "app.js",
+      "sha256": "3d2084533f142d87f01d1574868f91b8a180d364f9dadd8021eec32737c4f6df"
+    },
+    {
+      "name": "auth.js",
+      "sha256": "07f1d1c5f24943efbd47992796d256d2cf919f2f5e7cbca5b609d7c7711b565f"
+    },
+    {
+      "name": "navigation-policy.js",
+      "sha256": "f98ca860d383a861c7fcaeade4ee05ab9ae45b69eb86337c9b626afd79935f2f"
+    },
+    {
+      "name": "core-service.js",
+      "sha256": "708281a45d3122302d68f7dce04e522c1d451938fa347d4f05f983b96f249d13"
+    },
+    {
+      "name": "core-ui.js",
+      "sha256": "d252671ef15b54be33becad9e0e25466fb55fcb40e741cadbea9138c450635a0"
+    },
+    {
+      "name": "social-service.js",
+      "sha256": "0150c8acb29f600e60b76caf75974256bad307595034431333e18696682bc6cc"
+    },
+    {
+      "name": "social.js",
+      "sha256": "b47d6c141f1cd1db2ce4e8d3a358987eabbe28cdaffb6c47aacce2dd5a3bdec0"
+    },
+    {
+      "name": "report-model.js",
+      "sha256": "088e7d664d5acd0903f74ba246a13b7e38cb3bd61e6be9200302caff9b7eb3e0"
+    },
+    {
+      "name": "report-service.js",
+      "sha256": "f7816d690e62f26de4b6cb795b052972a35ca1230f39b86aabc3ffce9cbdc415"
+    },
+    {
+      "name": "report-ui.js",
+      "sha256": "0eca2c203858396ea0b454fb9d11a87e64d8b2a06c605ac796afedcfb303b0ec"
+    },
+    {
+      "name": "reports.css",
+      "sha256": "1cf285ba39619115a887a65fc3ad2b3d0cc6a1d18cae10fe59ac3a8b8ac24f97"
+    },
+    {
+      "name": "employee-social-model.js",
+      "sha256": "ba6d22d16b6eedd14e1b6fcb6d587fb95bdb87571a746890c07b44cc38f1321a"
+    },
+    {
+      "name": "employee-social-service.js",
+      "sha256": "427f7fe582989b01913ccc9174cbe7e00e2470a341bfb3c96d4c642b9a2a04df"
+    },
+    {
+      "name": "employee-social-ui.js",
+      "sha256": "7a79913ae5bffb7b212337fbb19c75db7e1e172557e0b180506f016464517b32"
+    },
+    {
+      "name": "employee-social.css",
+      "sha256": "33968101a93b20c7e7dba60790fd0860ea5e23f203e85284a7c2727e8aab8778"
+    },
+    {
+      "name": "boost-model.js",
+      "sha256": "6f1f2802e7c82b6776de60b93da030041b59c508fbb3dd529ede1a1f3e0dbd1d"
+    },
+    {
+      "name": "boost-service.js",
+      "sha256": "1d77d7aff749ca5c24384ba19f7cc51c478f7ca777f966d4758127ce5f652712"
+    },
+    {
+      "name": "boost-ui.js",
+      "sha256": "faf2f377770ddd8a3b09303ec31da2a9c02fe8e7b2aa3cf1379fce3eaa926eda"
+    },
+    {
+      "name": "boost.css",
+      "sha256": "247fa1b538a29752afb993c85fe2f8a22dc9e8e97487b5033b38fbd1c2118b5e"
+    },
+    {
+      "name": "favicon.svg",
+      "sha256": "b105241825afa1f4d1e2e738578f6580918484e059229797746818fe079250dc"
+    },
+    {
+      "name": "runtime-config.js",
+      "sha256": "c2b011a966232e3a944a42c58726e3dd45e8f2a8b8eee3660e222b74c8460f41"
+    }
+  ],
+  "runtimeUnchanged": true,
+  "legacyCatalogPublished": false
+}

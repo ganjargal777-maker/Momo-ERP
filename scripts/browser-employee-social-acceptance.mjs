@@ -1,0 +1,154 @@
+// Actual full ERP shell -> local GoTrue -> PostgREST -> PG15 Social RPCs.
+// Every account/record is synthetic in a uniquely owned loopback stack.
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import { once } from 'node:events';
+import { randomUUID,randomBytes } from 'node:crypto';
+import { readFile,readdir,writeFile,mkdir } from 'node:fs/promises';
+import { resolve,join,extname } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import pg from 'pg';
+import { chromium } from 'playwright-core';
+import { createClient } from '@supabase/supabase-js';
+import { startBrowserStack } from '../test/helpers/local-browser-stack.mjs';
+import { PUBLIC_FILES } from './build-deployment.mjs';
+
+const root=resolve(import.meta.dirname,'..');
+const types={'.html':'text/html','.js':'application/javascript','.css':'text/css','.svg':'image/svg+xml','.png':'image/png'};
+export async function runEmployeeSocialBrowserAcceptance({dockerBin,chromiumPath}={}) {
+  const evidence={checkedAtUtc:new Date().toISOString(),scope:'synthetic-fresh-loopback-GoTrue-PostgREST-PG15-full-ERP-shell-Chromium',status:'FAIL',checks:[],productionWrites:0,externalMessages:0,externalPayments:0,hostedProductionVerified:false,socialProviderMocked:false,iconsMocked:true};
+  let server,stack,database,browser,config,activePage,stage='start';
+  const secrets=[],pageErrors=[],contexts=[];
+  const safe=value=>secrets.reduce((text,secret)=>secret?text.replaceAll(secret,'[REDACTED]'):text,String(value)).replace(/https?:\/\/[^\s"'<>]+/gu,address=>{try{const u=new URL(address);return u.origin+u.pathname;}catch{return '[URL]';}}).slice(0,450);
+  const check=async(name,fn)=>{stage=name;await fn();evidence.checks.push({name,status:'PASS'});console.log('PASS '+name);};
+  const output=join(root,'docs/evidence');await mkdir(output,{recursive:true});
+  try{
+    server=http.createServer(async(req,res)=>{
+      try{
+        const pathname=new URL(req.url,'http://127.0.0.1').pathname;
+        if(pathname==='/runtime-config.js'){res.writeHead(200,{'Content-Type':'application/javascript','Cache-Control':'no-store'});res.end('window.__NEXERP_CONFIG__='+JSON.stringify(config)+';');return;}
+        const relative=pathname==='/'?'index.html':decodeURIComponent(pathname.slice(1));
+        if(!PUBLIC_FILES.includes(relative)&&!/^assets\/[a-zA-Z0-9._-]+\.png$/u.test(relative))throw new Error('Not public');
+        res.writeHead(200,{'Content-Type':(types[extname(relative)]??'application/octet-stream')+'; charset=utf-8','Cache-Control':'no-store'});res.end(await readFile(join(root,'dist',relative)));
+      }catch{res.writeHead(404);res.end();}
+    });
+    server.listen(0,'127.0.0.1');await once(server,'listening');const origin='http://127.0.0.1:'+server.address().port;
+    stage='start isolated local stack';stack=await startBrowserStack({dockerBin,uiOrigin:origin});
+    secrets.push(stack.publicKey,stack.serviceKey);config={url:stack.apiUrl,publishableKey:stack.publicKey,uiMode:'ai-social'};
+    database=new pg.Client({connectionString:stack.dbUrl});await database.connect();
+    await check('all non-production-bootstrap migrations compile in fresh local PG15',async()=>{
+      const skip=new Set(['202609170003_bootstrap_momo_erp.sql','202609180001_verify_admin_auth_rls.sql','202609180002_set_admin_first_name.sql','202612010002_bootstrap_khoroolol_social.sql']);
+      const files=(await readdir(join(root,'supabase/migrations'))).filter(file=>file.endsWith('.sql')&&!skip.has(file)).sort();
+      for(const filename of files){stage='migration '+filename;await database.query('BEGIN');try{await database.query(await readFile(join(root,'supabase/migrations',filename),'utf8'));await database.query('COMMIT');}catch(error){await database.query('ROLLBACK');throw Object.assign(new Error('Migration failed '+filename),{code:error.code});}}
+      await database.query("NOTIFY pgrst, 'reload schema'");evidence.appliedMigrations=files.length;
+    });
+    const org=randomUUID(),foreignOrg=randomUUID(),password='Synthetic!'+randomBytes(12).toString('hex');secrets.push(password);
+    await database.query('INSERT INTO public.organizations(id,name,slug) VALUES($1,$2,$3),($4,$5,$6)',[org,'SYNTHETIC Social acceptance','social-'+randomUUID(),foreignOrg,'SYNTHETIC foreign organization','other-'+randomUUID()]);
+    const admin=createClient(stack.apiUrl,stack.serviceKey,{auth:{persistSession:false,autoRefreshToken:false}}),users={};
+    await check('synthetic employees are active with zero ERP business roles',async()=>{
+      for(const [key,department]of [['developer','Техник'],['employee','Маркетинг'],['finance','Санхүү'],['head','Маркетинг'],['otherhead','Борлуулалт'],['manager','Маркетинг'],['director','Удирдлага'],['other','Борлуулалт'],['foreign','Бусад']]){
+        const created=await admin.auth.admin.createUser({email:`social-${key}@example.invalid`,password,email_confirm:true,app_metadata:{organization_id:key==='foreign'?foreignOrg:org},user_metadata:{first_name:'SYNTHETIC '+key}});assert.equal(created.error,null);users[key]=created.data.user.id;
+        await database.query("UPDATE public.profiles SET organization_id=$2,status='active',first_name=$3,department=$4,position='SYNTHETIC role' WHERE id=$1",[users[key],key==='foreign'?foreignOrg:org,'SYNTHETIC '+key,department]);
+      }
+      assert.equal(Number((await database.query('SELECT count(*) n FROM public.user_roles WHERE user_id=ANY($1::uuid[])',[Object.values(users)])).rows[0].n),0);
+      // Explicit local fixture bootstrap of the technical administrator only.
+      await database.query("INSERT INTO momo_employee_private.memberships(user_id,organization_id,role_code,department_name,assigned_by) VALUES($1,$2,'developer','Техник',$1)",[users.developer,org]);
+      evidence.syntheticAccounts=Object.keys(users).length;evidence.fixtureBootstrap='one synthetic developer membership; all business roles assigned through actual Social UI';
+    });
+    const sdk=await readFile(join(root,'node_modules/@supabase/supabase-js/dist/umd/supabase.js'));
+    browser=await chromium.launch({executablePath:chromiumPath,headless:true});
+    const routeLocally=async route=>{
+      const u=new URL(route.request().url());
+      if([origin,stack.apiUrl].includes(u.origin))return route.continue();
+      if(u.hostname==='cdn.jsdelivr.net'&&u.pathname.includes('@supabase/supabase-js@2.112.3'))return route.fulfill({contentType:'application/javascript',body:sdk});
+      if(u.hostname==='unpkg.com'&&u.pathname.includes('lucide@0.468.0'))return route.fulfill({contentType:'application/javascript',body:'window.lucide={createIcons(){}};'});
+      return route.abort();
+    };
+    const ready=async page=>{await page.locator('#view-employee-social.active .es-portal').waitFor();await page.waitForFunction(()=>!document.querySelector('#view-employee-social .es-loading')&&document.querySelector('#view-employee-social .es-body')?.getAttribute('aria-busy')==='false');const alert=page.locator('#view-employee-social .es-alert.error');if(await alert.count())throw new Error('Social UI error: '+await alert.textContent());};
+    const tab=async(page,name)=>{await page.locator(`.es-tabs [data-es-tab="${name}"]`).click();await ready(page);};
+    const submit=async(page,kind)=>{await page.locator(`[data-es-form="${kind}"] button[type=submit]`).click();await ready(page);};
+    const login=async key=>{
+      const context=await browser.newContext({viewport:{width:1440,height:1050}});contexts.push(context);await context.route('**/*',routeLocally);
+      const page=await context.newPage();activePage=page;page.on('pageerror',error=>pageErrors.push(safe(error.message)));page.setDefaultTimeout(15000);
+      await page.goto(origin+'/#employee-social');await page.locator('#login-form [name=email]').fill(`social-${key}@example.invalid`);await page.locator('#login-form [name=password]').fill(password);await page.locator('#login-form button[type=submit]').click();await ready(page);return page;
+    };
+    const developer=await login('developer');
+    await check('role-less technical employee opens Social and bootstraps scoped business roles via UI',async()=>{
+      assert.equal(await developer.evaluate(()=>window.nexerpAuth.employeeAccess),true);assert.deepEqual(await developer.evaluate(()=>window.nexerpAuth.permissions),[]);
+      await tab(developer,'access');
+      for(const [key,role,department]of [['finance','finance','Санхүү'],['head','department_head','Маркетинг'],['otherhead','department_head','Борлуулалт'],['manager','manager','Маркетинг'],['director','director','Удирдлага']]){
+        const form=developer.locator('[data-es-form="access"]');await form.locator('[name=userId]').selectOption(users[key]);await form.locator('[name=role]').selectOption(role);await form.locator('[name=department]').fill(department);await submit(developer,'access');
+      }
+      const rows=(await database.query('SELECT role_code FROM momo_employee_private.memberships WHERE organization_id=$1',[org])).rows;assert.equal(rows.length,6);
+      await tab(developer,'payroll');assert.equal(await developer.locator('[data-es-form="payroll"]').count(),0);assert.equal(await developer.locator('.es-payslip').count(),0);
+    });
+    const employee=await login('employee');
+    await check('role-less employee reads directory and remains denied unrelated ERP modules',async()=>{
+      assert.equal(await employee.locator('.es-tabs button').count(),7);assert.equal(await employee.locator('[data-view="ai-inbox"]').isVisible(),false);assert.equal(await employee.locator('[data-view="reports"]').isVisible(),false);
+      await tab(employee,'directory');assert.equal(await employee.locator('.es-member').count(),8);assert.equal((await employee.locator('.es-body').textContent()).includes('SYNTHETIC foreign'),false);
+      await employee.evaluate(()=>location.hash='#orders');await employee.waitForFunction(()=>location.hash==='#employee-social');assert.equal(await employee.locator('#view-orders.active').count(),0);
+    });
+    let taskId,leaveId,payrollId,scheduleId;
+    await check('actual feed, personal task, calendar event and leave saves persist through RPC',async()=>{
+      await tab(employee,'feed');let form=employee.locator('[data-es-form="post"]');await form.locator('[name=title]').fill('SYNTHETIC team update');await form.locator('[name=body]').fill('SYNTHETIC <img src=x onerror="window.__socialXss=true">');await submit(employee,'post');assert.equal(await employee.locator('.es-post img').count(),0);
+      assert.equal((await database.query("SELECT count(*) n FROM momo_employee_private.records WHERE organization_id=$1 AND kind='post'",[org])).rows[0].n,'1');
+      await tab(employee,'tasks');form=employee.locator('[data-es-form="task"]');await form.locator('[name=title]').fill('SYNTHETIC personal task');await form.locator('[name=description]').fill('SYNTHETIC description');await form.locator('[name=due_date]').fill('2026-12-20');await submit(employee,'task');
+      taskId=(await database.query("SELECT id FROM momo_employee_private.records WHERE organization_id=$1 AND kind='task'",[org])).rows[0].id;
+      await employee.locator(`[data-es-status-kind="task"][data-es-id="${taskId}"] [name=status]`).selectOption('in_progress');await employee.locator(`[data-es-status-kind="task"][data-es-id="${taskId}"] button`).click();await ready(employee);
+      assert.equal((await database.query('SELECT data FROM momo_employee_private.records WHERE id=$1',[taskId])).rows[0].data.status,'in_progress');
+      await tab(employee,'calendar');form=employee.locator('[data-es-form="event"]');await form.locator('[name=title]').fill('SYNTHETIC planning meeting');await form.locator('[name=starts_at]').fill('2026-12-15T09:00');await form.locator('[name=ends_at]').fill('2026-12-15T10:00');await form.locator('[name=location]').fill('SYNTHETIC meeting room');await submit(employee,'event');
+      assert.equal((await database.query("SELECT data->>'starts_at' stamp FROM momo_employee_private.records WHERE organization_id=$1 AND kind='event'",[org])).rows[0].stamp,'2026-12-15T01:00:00+00:00');
+      await tab(employee,'attendance');form=employee.locator('[data-es-form="leave"]');await form.locator('[name=starts_on]').fill('2026-12-16');await form.locator('[name=ends_on]').fill('2026-12-17');await form.locator('[name=reason]').fill('SYNTHETIC leave request');await submit(employee,'leave');
+      leaveId=(await database.query("SELECT id FROM momo_employee_private.records WHERE organization_id=$1 AND kind='leave'",[org])).rows[0].id;
+      assert.equal(await employee.locator('[data-es-status-kind="leave"] button[value=approved]').count(),0);assert.equal(await employee.evaluate(()=>Boolean(window.__socialXss)),false);
+    });
+    const head=await login('head');
+    await check('department head approves leave, creates and corrects persisted schedule',async()=>{
+      await tab(head,'attendance');await head.locator(`[data-es-id="${leaveId}"] button[value=approved]`).click();await ready(head);assert.equal((await database.query('SELECT data FROM momo_employee_private.records WHERE id=$1',[leaveId])).rows[0].data.status,'approved');
+      const form=head.locator('[data-es-form="schedule"]');await form.locator('[name=user_id]').selectOption(users.employee);await form.locator('[name=work_date]').fill('2026-12-18');await form.locator('[name=starts_at]').fill('2026-12-18T09:00');await form.locator('[name=ends_at]').fill('2026-12-18T18:00');await form.locator('[name=note]').fill('SYNTHETIC original shift');await submit(head,'schedule');
+      scheduleId=(await database.query("SELECT id FROM momo_employee_private.records WHERE organization_id=$1 AND kind='schedule'",[org])).rows[0].id;
+      await head.locator(`[data-es-edit-kind="schedule"][data-es-id="${scheduleId}"]`).click();assert.equal(await form.locator('[name=starts_at]').inputValue(),'2026-12-18T09:00');await form.locator('[name=note]').fill('SYNTHETIC corrected shift');await submit(head,'schedule');const row=(await database.query('SELECT version,data FROM momo_employee_private.records WHERE id=$1',[scheduleId])).rows[0];assert.equal(row.version,2);assert.equal(row.data.note,'SYNTHETIC corrected shift');
+    });
+    const manager=await login('manager');
+    await check('manager assigns actual task to another department head',async()=>{
+      await tab(manager,'tasks');const form=manager.locator('[data-es-form="task"]');await form.locator('[name=title]').fill('SYNTHETIC cross-department coordination');await form.locator('[name=assignee_id]').selectOption(users.otherhead);await form.locator('[name=due_date]').fill('2026-12-22');await submit(manager,'task');assert.equal(Number((await database.query("SELECT count(*) n FROM momo_employee_private.records WHERE kind='task' AND subject_id=$1",[users.otherhead])).rows[0].n),1);
+    });
+    const finance=await login('finance');
+    await check('Finance calculates, corrects and privately publishes a real persisted payslip',async()=>{
+      await tab(finance,'payroll');const form=finance.locator('[data-es-form="payroll"]');await form.locator('[name=user_id]').selectOption(users.employee);await form.locator('[name=period]').fill('2026-12');await form.locator('[name=base_amount]').fill('1000');await form.locator('[name=additions]').fill('200');await form.locator('[name=deductions]').fill('50');await submit(finance,'payroll');
+      payrollId=(await database.query("SELECT id FROM momo_employee_private.records WHERE organization_id=$1 AND kind='payroll'",[org])).rows[0].id;
+      await tab(employee,'payroll');assert.equal(await employee.locator('.es-payslip').count(),0,'draft is private from employee');
+      await finance.locator(`[data-es-edit-kind="payroll"][data-es-id="${payrollId}"]`).click();await form.locator('[name=base_amount]').fill('1100');await submit(finance,'payroll');
+      let row=(await database.query('SELECT version,data FROM momo_employee_private.records WHERE id=$1',[payrollId])).rows[0];assert.equal(row.version,2);assert.equal(Number(row.data.net_amount),1250);
+      await finance.locator(`form[data-es-status-kind="payroll"][data-es-id="${payrollId}"] button`).click();await ready(finance);row=(await database.query('SELECT version,data FROM momo_employee_private.records WHERE id=$1',[payrollId])).rows[0];assert.equal(row.version,3);assert.equal(row.data.status,'published');
+      await employee.locator('[data-es-refresh]').click();await ready(employee);assert.equal(await employee.locator('.es-payslip').count(),1);assert.match(await employee.locator('.es-payslip').textContent(),/1[\s,]?250/);
+      const other=await login('other');await tab(other,'payroll');assert.equal(await other.locator('.es-payslip').count(),0);
+      await developer.locator('[data-es-refresh]').click();await ready(developer);assert.equal(await developer.locator('.es-payslip').count(),0);
+    });
+    await check('own pending leave can be cancelled without approval rights',async()=>{
+      await tab(employee,'attendance');const form=employee.locator('[data-es-form="leave"]');await form.locator('[name=starts_on]').fill('2026-12-23');await form.locator('[name=ends_on]').fill('2026-12-23');await form.locator('[name=reason]').fill('SYNTHETIC cancellable request');await submit(employee,'leave');await employee.locator('[data-es-status-kind="leave"] button[value=cancelled]').click();await ready(employee);assert.equal(Number((await database.query("SELECT count(*) n FROM momo_employee_private.records WHERE organization_id=$1 AND kind='leave' AND data->>'status'='cancelled'",[org])).rows[0].n),1);
+    });
+    await check('actual role revocation refresh hides Finance controls and erases private drafts',async()=>{
+      await finance.locator('[data-es-form="payroll"] [name=base_amount]').fill('98765');await tab(finance,'feed');await tab(developer,'access');
+      let form=developer.locator('[data-es-form="access"]');await form.locator('[name=userId]').selectOption(users.finance);await form.locator('[name=role]').selectOption('employee');await form.locator('[name=department]').fill('Санхүү');await submit(developer,'access');
+      await tab(finance,'payroll');assert.equal(await finance.locator('[data-es-form="payroll"]').count(),0);assert.equal(await finance.locator('.es-payslip').count(),0);
+      form=developer.locator('[data-es-form="access"]');await form.locator('[name=userId]').selectOption(users.finance);await form.locator('[name=role]').selectOption('finance');await form.locator('[name=department]').fill('Санхүү');await submit(developer,'access');
+      await tab(finance,'feed');await tab(finance,'payroll');assert.equal(await finance.locator('[data-es-form="payroll"] [name=base_amount]').inputValue(),'');
+    });
+    await check('real full shell fits mobile and renders synthetic Social evidence',async()=>{
+      await tab(employee,'feed');await employee.screenshot({path:join(output,'social-browser-desktop.png'),fullPage:true});await employee.setViewportSize({width:390,height:844});
+      for(const name of ['feed','directory','calendar','attendance','payroll','access']){await tab(employee,name);const size=await employee.evaluate(()=>({page:document.documentElement.scrollWidth,viewport:innerWidth}));assert.ok(size.page<=size.viewport+2,'mobile page overflow '+name);}
+      await tab(employee,'feed');await employee.screenshot({path:join(output,'social-browser-mobile.png'),fullPage:true});
+    });
+    await check('signout clears private portal state and returns to actual auth gate',async()=>{
+      employee.once('dialog',dialog=>dialog.accept());await employee.locator('#auth-profile').click();await employee.locator('#login-form').waitFor({state:'visible'});await employee.waitForFunction(()=>!window.nexerpAuth&&!document.querySelector('.es-portal'));assert.equal(await employee.locator('.es-portal').count(),0);
+    });
+    assert.deepEqual(pageErrors,[]);evidence.pageErrors=pageErrors;evidence.status='PASS';
+  }catch(error){evidence.failedStage=stage;evidence.error=safe(error.message);evidence.errorCode=error.code??null;if(activePage){try{await activePage.screenshot({path:join(output,'social-browser-failure.png'),fullPage:true});}catch{}}}
+  finally{
+    const failures=[],clean=async(name,fn)=>{try{await fn();}catch{failures.push(name);}};
+    await clean('browser',async()=>browser?.close());await clean('database',async()=>database?.end());await clean('server',async()=>{if(server?.listening){server.closeAllConnections();await new Promise(done=>server.close(done));}});if(stack)await clean('owned-stack',async()=>{await stack.stop();evidence.ownedStackCleaned=true;});evidence.cleanupFailures=failures;if(failures.length)evidence.status='FAIL';
+  }
+  await writeFile(join(output,'social-browser.json'),JSON.stringify(evidence,null,2)+'\n');return evidence;
+}
+if(process.argv[1]&&pathToFileURL(resolve(process.argv[1])).href===import.meta.url){const args=process.argv.slice(2);if(args.length!==4||args[0]!=='--docker-bin'||args[2]!=='--chromium'){console.error('Usage: node scripts/browser-employee-social-acceptance.mjs --docker-bin <local docker> --chromium <installed Chromium>');process.exitCode=2;}else{const result=await runEmployeeSocialBrowserAcceptance({dockerBin:args[1],chromiumPath:args[3]});console.log(JSON.stringify(result,null,2));if(result.status!=='PASS')process.exitCode=1;}}
