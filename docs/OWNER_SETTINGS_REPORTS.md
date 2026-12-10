@@ -41,6 +41,9 @@ public build allowlist болон `20261210090224_owner_settings_two_report_type
   имэйл урилга, live OpenAI хүсэлт 0.
 - PASS: public build — 17 public file + logo asset; legacy catalog нийтлэгдэхгүй.
 - PASS: JS syntax, `git diff --check`.
+- PASS: fresh PostgreSQL15 social RLS/core regression — 75 pass, 0 fail,
+  1 existing skip; nested legacy regression 6 pass. Synthetic fixture owner-уудыг
+  trusted SQL-ээр тодорхой оноосон; privileged tenant/FK denial шалгалтууд хэвээр.
 
 Production rollout нь fresh consistent backup/restore, rollback болон remote
 permission preflight-ийн дараа хийгдэнэ. Бодит өгөгдөлтэй production acceptance

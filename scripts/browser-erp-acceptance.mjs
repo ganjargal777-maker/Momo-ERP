@@ -85,6 +85,10 @@ export async function runBrowserAcceptance({ dockerBin, chromiumPath, reportPath
     await database.query("INSERT INTO public.roles(id,organization_id,name) VALUES($1,$2,'Synthetic browser operator')", [role, org]);
     await database.query('INSERT INTO public.role_permissions(role_id,permission_code) SELECT $1,code FROM public.permissions', [role]);
     await database.query('INSERT INTO public.user_roles(user_id,role_id) VALUES($1,$2)', [user, role]);
+    // Migrations precede synthetic Auth provisioning, so the isolated trusted
+    // SQL fixture explicitly configures its owner. No client owner-write path
+    // or production identity is used to unlock Settings acceptance.
+    await database.query('INSERT INTO momo_reports_private.settings_owners(organization_id,user_id) VALUES($1,$2)', [org, user]);
     const employeeRole = randomUUID();
     await database.query("INSERT INTO public.roles(id,organization_id,name) VALUES($1,$2,'Synthetic limited employee')", [employeeRole, org]);
     await database.query("INSERT INTO public.role_permissions(role_id,permission_code) VALUES($1,'dashboard.view'),($1,'products.read')", [employeeRole]);
