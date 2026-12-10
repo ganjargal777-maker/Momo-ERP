@@ -91,6 +91,11 @@ export async function runCoreProductionChecks({ t, admin, actor, rpc, withRestor
     for (const [id, tenant, role] of [[owner,org,'Admin'],[operator,org,'Operator'],[foreign,foreignOrg,'Admin']]) {
       await admin.query('insert into public.user_roles(user_id,role_id) select $1,id from public.roles where organization_id=$2 and name=$3', [id,tenant,role]);
     }
+    // These independent core tenants are created after the owner migration.
+    // Explicit trusted SQL provisioning retains the intended privileged owner
+    // actor for negative tenant/reference probes; client Settings stays closed.
+    const ownerFixtureAvailable=(await admin.query("select to_regclass('momo_reports_private.settings_owners') is not null present")).rows[0].present;
+    if(ownerFixtureAvailable)await admin.query('insert into momo_reports_private.settings_owners(organization_id,user_id) values($1,$2),($3,$4)',[org,owner,foreignOrg,foreign]);
     const readRole = randomUUID();
     await admin.query("insert into public.roles(id,organization_id,name) values($1,$2,'Core reader')", [readRole,org]);
     for (const permission of ['dashboard.view','orders.read','leads.read','deliveries.read','products.read','inventory.read']) {
@@ -450,6 +455,8 @@ export async function runCoreProductionChecks({ t, admin, actor, rpc, withRestor
     await admin.query('delete from public.leads where organization_id=any($1::uuid[])',[[org,foreignOrg]]);
     await admin.query('delete from public.audit_logs where organization_id=any($1::uuid[])',[[org,foreignOrg]]);
     await admin.query('delete from momo_core_private.operation_receipts where organization_id=any($1::uuid[])',[[org,foreignOrg]]);
+    if((await admin.query("select to_regclass('momo_reports_private.settings_owners') is not null present")).rows[0].present)
+      await admin.query('delete from momo_reports_private.settings_owners where organization_id=any($1::uuid[])',[[org,foreignOrg]]);
     await admin.query('delete from public.user_roles where user_id=any($1::uuid[])',[[owner,operator,reader,foreign,forged,financeOnly,reportsOnly,invited,inviteDenied,contendedInvite,cascadeManager,cascadeMember]]);
     await admin.query('delete from auth.users where id=any($1::uuid[])',[[owner,operator,reader,foreign,forged,financeOnly,reportsOnly,invited,inviteDenied,contendedInvite,cascadeManager,cascadeMember]]);
     await admin.query('delete from public.organizations where id=any($1::uuid[])',[[org,foreignOrg]]);

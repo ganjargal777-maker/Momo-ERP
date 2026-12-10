@@ -37,7 +37,7 @@ test('two-module release is default and full-mode rollback is explicit', () => {
 });
 
 for (const target of ['production', 'preview']) {
-  test(`Vercel ${target} retains Chat, AI, reports and authorized Settings without exposing server send controls`, () => {
+  test(`Vercel ${target} retains Chat, AI and authorized reports without exposing server send controls`, () => {
     for (const ref of ['lxjkkqypiwnnrjmnpick', 'mmvmvweitrhlgqtjadaz']) {
       const config = resolveRuntimeConfig(settings({
         VITE_SUPABASE_URL: `https://${ref}.supabase.co`, VERCEL: '1', VERCEL_ENV: target,
@@ -59,9 +59,10 @@ for (const target of ['production', 'preview']) {
       assert.equal(policy.allowed('settings'), true);
       assert.equal(policy.comingSoon('settings'), false);
       assert.equal(policy.initial('settings'), 'settings');
-      const ordinary = sandbox.window.MomoNavigationPolicy.create({ mode: config.uiMode, employee: true, can: () => false });
-      assert.equal(ordinary.allowed('settings'), false);
-      assert.equal(ordinary.allowed('employee-social'), true);
+      const employeePolicy = sandbox.window.MomoNavigationPolicy.create({ mode: config.uiMode, can: code => ['users.read', 'reports.view', 'reports.edit'].includes(code) });
+      assert.equal(employeePolicy.allowed('settings'), false);
+      const staff=sandbox.window.MomoNavigationPolicy.create({mode:config.uiMode,employee:true,can:()=>false});
+      assert.equal(staff.allowed('employee-social'),true);assert.equal(staff.allowed('settings'),false);
       for (const view of ['dashboard', 'leads', 'orders', 'delivery', 'products', 'warehouse', 'finance', 'customers']) {
         assert.equal(policy.comingSoon(view), true, `${target}: ${view} remains suspended`);
         assert.equal(policy.allowed(view), false);

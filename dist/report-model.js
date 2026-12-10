@@ -2,6 +2,7 @@
 (function (global) {
   'use strict';
   const kinds = Object.freeze({ weekly: 'Долоо хоног', monthly: 'Сар', quarterly: 'Улирал' });
+  const types = Object.freeze({ management: 'Удирлагын тайлан', marketing: 'Маркетингийн тайлан' });
   const units = Object.freeze(['₮', '$', 'тоо', '%', 'хоног']);
   const definitions = {
     management: ['Удирдлагын тайлан', [['revenue','Нийт орлого','₮'],['orders','Захиалга','тоо'],['delivered','Хүргэгдсэн захиалга','тоо'],['expenses','Нийт зардал','₮'],['target_progress','Зорилтын биелэлт','%']]],
@@ -12,6 +13,11 @@
     purchasing: ['Бүтээгдэхүүн, захиалга', [['stock_quantity','Агуулахын үлдэгдэл','тоо'],['stock_value','Үлдэгдлийн өртөг','₮'],['items_sold','Борлуулсан бараа','тоо'],['received','Ирсэн бараа','тоо'],['ordered','Захиалсан бараа','тоо'],['stock_days','Нөөц хүрэлцэх хоног','хоног']]]
   };
   const text = (value, limit = 1000) => String(value ?? '').trim().slice(0, limit);
+  function departmentsFor(context,type,{actorId,manage=false}={}) {
+    if(!Object.hasOwn(types,type))return [];
+    return (context?.departments??[]).filter(department=>department.active!==false&&department.template_key===type&&
+      (manage||(context.assignments??[]).some(assignment=>assignment.department_id===department.id&&assignment.user_id===actorId)));
+  }
   function number(value) {
     if (value === '' || value === null || value === undefined || (typeof value === 'string' && !value.trim())) return null;
     if (!['string','number'].includes(typeof value)) throw new Error('Тоон талбарт зөв утга оруулна уу.');
@@ -113,5 +119,5 @@
     return {...row,...expected,title:row.title.trim(),data:result};
   }
   const format = (value, unit = '') => { if(value===null||value===undefined||value===''||typeof value==='string'&&!value.trim())return '—';const parsed=typeof value==='number'||typeof value==='string'?Number(value):NaN;return !Number.isFinite(parsed) ? '—' : `${new Intl.NumberFormat('mn-MN',{maximumFractionDigits:2}).format(parsed)}${unit ? ` ${unit}` : ''}`; };
-  global.MomoReportModel=Object.freeze({kinds,units,definitions,text,number,today,date,period,nextPeriod,readOnly,aggregation,metric,data,template,comparison,achievement,derivedMetrics,withDerived,totals,validate,format});
+  global.MomoReportModel=Object.freeze({kinds,types,units,definitions,departmentsFor,text,number,today,date,period,nextPeriod,readOnly,aggregation,metric,data,template,comparison,achievement,derivedMetrics,withDerived,totals,validate,format});
 })(window);

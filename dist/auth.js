@@ -120,6 +120,14 @@
     if (organizationError || !organization) {
       forgetAuthorization(); showError('Байгууллагын мэдээлэл унших эрх олдсонгүй. Администраторт хандана уу.'); return;
     }
+    // The owner proof is issued by the server, never inferred from a role name.
+    // A failed proof removes only owner controls; ordinary ERP access remains.
+    let settingsOwner = false;
+    try {
+      const proof = await client.rpc('is_settings_owner');
+      settingsOwner = !proof.error && proof.data === true;
+    } catch { /* owner controls fail closed */ }
+    if (!current()) return;
     const authenticatedProfile = {
       id: session.user.id, organizationId: profile.organization_id,
       organizationName: organization?.name || 'Momo ERP', firstName: profile.first_name?.trim() || '',
@@ -128,15 +136,24 @@
     };
     const permissions = [...new Set(assignments.flatMap(assignment =>
       (assignment.roles?.role_permissions || []).map(permission => permission.permission_code)
-    ))];
+    ))].filter(permission => settingsOwner || !['users.manage', 'settings.manage', 'reports.manage'].includes(permission));
+    const employeeAccess = !assignments.some(assignment => assignment.roles?.name === 'Meta App Reviewer');
+    const previousAuthorization = window.nexerpAuth;
+    if (appLoaded && previousAuthorization && (
+      previousAuthorization.profile.organizationId !== authenticatedProfile.organizationId ||
+      previousAuthorization.settingsOwner !== settingsOwner ||
+      previousAuthorization.employeeAccess !== employeeAccess ||
+      [...previousAuthorization.permissions].sort().join('\n') !== [...permissions].sort().join('\n')
+    )) { forgetAuthorization(); return; }
     currentUserId = session.user.id;
-    window.nexerpAuth = {
+    const authorization = {
       client,
       profile: authenticatedProfile,
       // Granted only after the active profile and organization checks above.
       // Social RPCs independently repeat these checks on the server.
-      employeeAccess: !assignments.some(assignment => assignment.roles?.name === 'Meta App Reviewer'),
+      employeeAccess,
       permissions,
+      settingsOwner,
       can: permission => permissions.includes(permission),
       invokeAuthenticated: async (functionName, body) => {
         if (!/^[a-z][a-z0-9-]{0,63}$/u.test(functionName ?? '')) throw new Error('Серверийн үйлдлийн нэр буруу.');
@@ -168,6 +185,10 @@
         return payload;
       }
     };
+    // Ordinary token renewal keeps the authorization identity used by open
+    // report drafts. A changed tenant or grant set clears private state above.
+    if (appLoaded && previousAuthorization) Object.assign(previousAuthorization.profile, authenticatedProfile);
+    else window.nexerpAuth = authorization;
     const fullName = [authenticatedProfile.lastName, authenticatedProfile.firstName].filter(Boolean).join(' ') || authenticatedProfile.email;
     const greetingName = authenticatedProfile.firstName || authenticatedProfile.email;
     const initials = [authenticatedProfile.lastName?.[0], authenticatedProfile.firstName?.[0]].filter(Boolean).join('') || authenticatedProfile.email.slice(0, 2).toUpperCase() || 'ERP';

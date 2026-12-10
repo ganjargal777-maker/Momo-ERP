@@ -1,0 +1,230 @@
+{
+  "schemaVersion": 1,
+  "checkedAtUtc": "2026-12-10T09:26:39.066Z",
+  "scope": "fresh read-only consistent current application/Auth/history capture; local PostgreSQL17 restore and only owner-settings/two-report-types migration rollback",
+  "projectRef": "lxjkkqypiwnnrjmnpick",
+  "status": "PASS",
+  "productionWrites": 0,
+  "productionDeploymentPerformed": false,
+  "paidProviderRequests": 0,
+  "earlierValidatorAttempts": [
+    {
+      "status": "FAIL",
+      "reason": "Legacy exact row-count assertion rejected the reviewed additive assignment rows; only the count guard for the sole owner migration and its two metadata tables was aligned with the existing strict HMAC additions policy. Full pipeline then reran from a fresh owned fixture; original rows and fields remain strict."
+    }
+  ],
+  "rawBusinessRowsPrinted": false,
+  "secretsPrinted": false,
+  "freshCapture": {
+    "status": "PASS",
+    "capturedAtUtc": "2026-12-10T09:06:48.001Z",
+    "protectedDirectory": "C:\\Users\\begii\\AppData\\Local\\Temp\\MomoERP-owner-predeploy-15044d78681447fe822fe8fa3ce9adae\\momo-consistent-capture-714c4991-31ec-4944-8262-d2925bf9f3b6",
+    "ownerOnlyAclVerified": true,
+    "roleGlobalsIncluded": false,
+    "fullDatabaseBackup": false,
+    "storageObjectsIncluded": false,
+    "providerConfigurationIncluded": false,
+    "largeObjectsIncluded": false,
+    "sourceTransactionReadOnly": true,
+    "singleConsistentSnapshotVerified": true,
+    "originalPgDumpInvocations": 1,
+    "allSqlDerivedOfflineFromSameArchive": true,
+    "sourceTablesVerified": 95,
+    "schemas": [
+      "public",
+      "momo_bot_private",
+      "momo_core_private",
+      "momo_messaging",
+      "momo_social_private",
+      "momo_reports_private",
+      "auth",
+      "supabase_migrations"
+    ],
+    "archiveSha256": "545eb375f2f5179e69d739c202e3a100534e4855aa5d10fe4f517b42be206128",
+    "manifestSha256": "50be10162dd220e33791992eb46892b0cd766a84b1987e48cab12289dc2832a4",
+    "sslMode": "verify-full",
+    "endpoint": "existing exact authorized session pooler",
+    "reportCounts": {
+      "periodicReports": 2,
+      "departments": 1,
+      "assignments": 0
+    },
+    "concurrentScopeNote": "Current source contains public.boost_dashboard_archives; included read-only with all public tables and strictly retained. No boost deployment or mutation performed.",
+    "temporaryCredentialFileRemoved": true,
+    "offlineSchemaAclProjectionRepair": {
+      "canonicalArchiveUnchanged": true,
+      "canonicalSchemaAclSectionBoundariesVerified": true,
+      "tocMatchedSections": 5,
+      "statementsByFile": {
+        "schema.sql": 9,
+        "auth_schema.sql": 6
+      },
+      "originalManifestSha256": "43631d4de0ccfdf7ac94fbe28d34b3602bc92a91456ae0849352768674632f0b"
+    }
+  },
+  "reviewedMigration": {
+    "name": "20261210090224_owner_settings_two_report_types.sql",
+    "sha256": "333e4804564d76f87a7759810c93c28ae844a62480d01c539b11c60aaef1aff3",
+    "selectedPendingMigrations": 1,
+    "permittedAdditiveRows": [
+      "public.permissions",
+      "public.role_permissions",
+      "public.report_departments",
+      "public.report_assignments"
+    ],
+    "originalReportsAndDepartmentRows": "Every original row and original field must remain unchanged; additive rows are permitted only in reviewed metadata tables."
+  },
+  "restoreValidation": {
+    "status": "PASS",
+    "database": "isolated-local-postgresql17.6.1.166",
+    "restoredPublicTables": 37,
+    "restoredApplicationTables": 67,
+    "restoredMigrationCount": 32,
+    "privateSchemaRowsAndRollbackVerified": true,
+    "authMigrationHistoryDataIncluded": true,
+    "pendingMigrationsApplied": 1,
+    "pendingMigrationsRollbackRehearsed": 1,
+    "rollbackDatabaseRestored": true,
+    "realAuthApplicationCombinedRestoreVerified": true,
+    "realProfileTriggerVerified": true,
+    "restoredSessionLookupAndRpcGuardsVerified": true,
+    "combinedSyntheticAuthStubs": 0,
+    "noopProfileTriggerUsed": false,
+    "checkedForeignKeys": 173,
+    "syntheticProbes": {
+      "pass": 12,
+      "runs": 2,
+      "allSyntheticWritesRolledBack": true
+    },
+    "localRestoreIsolation": {
+      "network": "none",
+      "publishedPorts": 0,
+      "verified": true
+    },
+    "fullRowRetention": {
+      "algorithm": "Private per-run HMAC-SHA256 row multiset; original columns/order/types; no raw rows or key printed",
+      "phases": {
+        "initialRestore": {
+          "application": {
+            "status": "PASS",
+            "tables": 67,
+            "originalRowMultiplicityPreserved": true,
+            "exactProjectionEqual": true,
+            "additionalRows": 0
+          },
+          "auth": {
+            "status": "PASS",
+            "tables": 27,
+            "originalRowMultiplicityPreserved": true,
+            "exactProjectionEqual": true,
+            "additionalRows": 0
+          }
+        },
+        "probeRollback": {
+          "application": {
+            "status": "PASS",
+            "tables": 67,
+            "originalRowMultiplicityPreserved": true,
+            "exactProjectionEqual": true,
+            "additionalRows": 0
+          },
+          "auth": {
+            "status": "PASS",
+            "tables": 27,
+            "originalRowMultiplicityPreserved": true,
+            "exactProjectionEqual": true,
+            "additionalRows": 0
+          }
+        },
+        "migrationTransactionRollback": {
+          "application": {
+            "status": "PASS",
+            "tables": 67,
+            "originalRowMultiplicityPreserved": true,
+            "exactProjectionEqual": true,
+            "additionalRows": 0
+          },
+          "auth": {
+            "status": "PASS",
+            "tables": 27,
+            "originalRowMultiplicityPreserved": true,
+            "exactProjectionEqual": true,
+            "additionalRows": 0
+          }
+        },
+        "appliedReviewedMigrations": {
+          "application": {
+            "status": "PASS",
+            "tables": 67,
+            "originalRowMultiplicityPreserved": true,
+            "exactProjectionEqual": false,
+            "additionalRows": 7
+          },
+          "auth": {
+            "status": "PASS",
+            "tables": 27,
+            "originalRowMultiplicityPreserved": true,
+            "exactProjectionEqual": true,
+            "additionalRows": 0
+          }
+        },
+        "combinedArchiveRecovery": {
+          "application": {
+            "status": "PASS",
+            "tables": 67,
+            "originalRowMultiplicityPreserved": true,
+            "exactProjectionEqual": true,
+            "additionalRows": 0
+          },
+          "auth": {
+            "status": "PASS",
+            "tables": 27,
+            "originalRowMultiplicityPreserved": true,
+            "exactProjectionEqual": true,
+            "additionalRows": 0
+          }
+        }
+      }
+    },
+    "sourceSnapshotLinkage": {
+      "status": "PASS",
+      "canonicalArchiveMatchesManifest": true,
+      "manifestProvesSingleConsistentSnapshot": true,
+      "allSixRestoredFilesMatchManifestAndActualHashes": [
+        {
+          "name": "schema.sql",
+          "actualMatchesManifestAndRestoredInput": true
+        },
+        {
+          "name": "public_data.sql",
+          "actualMatchesManifestAndRestoredInput": true
+        },
+        {
+          "name": "auth_schema.sql",
+          "actualMatchesManifestAndRestoredInput": true
+        },
+        {
+          "name": "auth_data.sql",
+          "actualMatchesManifestAndRestoredInput": true
+        },
+        {
+          "name": "history_schema.sql",
+          "actualMatchesManifestAndRestoredInput": true
+        },
+        {
+          "name": "history_data.sql",
+          "actualMatchesManifestAndRestoredInput": true
+        }
+      ],
+      "reviewedMigrationIdenticalToCurrentFile": true
+    },
+    "rawLegacyValidatorSnapshotFlag": false,
+    "legacyFlagExplanation": "The older raw validator hardcodes snapshot fields false. This report separately verifies the canonical capture manifest, archive hash, and hashes of all six actual restore inputs; raw validator output remains unmodified."
+  },
+  "limitations": [
+    "Offline restore does not verify hosted Auth service/JWT signatures, provider configuration or storage objects.",
+    "Global role definitions and large objects are outside this scoped backup; canonical archive is retained unchanged.",
+    "Snapshot captures current source at capturedAtUtc; later production changes are not asserted absent.",
+    "Separate application-only baseline uses lightweight Auth references; the reported combined real Auth/application proof uses zero synthetic Auth stubs."
+  ]
+}
