@@ -47,5 +47,36 @@
     if(kind==='payroll'&&value.base_amount!==undefined&&value.additions!==undefined&&value.deductions!==undefined)calculatePayroll(value);
     return value;
   }
-  global.MomoEmployeeSocialModel=Object.freeze({fields,uuid,validate,calculatePayroll});
+  function objectFields(raw,allowed,required) {
+    if(!raw||typeof raw!=='object'||Array.isArray(raw)||Object.keys(raw).some(key=>!allowed.includes(key))||required.some(key=>!Object.hasOwn(raw,key)))throw new Error('Цагийн бүртгэлийн талбарууд буруу байна.');
+  }
+  function validateClockRequest(action,raw) {
+    const keys=action==='in'?['request_id']:action==='out'?['request_id','session_id']:null;
+    if(!keys)throw new Error('Цагийн бүртгэлийн үйлдэл буруу.');
+    objectFields(raw,keys,keys);
+    const value={request_id:uuid(raw.request_id)};
+    if(action==='out')value.session_id=uuid(raw.session_id);
+    return value;
+  }
+  function attendanceTimestamp(value) {
+    if(typeof value!=='string'||!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})$/u.test(value)||!Number.isFinite(Date.parse(value)))throw new Error('Серверийн цагийн мэдээлэл буруу байна.');
+    date(value.slice(0,10));
+    // Preserve PostgreSQL microseconds: rounding a pagination cursor to JS
+    // milliseconds could skip or repeat sessions that share a millisecond.
+    return value;
+  }
+  function validateAttendanceCursor(raw) {
+    if(raw===null||raw===undefined)return null;
+    objectFields(raw,['started_at','id'],['started_at','id']);
+    return {started_at:attendanceTimestamp(raw.started_at),id:uuid(raw.id)};
+  }
+  function validateAttendanceOptions(raw) {
+    objectFields(raw,['from_date','to_date','cursor','page_size'],['from_date','to_date']);
+    const from=date(raw.from_date),to=date(raw.to_date),days=(Date.parse(to+'T00:00:00Z')-Date.parse(from+'T00:00:00Z'))/86400000;
+    if(days<0||days>30)throw new Error('Ирсэн өдрөөр 31 хүртэл хоногийн хүрээ сонгоно уу.');
+    const pageSize=raw.page_size??25;
+    if(!Number.isSafeInteger(pageSize)||pageSize<1||pageSize>200)throw new Error('Жагсаалтын хэмжээ буруу байна.');
+    return {from_date:from,to_date:to,cursor:validateAttendanceCursor(raw.cursor),page_size:pageSize};
+  }
+  global.MomoEmployeeSocialModel=Object.freeze({fields,uuid,validate,calculatePayroll,validateClockRequest,attendanceTimestamp,validateAttendanceCursor,validateAttendanceOptions});
 })(window);

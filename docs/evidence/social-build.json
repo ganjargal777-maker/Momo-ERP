@@ -1,8 +1,8 @@
 {
-  "checkedAtUtc": "2026-12-10T10:50:13.049Z",
+  "checkedAtUtc": "2026-12-10T17:28:15.611Z",
   "status": "PASS",
   "source": "exact Git index blobs; platform-neutral bytes matching Linux deployment",
-  "buildDirectory": "C:\\Users\\begii\\AppData\\Local\\Temp\\MomoERP-social-reviewed-build-oHJ1XM\\build",
+  "buildDirectory": "C:\\Users\\begii\\AppData\\Local\\Temp\\MomoERP-attendance-reviewed-build-LmyzzI\\build",
   "files": [
     {
       "name": "index.html",
@@ -66,23 +66,23 @@
     },
     {
       "name": "employee-social-model.js",
-      "sha256": "ba6d22d16b6eedd14e1b6fcb6d587fb95bdb87571a746890c07b44cc38f1321a"
+      "sha256": "938b0d3d12344a932fac0b795eeb30a2cf1afa4ad26a2ab52eff63444efc3d45"
     },
     {
       "name": "employee-social-service.js",
-      "sha256": "8c48581fcdff8e2749270e8cf0d79c3f7df5829b6686813bab6edeeb1b10e6fa"
+      "sha256": "d803f410457df114e012f9a1c56a68cf948662fa555d6abc382a47d50bf548ce"
     },
     {
       "name": "employee-social-ui.js",
-      "sha256": "67d4d55efe682a5572e71ff6928f51aa6e75708f090fdbb97ed7b29ad31d53e4"
+      "sha256": "6cac5e00d47e06a89f7a6dece77776f28c95d846d7a16fc831694e5f0c44fe17"
     },
     {
       "name": "employee-social.css",
-      "sha256": "33968101a93b20c7e7dba60790fd0860ea5e23f203e85284a7c2727e8aab8778"
+      "sha256": "f952ca6a382059818406b4bbf0720fcb916319a85fd01327b44294b5a955c661"
     },
     {
       "name": "settings-permissions.js",
-      "sha256": "2354ffff985f106e1ebe113f0e8a2c5919c86af392b68b715f19b103979cc604"
+      "sha256": "f99d0747b75de0938740f1ffed15a4532f8e8a31c7ccc693ce1ac972b36cc7c1"
     },
     {
       "name": "settings-permissions.css",
@@ -118,5 +118,6 @@
     }
   ],
   "runtimeUnchanged": true,
-  "legacyCatalogPublished": false
+  "legacyCatalogPublished": false,
+  "feature": "employee attendance clock"
 }

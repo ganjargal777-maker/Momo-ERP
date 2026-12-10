@@ -24,6 +24,51 @@
       const value=await this.rpc('employee_social_list',{kind});if(!Array.isArray(value))throw friendly({code:'invalid_response'});return value;
     }
     async save(kind,payload) {this.ensure();return this.rpc('employee_social_save',{kind,payload:global.MomoEmployeeSocialModel.validate(kind,payload)});}
+    attendanceSession(value,{own=false,open=false}={}) {
+      try {
+        const model=global.MomoEmployeeSocialModel;
+        if(!value||typeof value!=='object'||Array.isArray(value))throw new Error();
+        model.uuid(value.id);model.uuid(value.user_id);model.attendanceTimestamp(value.started_at);
+        if(own&&value.user_id!==this.actorId||typeof value.subject_name!=='string'||typeof value.subject_department!=='string'||!Number.isSafeInteger(value.elapsed_seconds)||value.elapsed_seconds<0||![1,2].includes(value.version))throw new Error();
+        if(value.ended_at===null){if(value.status!=='open'||value.version!==1)throw new Error();}
+        else {model.attendanceTimestamp(value.ended_at);if(value.status!=='closed'||value.version!==2||Date.parse(value.ended_at)<Date.parse(value.started_at))throw new Error();}
+        if(open&&value.ended_at!==null)throw new Error();
+        return value;
+      }catch{throw friendly({code:'invalid_response'});}
+    }
+    attendanceEnvelope(value) {
+      try{if(!value||typeof value!=='object'||Array.isArray(value))throw new Error();global.MomoEmployeeSocialModel.attendanceTimestamp(value.server_now);}
+      catch{throw friendly({code:'invalid_response'});}
+      return value;
+    }
+    async attendanceState() {
+      const value=this.attendanceEnvelope(await this.rpc('employee_attendance_state'));
+      if(!Object.hasOwn(value,'current_session'))throw friendly({code:'invalid_response'});
+      if(value.current_session!==null)this.attendanceSession(value.current_session,{own:true,open:true});
+      return value;
+    }
+    async clockIn(payload) {
+      this.ensure();const args=global.MomoEmployeeSocialModel.validateClockRequest('in',payload);
+      return this.clockResult(await this.rpc('employee_attendance_clock_in',args),['started','already_open']);
+    }
+    async clockOut(payload) {
+      this.ensure();const args=global.MomoEmployeeSocialModel.validateClockRequest('out',payload);
+      return this.clockResult(await this.rpc('employee_attendance_clock_out',args),['stopped','already_closed']);
+    }
+    clockResult(value,outcomes) {
+      this.attendanceEnvelope(value);this.attendanceSession(value.session,{own:true});
+      if(typeof value.replayed!=='boolean'||!outcomes.includes(value.outcome))throw friendly({code:'invalid_response'});
+      return value;
+    }
+    async attendanceHistory(options) {
+      this.ensure();const args=global.MomoEmployeeSocialModel.validateAttendanceOptions(options);
+      const value=this.attendanceEnvelope(await this.rpc('employee_attendance_list',args));
+      if(!Array.isArray(value.items)||value.items.length>args.page_size||!Object.hasOwn(value,'next_cursor'))throw friendly({code:'invalid_response'});
+      for(const row of value.items)this.attendanceSession(row);
+      try{global.MomoEmployeeSocialModel.validateAttendanceCursor(value.next_cursor);}catch{throw friendly({code:'invalid_response'});}
+      if(value.next_cursor!==null&&value.items.length===0)throw friendly({code:'invalid_response'});
+      return value;
+    }
   }
   global.MomoEmployeeSocialService=MomoEmployeeSocialService;
 })(window);
