@@ -1,7 +1,7 @@
 {
   "checkedDateLocal": "2026-12-10",
   "scope": "MOMO ERP / erp.momoshop.mn only",
-  "status": "BLOCKED_EXTERNAL_AUTHORIZATION",
+  "status": "BLOCKED_ADVERTISING_AUTHORIZATION_AND_ACCOUNT_BINDING",
   "productionFrontend": {
     "status": "READY",
     "commit": "358a751532fa8c26b87b4b134eced91d2b022bb3",
@@ -33,9 +33,44 @@
     "usableForBoostMonitoring": false
   },
   "browserAuthorization": {
-    "status": "BLOCKED",
-    "reason": "The current Meta developer browser account cannot select or open the verified MOMO app",
-    "required": "Owner signs in using an administrator/developer account for the verified MOMO app and grants ads_read for the intended MOMO ad account",
+    "status": "OWNER_DEVELOPER_AUTH_AVAILABLE_ADVERTISING_READINESS_BLOCKED",
+    "evidenceSource": "Root-agent read-only UI observations; no new browser or external calls by the evidence editor",
+    "nativeChrome": {
+      "correctMomoDeveloperAdminAvailable": true,
+      "appId": "1629471241698666",
+      "appStatus": "Published",
+      "developerUrlBusinessId": "594919316567529",
+      "existingUseCase": "Messenger",
+      "advertisingPermissionVerified": false
+    },
+    "inAppBrowser": {
+      "canAccessVerifiedMomoApp": false,
+      "fullPageAccessObserved": true,
+      "externalPageId": "390502957490832",
+      "businessId": "4603759103181508",
+      "businessName": "momoshopmn",
+      "businessSettingsObservations": {
+        "adAccounts": "No ad accounts added",
+        "apps": "No apps added",
+        "pageConnectedAssets": "None shown",
+        "scopeLimit": "These observations apply only to the displayed business and browser identity; they do not establish that no MOMO ad account exists elsewhere"
+      },
+      "pageAdCenter": {
+        "state": "Ready to create your first ad",
+        "authoritativeAdvertisingInventory": false,
+        "realAdsCount": null,
+        "interpretation": "Identity-specific null state; do not infer that all real ads equal zero"
+      }
+    },
+    "sharedBrowserCoordination": {
+      "nativeChromeUsedByOtherActiveChat": true,
+      "otherChat": "Chat bot",
+      "otherWork": "Existing MOMO Messenger Graph Explorer review",
+      "concurrentWindowInputsAvoided": true,
+      "nextAction": "Root waits via wait_threads before further input to the shared native Chrome window"
+    },
+    "reason": "The correct MOMO developer administrator is already authenticated in native Chrome. An authorized ads_read User/SystemUser token, intended ad account membership and Page/account binding are still missing or unverified",
+    "required": "Continue with the existing authorized MOMO developer session after shared-browser coordination; verify ads_read, the actual MOMO ad account membership and exact Page/account binding without using another app or creating an account by assumption",
     "tokenDestination": "MOMO Supabase server secrets only; never chat, frontend or Git"
   },
   "preparedProviderChange": {

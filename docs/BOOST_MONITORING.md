@@ -28,7 +28,7 @@ Frontend **READY**: бүүст нийтэлсэн commit `358a751532fa8c26b87b4b
 
 Remote `main` дараа нь өөр Owner/Social ажлаар `51e361b043512587546e3f6680eacc9d2a7c5ac4` болсон. Сүүлийн HTTP 200 шалгалтаар дөрвөн Boost asset болон navigation/view/script/summary хэвээр байгаа. Өмнөх 21 hash-ийн нотолгоо нь бүүстийн нийтлэлтийн шалгалт; шинэ `main`-ийн бүх өөрчлөлтийн баталгаа биш.
 
-**Бодит зарын үзүүлэлт BLOCKED.** Page `390502957490832`-ийн одоогийн MOMO Render credential хүчинтэй PAGE token боловч зөвхөн `pages_messaging`, `public_profile` эрхтэй, `ads_read` байхгүй. Зөв апп нь **MomoShop чат туслах**, ID `1629471241698666`; одоогийн браузерын developer account аппад хандах эрхгүй. Дутуу үзүүлэлтийг бодит 0 эсвэл production PASS гэж мэдээлэхгүй. [Readiness нотолгоо](evidence/boost-momo-meta-readiness.json).
+**Бодит зарын үзүүлэлт BLOCKED.** Page `390502957490832`-ийн одоогийн MOMO Render credential хүчинтэй PAGE token боловч зөвхөн `pages_messaging`, `public_profile` эрхтэй, `ads_read` байхгүй. Зөв апп нь **MomoShop чат туслах**, ID `1629471241698666`; Native Chrome-д админ нэвтрэлт бэлэн байгааг олсон. Зар унших token болон дансны холбоос баталгаажаагүй. Дутуу үзүүлэлтийг бодит 0 эсвэл production PASS гэж мэдээлэхгүй. [Readiness нотолгоо](evidence/boost-momo-meta-readiness.json).
 
 Шинэ backend source бэлтгэсэн ч **байршаагүй, release branch-д байна**: binding-д `expiresAt`-ийн оронд `expiryMode: 'meta'`; `META_APP_ID`/`META_APP_SECRET`; сонголтоор хатуу шалгах `META_GRAPH_VERSION=v27.0`. Read бүрд сервер token debug хийж app, төрөл, scope, хугацааг баталгаажуулна. Зөв MOMO token/binding-ийн acceptance бэлэн болох хүртэл production v3 хэвээр байна.
 
@@ -43,7 +43,7 @@ Remote `main` дараа нь өөр Owner/Social ажлаар `51e361b043512587
 | Шинэ backend source | 107 targeted PASS; provider-ийн бие даасан 63 PASS; локал, байршаагүй |
 | Бодит Meta зарын үзүүлэлт | BLOCKED; зөв MOMO аппын `ads_read` User/SystemUser token болон дансны membership шаардлагатай |
 
-Owner зөв MOMO developer account-аар аппад нэвтэрч, `ads_read` token болон бодит дансны membership-ийг баталгаажуулна. Credential-ийг chat-д өгөхгүй, Supabase secret-д аюулгүй оруулна. Token/binding-ийн acceptance бэлэн болсны дараа шинэ backend-ийн байршуулалт, бодит read-only acceptance хийнэ.
+Одоо байгаа зөв MOMO Chrome админ нэвтрэлтээр `ads_read` token болон бодит дансны membership-ийг баталгаажуулна. Ижил цонх ашиглаж буй Messenger-ийн өөр ажлын input-тай давхцахгүй. Credential-ийг chat-д өгөхгүй, Supabase secret-д аюулгүй оруулна. Token/binding-ийн acceptance бэлэн болсны дараа шинэ backend-ийн байршуулалт, бодит read-only acceptance хийнэ.
 
 UI: `dist/boost-model.js`, `boost-service.js`, `boost-ui.js`, `boost.css`. Backend: `supabase/functions/boost-dashboard`. Архивын migration: `20261210081758_boost_dashboard_archives.sql`. Тест: `test/boost-*.test.mjs`, `scripts/browser-boost-acceptance.mjs`.
 

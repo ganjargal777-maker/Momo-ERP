@@ -20,7 +20,9 @@ ERP Page: `390502957490832`. Одоогийн credential reference: `render:momo
 
 Энэ MOMO credential нь хүчинтэй **PAGE token**, зөвхөн `pages_messaging`, `public_profile` эрхтэй; **`ads_read` байхгүй**. Messenger холболт байгаа ч зарын үзүүлэлтийг унших эрхгүй. Уншигдаагүй мэдээллийг бодит 0 гэж харуулахгүй.
 
-Credential гаргасан зөв MOMO апп: **MomoShop чат туслах**, app ID `1629471241698666`. Одоогийн браузерын Meta developer account энэ аппад хандах эрхгүй. Өөр аппын token эсвэл дансаар орлуулахгүй. [MOMO Meta readiness нотолгоо](evidence/boost-momo-meta-readiness.json).
+Credential гаргасан зөв MOMO апп: **MomoShop чат туслах**, app ID `1629471241698666`. Native Chrome-д энэ аппын админ нэвтрэлт бэлэн, апп Published төлөвтэй байна. In-app browser дахь тусдаа данс аппад хандах эрхгүй байсан. Зар унших token болон дансны холбоос баталгаажаагүй хэвээр. Өөр аппын token эсвэл дансаар орлуулахгүй. [MOMO Meta readiness нотолгоо](evidence/boost-momo-meta-readiness.json).
+
+`momoshopmn` бизнесийн тохиргоонд Page нь батлагдсан боловч зарын данс, апп, Page-ийн connected assets харагдаагүй. Тухайн браузерын Page Ad Center эхний зар үүсгэх хоосон төлөв үзүүлсэн. Эдгээр нь бүх MOMO зарын тоо бодит 0 гэдгийг батлахгүй; яг зарын дансны membership-ийг шалгана.
 
 ## Бэлтгэсэн дараагийн backend — байршаагүй
 
@@ -52,7 +54,7 @@ Credential гаргасан зөв MOMO апп: **MomoShop чат туслах**
 
 ## Дараагийн аюулгүй алхам
 
-1. Owner зөв **MOMO app `1629471241698666`-д хандах developer account**-аар нэвтэрнэ.
+1. **MOMO app `1629471241698666`-ийн одоо байгаа Chrome админ нэвтрэлтийг** ашиглана. Ижил цонхыг MOMO Messenger-ийн өөр чат ашиглаж байгаа тул давхар input хийхгүй.
 2. Тухайн аппын **`ads_read` эрхтэй User/SystemUser token** бэлтгэж, бодит зарын дансны membership болон Page–дансны холбоосыг баталгаажуулна.
 3. Token, app secret-ийг **Supabase secret**-д шууд, аюулгүй оруулна; chat-д илгээхгүй. Дээрх binding-ийг тохируулна.
 4. Зөв MOMO token/binding-ийн acceptance бэлэн болсны дараа шалгасан source-ийн байршуулалт, бодит read-only acceptance-ийг гүйцэтгэнэ. Тэр хүртэл бодит үзүүлэлтийг PASS гэж мэдээлэхгүй.
