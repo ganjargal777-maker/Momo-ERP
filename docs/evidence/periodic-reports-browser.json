@@ -1,5 +1,5 @@
 {
-  "checkedAtUtc": "2026-12-10T09:11:22.058Z",
+  "checkedAtUtc": "2026-12-10T09:31:15.167Z",
   "scope": "fresh-loopback-GoTrue-PostgREST-PG15-Chromium",
   "checks": [
     {
@@ -66,7 +66,7 @@
   "hostedProductionVerified": false,
   "aiProvider": "synthetic mock; actual auth/RLS/store handler",
   "iconMockOnly": true,
-  "appliedMigrations": 21,
+  "appliedMigrations": 22,
   "departmentCount": 2,
   "pageErrors": [],
   "aiProviderRequests": 2,

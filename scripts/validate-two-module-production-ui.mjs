@@ -11,7 +11,7 @@ const ROOT = resolve(import.meta.dirname, '..');
 const ORIGIN = 'https://erp.momoshop.mn';
 const REF = 'lxjkkqypiwnnrjmnpick';
 const PUBLIC_FILES = ['index.html', 'about.html', 'styles.css', 'app.js', 'auth.js', 'navigation-policy.js',
-  'core-service.js', 'core-ui.js', 'settings-ui.js', 'social-service.js', 'social.js', 'report-model.js', 'report-service.js', 'report-ui.js', 'reports.css', 'favicon.svg', 'runtime-config.js'];
+  'core-service.js', 'core-ui.js', 'settings-ui.js', 'social-service.js', 'social.js', 'report-model.js', 'report-service.js', 'report-ui.js', 'reports.css', 'boost-model.js', 'boost-service.js', 'boost-ui.js', 'boost.css', 'favicon.svg', 'runtime-config.js'];
 const sha256 = value => createHash('sha256').update(value).digest('hex');
 const git = (...args) => execFileSync('git', args, { cwd: ROOT, windowsHide: true, maxBuffer: 8 * 1024 * 1024 });
 function expect(condition, code) { if (!condition) throw Object.assign(new Error(code), { safeCode: code }); }

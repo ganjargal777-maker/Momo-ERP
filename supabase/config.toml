@@ -37,3 +37,6 @@ verify_jwt = false
 
 [functions.report-analysis]
 verify_jwt = true
+
+[functions.boost-dashboard]
+verify_jwt = true

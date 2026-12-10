@@ -31,7 +31,8 @@ public build allowlist болон `20261210090224_owner_settings_two_report_type
 
 Шалгалт:
 
-- PASS: `npm test` — 326 pass, 0 fail, 4 skipped. Optional DB entry point-ууд
+- PASS: нэгтгэсэн хувилбарын `node --test --test-concurrency=1 test/*.test.mjs`
+  — 425 pass, 0 fail, 5 skipped. Optional DB entry point-ууд
   тусдаа explicit local Docker орчин шаарддаг тул ердийн ажиллуулалтад skipped.
 - PASS: owner DB — PostgreSQL17 11/11, PostgreSQL15 11/11; owner/other Admin/
   Manager, tenant/RLS, private DML, service-only AI permission, bootstrap ambiguity,
@@ -39,7 +40,7 @@ public build allowlist болон `20261210090224_owner_settings_two_report_type
 - PASS: `browser-reports-acceptance.mjs` — 14/14; real local Auth/PostgREST/PG15/
   Chromium. Зөвхөн AI provider болон icon loader mock. Production write, бодит
   имэйл урилга, live OpenAI хүсэлт 0.
-- PASS: public build — 17 public file + logo asset; legacy catalog нийтлэгдэхгүй.
+- PASS: public build — 21 public file + logo asset; legacy catalog нийтлэгдэхгүй.
 - PASS: JS syntax, `git diff --check`.
 - PASS: fresh PostgreSQL15 social RLS/core regression — 75 pass, 0 fail,
   1 existing skip; nested legacy regression 6 pass. Synthetic fixture owner-уудыг
@@ -50,4 +51,21 @@ permission preflight-ийн дараа хийгдэнэ. Бодит өгөгдө
 mutation хийхгүй. Rollback үед тайлан/архивыг DROP хийхгүй, өмнөх immutable
 frontend deployment рүү буцаж шинэ өгөгдлийг хадгална. Migration rollback-ийг
 локал transaction-аар шалгасан. AI provider credential setup тусдаа pending.
-Meta, Messenger, Render болон зэрэгцээ Boost өөрчлөлтүүд энэ release-д ороогүй.
+Meta, Messenger, Render тохиргоог өөрчлөөгүй. Зэрэгцээ `main` дээр гарсан
+Boost commit `358a751`-ийг merge хийж хадгалсан; түүний дөрвөн asset, backend
+болон migration эх код `origin/main`-тай byte-аар ижил. Shared navigation,
+index болон build жагсаалтад Boost болон шинэ Settings хоёуланг хадгалсан.
+
+Зэрэгцээ Docker/browser ажиллаж байх үеийн анхны merged unit run:
+424 PASS, 1 FAIL (Boost mock provider deadline), 5 SKIPPED. Код өөрчлөхгүйгээр
+дарааллаар дахин ажиллуулсан бүрэн suite: 425 PASS, 0 FAIL, 5 SKIPPED.
+Нэгтгэсэн бодит локал browser acceptance: 14 PASS, 0 FAIL, 22 migration compile.
+
+Production backend migration `owner_settings_two_report_types` нь
+`20261210092734` version-оор хэрэгжсэн. Server read-only preflight: эзэмшигч 1,
+идэвхтэй Manager 3, төрөл тус бүр 1, edit assignment 5. Өмнөх 2 тайлангийн
+бүх мөрийн fingerprint өөрчлөгдөөгүй. Эзэмшигчийн authenticated SQL claim-аар
+Settings зөвшөөрөгдөж, Manager claim-аар Settings/users administration хаалттай,
+тайлан засах болон өөрт хуваарилсан нэг төрөл унших эрхтэй байв. Энэ нь
+production browser employee edit acceptance гэсэн үг биш; edit workflow-ийг
+зөвхөн тусгаарласан synthetic орчинд шалгасан.
