@@ -1,14 +1,15 @@
 {
-  "checkedDateLocal": "2026-12-10",
+  "checkedDateLocal": "2026-12-11",
   "scope": "MOMO ERP / erp.momoshop.mn only",
-  "status": "BLOCKED_ADVERTISING_AUTHORIZATION_AND_ACCOUNT_BINDING",
+  "status": "AD_ACCOUNT_SELECTED_TOKEN_AND_PAGE_BINDING_PENDING",
   "productionFrontend": {
     "status": "READY",
     "commit": "358a751532fa8c26b87b4b134eced91d2b022bb3",
     "url": "https://erp.momoshop.mn/#boost",
     "deploymentId": "7VGzMCuhtVE4LUHfA3tZ3p34ZVWn",
     "githubDeploymentId": "8436212945",
-    "verifiedPublicFiles": 21
+    "verifiedPublicFiles": 21,
+    "verificationScope": "Historic original boost release; this integration performed no live frontend acceptance"
   },
   "productionBackend": {
     "projectRef": "lxjkkqypiwnnrjmnpick",
@@ -27,13 +28,16 @@
     "issuingAppName": "MomoShop чат туслах",
     "valid": true,
     "type": "PAGE",
-    "scopes": ["pages_messaging", "public_profile"],
+    "scopes": [
+      "pages_messaging",
+      "public_profile"
+    ],
     "adsRead": false,
     "adAccountAccessVerified": false,
     "usableForBoostMonitoring": false
   },
   "browserAuthorization": {
-    "status": "OWNER_DEVELOPER_AUTH_AVAILABLE_ADVERTISING_READINESS_BLOCKED",
+    "status": "MOMO_APP_AND_AD_ACCOUNT_SELECTED_TOKEN_AND_PAGE_BINDING_PENDING",
     "evidenceSource": "Root-agent read-only UI observations; no new browser or external calls by the evidence editor",
     "nativeChrome": {
       "correctMomoDeveloperAdminAvailable": true,
@@ -69,24 +73,154 @@
       "concurrentWindowInputsAvoided": true,
       "nextAction": "Root waits via wait_threads before further input to the shared native Chrome window"
     },
-    "reason": "The correct MOMO developer administrator is already authenticated in native Chrome. An authorized ads_read User/SystemUser token, intended ad account membership and Page/account binding are still missing or unverified",
-    "required": "Continue with the existing authorized MOMO developer session after shared-browser coordination; verify ads_read, the actual MOMO ad account membership and exact Page/account binding without using another app or creating an account by assumption",
+    "reason": "User selected existing Team ZERO ad account in actual Meta UI; MOMO advertising token and authorized ERP creative Page/account binding still require API verification",
+    "required": "Use the existing MOMO app 1629471241698666, verify ads_read USER/SYSTEM_USER token, act_322535540444762 membership and exact authorized ERP Page identity before activating the server binding",
     "tokenDestination": "MOMO Supabase server secrets only; never chat, frontend or Git"
   },
   "preparedProviderChange": {
-    "status": "LOCAL_VERIFIED_NOT_DEPLOYED",
+    "status": "INTEGRATED_RELEASE_SOURCE_NOT_DEPLOYED",
     "bindingExpiryMode": "meta",
-    "checks": ["issuing app", "valid USER or SYSTEM_USER", "advertising read capability", "authoritative expiry", "per-read revocation", "account membership", "creative Page identity"],
-    "targetedTests": { "pass": 107, "fail": 0, "skipped": 0 },
-    "independentProviderTests": { "pass": 63, "fail": 0, "skipped": 0 },
-    "releaseRegression": "PASS: node --test --test-reporter=dot test/*.test.mjs, exit 0",
-    "realMomoAdvertisingAcceptance": "BLOCKED: missing authorized MOMO advertising token and account binding"
+    "checks": [
+      "issuing app",
+      "valid USER or SYSTEM_USER",
+      "advertising read capability",
+      "authoritative expiry",
+      "per-read revocation",
+      "account membership",
+      "creative Page identity"
+    ],
+    "targetedTests": {
+      "pass": 107,
+      "fail": 0,
+      "skipped": 0
+    },
+    "independentProviderTests": {
+      "pass": 63,
+      "fail": 0,
+      "skipped": 0
+    },
+    "releaseRegression": "PASS: integrated release, 615 pass / 0 fail / 2 skipped from 617 tests; isolated local Docker PostgreSQL15; no production calls",
+    "realMomoAdvertisingAcceptance": "BLOCKED: token, API membership and authorized ERP creative Page/account binding remain unverified"
   },
   "mutations": {
     "metaAds": 0,
     "payments": 0,
     "messengerConfiguration": 0,
     "newProductionSecrets": 0,
-    "productionDatabase": 0
+    "productionDatabase": 0,
+    "scope": "Release integration agent only; independent root-agent credential work is not claimed here"
+  },
+  "timezone": "Asia/Ulaanbaatar",
+  "adAccountSelection": {
+    "authorizedOnLocal": "2026-12-11",
+    "authorizationTimePrecision": "date",
+    "application": "MomoShop чат туслах",
+    "appId": "1629471241698666",
+    "userExplicitlySelected": true,
+    "displayName": "Team ZERO",
+    "objectType": "AD_ACCOUNT",
+    "adAccountId": "act_322535540444762",
+    "numericAdAccountId": "322535540444762",
+    "businessId": "5326933820763446",
+    "businessName": "Minjvvr",
+    "evidenceSource": "Root-agent actual Native Chrome Meta UI observation; integration agent made no browser or Meta API calls",
+    "apiMembershipVerified": false,
+    "creativePageRelationshipVerified": false,
+    "erpRegistryPageIdentityMustBeVerified": true,
+    "selectedDisplayNameIsNotAssumedToBePage": true
+  },
+  "authorization": {
+    "authorizedOnLocal": "2026-12-11",
+    "authorizationTimePrecision": "date",
+    "appId": "1629471241698666",
+    "adsReadConsentAuthorized": true,
+    "tokenStorageAuthorized": true,
+    "tokenStorageDestination": "MOMO Supabase server secrets only",
+    "adsReadTokenGrantedOrStoredByIntegrationAgent": false
+  },
+  "releaseIntegration": {
+    "branch": "codex/momo-boost-release-20261210",
+    "fetchedMain": "d11cd03246b2e9cbf49f78e9096a1dc65c28b1aa",
+    "mergeCommit": "3b316e0efc5a9a7b9bf8065ffa6c74cd4fdd8963",
+    "providerCommit": "32d088f",
+    "priorReadinessCommit": "db031ef",
+    "ownerSocialReportsPreserved": true,
+    "mergeConflicts": 0,
+    "regression": "PASS",
+    "mainPushPerformed": false,
+    "productionDeploymentPerformed": false,
+    "productionConfigurationPerformed": false,
+    "targeted": {
+      "status": "PASS",
+      "command": "node --test --test-reporter=tap test/boost-meta-provider.test.mjs test/boost-backend.test.mjs",
+      "tests": 107,
+      "pass": 107,
+      "fail": 0,
+      "skipped": 0,
+      "productionEnvironmentExcluded": true,
+      "productionCallsPerformed": 0,
+      "checkedAtUtc": "2026-12-10T16:15:09.290Z"
+    },
+    "periodicReports": {
+      "status": "PASS",
+      "command": "node --test --test-reporter=tap test/report-db.local.test.mjs",
+      "tests": 11,
+      "pass": 11,
+      "fail": 0,
+      "skipped": 0,
+      "productionEnvironmentExcluded": true,
+      "productionCallsPerformed": 0,
+      "checkedAtUtc": "2026-12-10T16:15:14.169Z"
+    },
+    "initialParallelRegression": {
+      "status": "FAIL",
+      "command": "node --test --test-reporter=tap test/*.test.mjs",
+      "tests": 603,
+      "pass": 599,
+      "fail": 3,
+      "skipped": 1,
+      "productionEnvironmentExcluded": true,
+      "productionCallsPerformed": 0,
+      "findings": [
+        "Concurrent Docker network inspect timed out for periodic reports; isolated serial rerun passed 11/11",
+        "Legacy disabled-user core test expected zero profile status writes; current main intentionally revokes direct authenticated status UPDATE and returns SQLSTATE42501",
+        "Parent Social suite marked failed because one child assertion failed"
+      ],
+      "skipReasons": [
+        "Phase4 integration requires explicit isolated loopback LOCAL_DB_URL; independently owned Docker Social/RLS suites run separately"
+      ]
+    },
+    "fullRegression": {
+      "status": "PASS",
+      "command": "node --test --test-concurrency=1 --test-reporter=tap test/*.test.mjs",
+      "tests": 617,
+      "pass": 615,
+      "fail": 0,
+      "skipped": 2,
+      "cancelled": 0,
+      "localDockerChecksEnabled": true,
+      "productionEnvironmentExcluded": true,
+      "productionCallsPerformed": 0,
+      "checkedAtUtc": "2026-12-10T16:18:54.612Z",
+      "skipReasons": [
+        "ok 299 - Phase 4 real local database RLS and concurrency # SKIP LOCAL_DB_URL must be an explicit loopback PostgreSQL URL without query overrides",
+        "    ok 73 - own-assigned-only restriction is outside the existing authorized contract # SKIP Not implemented; user requested reporting this gap without changing policy"
+      ]
+    },
+    "testAlignment": {
+      "file": "test/helpers/core-production-checks.mjs",
+      "reason": "Current main revokes authenticated direct profiles.status UPDATE; assert SQLSTATE 42501 while retaining disabled status and denied core read checks",
+      "productionPolicyChanged": false,
+      "commit": "c9ac430997c0e5bacf7623d556652be8234997ee"
+    },
+    "syntaxChecks": {
+      "status": "PASS",
+      "files": [
+        "test/helpers/core-production-checks.mjs",
+        "supabase/functions/boost-dashboard/meta-provider.mjs",
+        "supabase/functions/boost-dashboard/handler.mjs"
+      ]
+    },
+    "testedSourceCommit": "c9ac430997c0e5bacf7623d556652be8234997ee"
   }
 }
