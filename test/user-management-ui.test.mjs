@@ -17,7 +17,7 @@ const fixtureResult=name=>({profiles:{data:[{id:'employee',email:'synthetic@exam
 function loaderFixture(){
   const plans=[],toasts=[],renders=[];let requests=0;
   const client={from(table){const plan=plans[Math.floor(requests++/3)];assert.ok(plan,'only expected fixture requests are allowed');const query={select(){return query},order(){return query},then(yes,no){return plan.promise.then(result=>result[table]).then(yes,no)}};return query;}};
-  const window={nexerpAuth:{client,profile:{id:'actor-a',organizationId:'organization-a'}}};
+  const window={nexerpAuth:{client,profile:{id:'actor-a',organizationId:'organization-a'},settingsOwner:true,can:code=>code==='settings.manage'}};
   const sandbox={window,showToast:(message,type)=>toasts.push({message,type}),refreshRoleOptions:()=>{},renderSettings:()=>renders.push(sandbox.state())};
   runInNewContext('let users=[],roles=[],usersBackedBySupabase=false;\n'+loaderCode+'\nthis.load=loadUserManagementData;this.state=()=>JSON.parse(JSON.stringify({users,roles,usersBackedBySupabase}));',sandbox);
   return{...sandbox,window,plans,toasts,renders};
@@ -29,6 +29,11 @@ test('late initial user snapshot cannot overwrite the newer post-invitation refr
   fresh.resolve(fixtureResult('New employee'));assert.equal(await second,true);
   old.resolve(fixtureResult('Old snapshot'));assert.equal(await first,false);
   assert.equal(f.state().users[0].firstName,'New employee');assert.equal(f.renders.length,1);assert.deepEqual(f.toasts,[]);
+});
+
+test('non-owner directory loading performs zero queries even with users.read or raw administrative grants',async()=>{
+  const f=loaderFixture();f.window.nexerpAuth.settingsOwner=false;f.window.nexerpAuth.can=()=>true;
+  assert.equal(await f.load(),false);assert.deepEqual(f.renders,[]);assert.deepEqual(f.toasts,[]);
 });
 
 test('authorization context replacement prevents previous actor data from rendering',async()=>{

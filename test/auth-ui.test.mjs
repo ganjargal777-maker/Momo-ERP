@@ -33,16 +33,17 @@ function fixture(options = {}) {
     element.elements.confirmPassword.value = 'synthetic-valid-password';
   }
   let authCallback;
-  const calls = { create: [], signIn: [], reset: [], update: [], signOut: [], queries: [], fetch: [], reload: 0, history: [] };
+  const calls = { create: [], signIn: [], reset: [], update: [], signOut: [], queries: [], rpc: [], fetch: [], reload: 0, history: [] };
   const resultFor = async table => {
     calls.queries.push(table);
     if (table === 'profiles') return options.profileResult ?? { data: { organization_id: 'fixture-org', first_name: 'Synthetic', last_name: 'Person', email: SESSION.user.email, status: options.inactive ? 'inactive' : 'active' } };
-    if (table === 'user_roles') return { data: options.noRoles ? [] : [{ roles: { name: 'Synthetic role', role_permissions: [{ permission_code: 'orders.read' }] } }] };
+    if (table === 'user_roles') return { data: options.noRoles ? [] : [{ roles: { name: 'Synthetic role', role_permissions: (options.permissions ?? ['orders.read']).map(permission_code => ({permission_code})) } }] };
     if (table === 'organizations') return { data: { name: 'Synthetic organization' } };
     throw new Error('Unexpected fixture query.');
   };
   const session = () => options.session === undefined ? null : options.session;
   const client = {
+    async rpc(name) { calls.rpc.push(name); return options.ownerProof ? options.ownerProof() : { data: options.settingsOwner === true }; },
     from(table) { const query = {
       select() { return query; }, eq() { return query; }, single() { return resultFor(table); }, maybeSingle() { return resultFor(table); },
       then(yes, no) { return resultFor(table).then(yes, no); },
@@ -77,6 +78,46 @@ test('active authenticated profile loads app once and exposes only assigned perm
   assert.equal(f.window.nexerpAuth.can('orders.read'), true);
   assert.equal(f.window.nexerpAuth.can('users.manage'), false);
   assert.deepEqual(f.document.body.children.map(node => node.src), ['app.js']);
+});
+
+test('protected settings and report administration require server owner proof even with raw Admin grants', async () => {
+  const permissions = ['orders.read', 'reports.edit', 'users.manage', 'settings.manage', 'reports.manage'];
+  for (const settingsOwner of [false, true]) {
+    const f = fixture({ session: SESSION, permissions, settingsOwner }); await flush();
+    assert.equal(f.window.nexerpAuth.settingsOwner, settingsOwner);
+    assert.equal(f.window.nexerpAuth.can('reports.edit'), true);
+    for (const code of ['users.manage', 'settings.manage', 'reports.manage']) assert.equal(f.window.nexerpAuth.can(code), settingsOwner);
+    assert.deepEqual(f.calls.rpc, ['is_settings_owner']);
+  }
+});
+
+test('owner proof errors fail closed without blocking ordinary authenticated access', async () => {
+  for (const ownerProof of [async () => ({data:true,error:{message:'private'}}), async () => { throw new Error('private'); }]) {
+    const f = fixture({session:SESSION,permissions:['orders.read','settings.manage'],ownerProof}); await flush();
+    assert.equal(f.node('#auth-gate').hidden,true);assert.equal(f.window.nexerpAuth.settingsOwner,false);
+    assert.equal(f.window.nexerpAuth.can('orders.read'),true);assert.equal(f.window.nexerpAuth.can('settings.manage'),false);
+  }
+});
+
+test('a delayed owner proof cannot reopen private state after logout', async () => {
+  const wait=deferred(),f=fixture({session:SESSION,ownerProof:()=>wait.promise});await flush();
+  f.emitAuth('SIGNED_OUT',null);wait.resolve({data:true});await flush();
+  assert.equal(f.window.nexerpAuth,undefined);assert.equal(f.node('#auth-gate').hidden,false);
+  assert.equal(f.document.body.children.length,0);
+});
+
+test('ordinary token renewal keeps the same authorization identity for open report drafts', async () => {
+  const f=fixture({session:SESSION,settingsOwner:true,permissions:['reports.view','settings.manage']});await flush();
+  const before=f.window.nexerpAuth;f.emitAuth('TOKEN_REFRESHED');await flush();
+  assert.equal(f.window.nexerpAuth,before);assert.equal(f.calls.reload,0);assert.equal(f.document.body.children.length,1);
+});
+
+test('changed owner proof or permission grants on renewal clear private state', async () => {
+  for(const changed of ['owner','grant']){
+    const f=fixture({session:SESSION,settingsOwner:true,permissions:['reports.view','settings.manage']});await flush();
+    if(changed==='owner')f.options.settingsOwner=false;else f.options.permissions=['reports.view'];
+    f.emitAuth('TOKEN_REFRESHED');await flush();assert.equal(f.window.nexerpAuth,undefined);assert.equal(f.calls.reload,1);
+  }
 });
 
 test('invalid login and thrown network errors show safe errors and release submit button', async () => {

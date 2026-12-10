@@ -5,9 +5,19 @@ const create=window.MomoNavigationPolicy.create;
 
 test('two-module release defaults to Inbox even with a bookmarked legacy module',()=>{
   const p=create({mode:'ai-social',can:()=>true});assert.equal(p.initial('orders'),'ai-inbox');assert.equal(p.initial('ai-assistant'),'ai-inbox');
-  for(const name of ['dashboard','leads','orders','delivery','products','warehouse','finance','customers','settings']){assert.equal(p.comingSoon(name),true);assert.equal(p.allowed(name),false);}
+  for(const name of ['dashboard','leads','orders','delivery','products','warehouse','finance','customers']){assert.equal(p.comingSoon(name),true);assert.equal(p.allowed(name),false);}
+  assert.equal(p.comingSoon('settings'),false);assert.equal(p.allowed('settings'),true);assert.equal(p.initial('settings'),'settings');
   assert.equal(p.comingSoon('reports'),false);assert.equal(p.allowed('reports'),true);assert.equal(p.initial('reports'),'reports');
   assert.equal(p.allowed('ai-assistant'),true);assert.equal(p.allowed('ai-inbox'),true);
+});
+
+test('Settings has no coming-soon shortcut and requires its owner-filtered permission',()=>{
+  for(const code of ['users.read','users.manage','reports.manage','reports.view']){
+    const p=create({mode:'ai-social',can:permission=>permission===code});
+    assert.equal(p.allowed('settings'),false);assert.equal(p.comingSoon('settings'),false);assert.notEqual(p.initial('settings'),'settings');
+  }
+  const owner=create({mode:'ai-social',can:code=>code==='settings.manage'});assert.equal(owner.initial('settings'),'settings');
+  const local=create({mode:'ai-social',localMock:true,can:()=>false});assert.equal(local.allowed('settings'),false);
 });
 test('two-module navigation never grants a missing permission and rejects unknown/deep-link targets',()=>{
   const inbox=create({mode:'ai-social',can:p=>p==='social_inbox.read'});assert.equal(inbox.allowed('ai-assistant'),false);assert.equal(inbox.initial('dashboard'),'ai-inbox');

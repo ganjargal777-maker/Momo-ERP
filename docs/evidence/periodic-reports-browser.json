@@ -1,5 +1,5 @@
 {
-  "checkedAtUtc": "2026-12-10T08:15:52.409Z",
+  "checkedAtUtc": "2026-12-10T09:11:22.058Z",
   "scope": "fresh-loopback-GoTrue-PostgREST-PG15-Chromium",
   "checks": [
     {
@@ -11,7 +11,15 @@
       "status": "PASS"
     },
     {
+      "name": "exactly two report types isolate management and marketing with unsaved-change protection",
+      "status": "PASS"
+    },
+    {
       "name": "manual inputs calculate change, target achievement and spend/revenue immediately",
+      "status": "PASS"
+    },
+    {
+      "name": "real Auth token renewal preserves the open unsaved report and owner controls",
       "status": "PASS"
     },
     {
@@ -35,7 +43,11 @@
       "status": "PASS"
     },
     {
-      "name": "manager assigns an employee to a department with edit access",
+      "name": "owner Settings loads safely and creates and assigns a report editor role",
+      "status": "PASS"
+    },
+    {
+      "name": "owner assigns an employee to a report type with edit access",
       "status": "PASS"
     },
     {
@@ -54,7 +66,7 @@
   "hostedProductionVerified": false,
   "aiProvider": "synthetic mock; actual auth/RLS/store handler",
   "iconMockOnly": true,
-  "appliedMigrations": 20,
+  "appliedMigrations": 21,
   "departmentCount": 2,
   "pageErrors": [],
   "aiProviderRequests": 2,

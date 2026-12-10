@@ -53,9 +53,10 @@ export async function runReportBrowserAcceptance({ dockerBin, chromiumPath } = {
     assert.equal(created.error,null);const user=created.data.user.id,role=randomUUID();
     await database.query("UPDATE public.profiles SET organization_id=$1,status='active' WHERE id=$2",[org,user]);
     await database.query("INSERT INTO public.roles(id,organization_id,name) VALUES($1,$2,'Synthetic report manager')",[role,org]);
-    await database.query("INSERT INTO public.role_permissions(role_id,permission_code) SELECT $1,code FROM public.permissions WHERE code IN('reports.view','reports.edit','reports.manage')",[role]);
+    await database.query("INSERT INTO public.role_permissions(role_id,permission_code) SELECT $1,code FROM public.permissions WHERE code IN('reports.view','reports.edit','reports.manage','users.read','users.manage','settings.manage')",[role]);
     await database.query('INSERT INTO public.user_roles(user_id,role_id) VALUES($1,$2)',[user,role]);
-    const staffRole=randomUUID();
+    await database.query('INSERT INTO momo_reports_private.settings_owners(organization_id,user_id) VALUES($1,$2)',[org,user]);
+    let staffRole=randomUUID();
     await database.query("INSERT INTO public.roles(id,organization_id,name) VALUES($1,$2,'Synthetic report editor')",[staffRole,org]);
     await database.query("INSERT INTO public.role_permissions(role_id,permission_code) VALUES($1,'reports.view'),($1,'reports.edit')",[staffRole]);
     const staffResult=await admin.auth.admin.createUser({email:'reports-editor@example.invalid',password:userPassword,email_confirm:true,app_metadata:{organization_id:org},user_metadata:{first_name:'SYNTHETIC EDITOR'}});
@@ -66,8 +67,8 @@ export async function runReportBrowserAcceptance({ dockerBin, chromiumPath } = {
     const signed=await actor.auth.signInWithPassword({email:'reports-browser@example.invalid',password:userPassword});assert.equal(signed.error,null);
     const rpc=async(name,parameters={})=>{const result=await actor.rpc(name,parameters);if(result.error)throw Object.assign(new Error('Local RPC failed '+name),{code:result.error.code});return result.data;};
     await pause(500);
-    const department=await rpc('report_create_department',{payload:{name:'SYNTHETIC Маркетинг',template_key:'marketing'}});
-    const retail=await rpc('report_create_department',{payload:{name:'SYNTHETIC Дэлгүүр',template_key:'retail'}});
+    const department=await rpc('report_create_department',{payload:{name:'Маркетингийн тайлан',template_key:'marketing'}});
+    const management=await rpc('report_create_department',{payload:{name:'Удирлагын тайлан',template_key:'management'}});
     evidence.departmentCount=2;
     await rpc('report_rollover',{period_kind:'weekly'});
     const current=(await database.query("SELECT * FROM public.periodic_reports WHERE department_id=$1 AND period_type='weekly' ORDER BY period_start DESC",[department.id])).rows[0];assert.ok(current?.id);
@@ -101,7 +102,19 @@ export async function runReportBrowserAcceptance({ dockerBin, chromiumPath } = {
       assert.equal(await page.locator('[data-view="reports"] .nav-soon').count(),0);
       assert.equal(await page.locator('#legacy-record-reports').isVisible(),false);
     });
-    await page.locator('#report-department-filter').selectOption(department.id);
+    await check('exactly two report types isolate management and marketing with unsaved-change protection',async()=>{
+      assert.equal(await page.locator('[data-report-type]').count(),2);
+      assert.equal(await page.locator('#report-department-filter').inputValue(),management.id);
+      await page.locator('[data-report-type="marketing"]').click();await page.locator('#report-save').waitFor();
+      assert.equal(await page.locator('#report-department-filter').inputValue(),department.id);
+      await page.locator('[data-report-metric="0"][data-field="actual"]').fill('99');
+      await page.locator('[data-report-type="management"]').click();await page.locator('[data-report-cancel]').waitFor();
+      await page.locator('[data-report-cancel]').click();
+      assert.equal(await page.locator('[data-report-metric="0"][data-field="actual"]').inputValue(),'99');
+      await page.locator('[data-report-type="management"]').click();await page.locator('[data-report-discard]').click();await page.locator('#report-save').waitFor();
+      assert.equal(await page.locator('#report-department-filter').inputValue(),management.id);
+      await page.locator('[data-report-type="marketing"]').click();await page.locator('#report-save').waitFor();
+    });
     await page.locator('#report-editor [data-report-metric="9"]').first().waitFor();
     const metric=(index,field)=>page.locator(`[data-report-metric="${index}"][data-field="${field}"]`);
     await check('manual inputs calculate change, target achievement and spend/revenue immediately',async()=>{
@@ -116,6 +129,13 @@ export async function runReportBrowserAcceptance({ dockerBin, chromiumPath } = {
       await page.locator('[data-report-add-action]').click();
       await page.locator('[data-report-action="0"][data-field="title"]').fill('SYNTHETIC campaign review');
       await page.locator('[data-report-action="0"][data-field="owner"]').fill('SYNTHETIC owner');
+    });
+    await check('real Auth token renewal preserves the open unsaved report and owner controls',async()=>{
+      const same=await page.evaluate(async()=>{
+        const before=window.nexerpAuth;const result=await before.client.auth.refreshSession();
+        await new Promise(resolve=>setTimeout(resolve,250));return !result.error&&window.nexerpAuth===before&&before.settingsOwner;
+      });assert.equal(same,true);assert.equal(await metric(0,'actual').inputValue(),'200');
+      assert.equal(await page.locator('[data-view="settings"]').isVisible(),true);
     });
     await check('save persists inputs and automatically stores AI for the exact department and version',async()=>{
       await page.locator('#report-save').click();
@@ -153,7 +173,7 @@ export async function runReportBrowserAcceptance({ dockerBin, chromiumPath } = {
       assert.equal(await metric(2,'actual').inputValue(),'');assert.equal(aiRequests,1);
     });
     await check('reload retains inputs and past weekly reports remain immutable in archive',async()=>{
-      await page.reload();await page.locator('#report-editor').waitFor();await page.locator('#report-department-filter').selectOption(department.id);
+      await page.reload();await page.locator('#report-editor').waitFor();await page.locator('[data-report-type="marketing"]').click();await page.locator('#report-save').waitFor();
       await metric(0,'actual').waitFor();assert.equal(await metric(0,'actual').inputValue(),'200');
       await page.locator('[data-report-archive="true"]').click();await page.locator(`[data-report-open="${old.id}"]`).waitFor();
       await metric(0,'actual').waitFor();assert.equal(await metric(0,'actual').inputValue(),'12345');assert.equal(await metric(0,'actual').isDisabled(),true);
@@ -170,7 +190,25 @@ export async function runReportBrowserAcceptance({ dockerBin, chromiumPath } = {
       }
       const saved=(await database.query('SELECT data FROM public.periodic_reports WHERE id=$1',[current.id])).rows[0];assert.equal(saved.data.metrics[0].actual,200);
     });
-    await check('manager assigns an employee to a department with edit access',async()=>{
+    await check('owner Settings loads safely and creates and assigns a report editor role',async()=>{
+      assert.equal(await page.locator('[data-view="settings"]').isVisible(),true);
+      await page.locator('[data-view="settings"]').click();await page.locator(`[data-settings-role="${staff}"]`).waitFor();
+      assert.equal(await page.locator(`[data-settings-role="${user}"]`).count(),0);
+      await page.locator('#add-role').click();await page.locator('#role-modal.open').waitFor();
+      assert.equal(await page.locator('#permission-grid input[value="settings.manage"]').count(),0);
+      await page.locator('#role-form [name=name]').fill('SYNTHETIC report editor <safe>');
+      await page.locator('#role-form input[value="reports.view"]').check();await page.locator('#role-form input[value="reports.edit"]').check();
+      await page.locator('#role-form button[type=submit]').click();await page.locator('#role-modal.open').waitFor({state:'detached'});
+      const stored=(await database.query("SELECT id FROM public.roles WHERE organization_id=$1 AND name='SYNTHETIC report editor <safe>'",[org])).rows[0];assert.ok(stored?.id);staffRole=stored.id;
+      await page.locator(`[data-settings-role="${staff}"]`).selectOption(staffRole);
+      await page.waitForFunction(({id,role})=>document.querySelector(`[data-settings-role="${id}"]`)?.value===role,{id:staff,role:staffRole});
+      for(let i=0;i<30;i++){if((await database.query('SELECT role_id FROM public.user_roles WHERE user_id=$1',[staff])).rows[0]?.role_id===staffRole)break;await pause(100);}
+      assert.equal((await database.query('SELECT role_id FROM public.user_roles WHERE user_id=$1',[staff])).rows[0].role_id,staffRole);
+      assert.equal(await page.locator('#users-table img,#role-grid safe').count(),0);
+      await page.screenshot({path:join(root,'docs/evidence/owner-settings-desktop.png'),fullPage:true});
+      await page.locator('[data-view="reports"]').click();await page.locator('#report-editor').waitFor();
+    });
+    await check('owner assigns an employee to a report type with edit access',async()=>{
       await page.locator('#report-management summary').click();
       await page.locator('#report-assignment-form [name=department_id]').selectOption(department.id);
       await page.locator('#report-assignment-form [name=user_id]').selectOption(staff);
@@ -194,8 +232,13 @@ export async function runReportBrowserAcceptance({ dockerBin, chromiumPath } = {
       await employeePage.locator('#login-form [name=password]').fill(userPassword);await employeePage.locator('#login-form button[type=submit]').click();
       await employeePage.locator('#report-save').waitFor();
       assert.equal(await employeePage.locator('#report-management').count(),0);
-      assert.equal(await employeePage.locator('#report-department-filter option').count(),2);
-      assert.equal(await employeePage.locator(`#report-department-filter option[value="${retail.id}"]`).count(),0);
+      assert.equal(await employeePage.locator('#report-department-filter option').count(),1);
+      assert.equal(await employeePage.locator('#report-department-filter').inputValue(),department.id);
+      assert.equal(await employeePage.locator('[data-report-type="management"]').isDisabled(),true);
+      assert.equal(await employeePage.locator('[data-view="settings"]').isVisible(),false);
+      await employeePage.goto(origin+'/#settings');await employeePage.locator('#report-save').waitFor();
+      assert.equal(await employeePage.locator('#view-settings.active').count(),0);
+      assert.equal(await employeePage.locator('#users-table tr').count(),0);
       const actual=employeePage.locator('[data-report-metric="0"][data-field="actual"]');
       assert.equal(await actual.inputValue(),'200');await actual.fill('250');await employeePage.locator('#report-save').click();
       await employeePage.locator('#report-ai-content').getByText('SYNTHETIC баталгаажуулсан анализ',{exact:true}).waitFor();assert.equal(aiRequests,2);
