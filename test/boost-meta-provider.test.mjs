@@ -8,24 +8,38 @@ const ids = { org: '10000000-0000-4000-8000-000000000001', page: '20000000-0000-
 const page = { id: ids.page, organization_id: ids.org, external_page_id: '123456', name: 'SYNTHETIC ERP Page', is_active: true };
 const binding = { organizationId: ids.org, pageId: ids.page, externalPageId: page.external_page_id, adAccountId: 'act_123', tokenSecretName: 'BOOST_META_ACCESS_TOKEN_SYNTHETIC', expiresAt: Date.parse('2027-01-01T00:00:00Z') };
 const TOKEN = 'SYNTHETIC_META_TOKEN_ONLY', SECRET = 'SYNTHETIC_APP_SECRET';
+const APP_ID = '999123456789';
+const { expiresAt: _finiteExpiry, ...bindingIdentity } = binding;
+const metaBinding = { ...bindingIdentity, expiryMode: 'meta' };
+const tokenMetadata = { app_id: APP_ID, type: 'USER', is_valid: true, scopes: ['ads_read'], expires_at: Date.parse('2027-01-01T00:00:00Z') / 1000, data_access_expires_at: Date.parse('2027-02-01T00:00:00Z') / 1000 };
 const ad = (id, values = {}) => ({ id, name: 'SYNTHETIC ad ' + id, effective_status: 'ACTIVE', creative: { actor_id: page.external_page_id, effective_object_story_id: page.external_page_id + '_987', body: 'SYNTHETIC post' }, adset: { daily_budget: '1500', start_time: '2026-12-01T00:00:00+08:00', end_time: '2026-12-08T00:00:00+08:00' }, ...values });
 const insight = (id, spend, conversations, values = {}) => ({ ad_id: id, ...(spend === undefined ? {} : { spend }), date_start: '2026-12-03', date_stop: '2026-12-09', ...(conversations === undefined ? {} : { actions: [{ action_type: BOOST_CONVERSATION_ACTION, value: conversations }, { action_type: 'onsite_conversion.total_messaging_connection', value: '999' }] }), ...values });
 
 function fixture(options = {}) {
   const calls = [];
-  const values = { BOOST_META_BINDINGS_JSON: JSON.stringify([binding]), [binding.tokenSecretName]: TOKEN, META_APP_SECRET: SECRET, ...options.env };
+  const values = { BOOST_META_BINDINGS_JSON: JSON.stringify([binding]), [binding.tokenSecretName]: TOKEN, META_APP_SECRET: SECRET,
+    ...(options.metaExpiry ? { BOOST_META_BINDINGS_JSON: JSON.stringify([metaBinding]), META_APP_ID: APP_ID } : {}), ...options.env };
   const reader = createMetaDashboardProvider({ env: name => values[name], now: options.now ?? (() => Date.parse('2026-12-10T04:00:00Z')), timeoutMs: options.timeoutMs ?? 1000, perCallTimeoutMs: options.perCallTimeoutMs ?? 1000, signal: options.signal,
     fetchImpl: async (input, init) => {
       const url = new URL(input); calls.push({ url, init });
-      assert.equal(url.origin, 'https://graph.facebook.com'); assert.ok(url.pathname.startsWith('/v26.0/'));
+      const version = values.META_GRAPH_VERSION ?? 'v26.0';
+      assert.equal(url.origin, 'https://graph.facebook.com'); assert.ok(url.pathname.startsWith('/' + version + '/'));
       assert.equal(init.method, 'GET'); assert.equal(init.redirect, 'error'); assert.equal(init.cache, 'no-store');
-      assert.equal(init.headers.Authorization, 'Bearer ' + TOKEN); assert.equal(url.searchParams.has('access_token'), false);
-      assert.equal(url.searchParams.get('appsecret_proof'), createHmac('sha256', SECRET).update(TOKEN).digest('hex'));
+      assert.equal(url.searchParams.has('access_token'), false);
+      const debugging = url.pathname.endsWith('/debug_token');
+      if (debugging) {
+        assert.equal(init.headers.Authorization, 'Bearer ' + APP_ID + '|' + SECRET); assert.equal(url.searchParams.get('input_token'), TOKEN);
+        assert.equal(url.searchParams.has('appsecret_proof'), false, 'Do not mix a User-token proof with app bearer');
+      } else {
+        assert.equal(init.headers.Authorization, 'Bearer ' + TOKEN); assert.equal(url.searchParams.has('input_token'), false);
+        assert.equal(url.searchParams.get('appsecret_proof'), createHmac('sha256', SECRET).update(TOKEN).digest('hex'));
+      }
       if (options.fetchImpl) { const result = await options.fetchImpl(url, init); if (result !== undefined) return result; }
-      if (url.pathname === '/v26.0/me/adaccounts') return Response.json({ data: options.accounts ?? [{ id: 'act_123', name: 'SYNTHETIC account', account_status: 1 }] });
-      if (url.pathname === '/v26.0/act_123') return Response.json(options.account ?? { id: 'act_123', name: 'SYNTHETIC account', account_status: 1, currency: options.currency ?? 'USD', timezone_name: 'Asia/Ulaanbaatar' });
+      if (debugging) return Response.json({ data: typeof options.debugData === 'function' ? options.debugData() : options.debugData ?? tokenMetadata });
+      if (url.pathname === '/' + version + '/me/adaccounts') return Response.json({ data: options.accounts ?? [{ id: 'act_123', name: 'SYNTHETIC account', account_status: 1 }] });
+      if (url.pathname === '/' + version + '/act_123') return Response.json(options.account ?? { id: 'act_123', name: 'SYNTHETIC account', account_status: 1, currency: options.currency ?? 'USD', timezone_name: 'Asia/Ulaanbaatar' });
       if (url.pathname.endsWith('/ads')) return Response.json({ data: options.ads ?? [ad('11'), ad('12'), ad('13'), ad('14'), ad('15', { creative: { actor_id: '999', effective_object_story_id: '999_987' } })] });
-      assert.equal(url.pathname, '/v26.0/act_123/insights');
+      assert.equal(url.pathname, '/' + version + '/act_123/insights');
       assert.equal(url.searchParams.get('level'), 'ad'); assert.equal(url.searchParams.get('time_increment'), 'all_days');
       assert.deepEqual(JSON.parse(url.searchParams.get('time_range')), { since: '2026-12-03', until: '2026-12-09' });
       return Response.json({ data: options.insights ?? [insight('11', '24', '6'), insight('12', '0', '0'), insight('13', '12')] });
@@ -160,4 +174,99 @@ test('raw network/config/provider failures and forged safe fields cannot expose 
   assert.deepEqual(safeBoostMetaProviderError({ code: TOKEN, status: 200, message: SECRET }), { status: 502, code: 'provider_unavailable', message: 'Meta унших үйлчилгээ одоогоор боломжгүй байна.' });
   const reflected = fixture({ ads: [ad('11', { name: TOKEN, creative: { actor_id: page.external_page_id, body: 'Untrusted upstream reflection: ' + SECRET + ' ' + TOKEN, access_token: TOKEN } })] });
   const result = await reflected.read(); assert.ok(!JSON.stringify(result).includes(TOKEN)); assert.ok(!JSON.stringify(result).includes(SECRET)); assert.equal(result.ads[0].name, '[REDACTED]');
+});
+
+test('Meta-authoritative expiry mode debugs on every read with app bearer before reading accounts', async () => {
+  const f = fixture({ metaExpiry: true, env: { META_GRAPH_VERSION: 'v27.0' } });
+  const first = await f.read(), second = await f.read();
+  assert.equal(first.ads[1].spend, 0); assert.equal(second.ads[1].conversations, 0);
+  assert.equal(f.calls.length, 10); assert.ok(f.calls[0].url.pathname.endsWith('/debug_token')); assert.ok(f.calls[5].url.pathname.endsWith('/debug_token'));
+  assert.ok(f.calls.every(call => call.url.pathname.startsWith('/v27.0/')));
+  for (const secret of [TOKEN, SECRET, APP_ID + '|' + SECRET]) assert.ok(!JSON.stringify(first).includes(secret));
+  assert.equal(first.expires_at, undefined); assert.equal(first.app_id, undefined);
+});
+
+test('Meta expiry binding is exact and requires correct numeric app ID, with no guessed expiry', async t => {
+  for (const [name, change] of [
+    ['missing app', { META_APP_ID: undefined }], ['nonnumeric app', { META_APP_ID: 'wrong-app' }],
+    ['ambiguous expiry', { BOOST_META_BINDINGS_JSON: JSON.stringify([{ ...metaBinding, expiresAt: binding.expiresAt }]) }],
+    ['unknown expiry mode', { BOOST_META_BINDINGS_JSON: JSON.stringify([{ ...metaBinding, expiryMode: 'unknown' }]) }],
+    ['manual zero is not verified Meta zero', { BOOST_META_BINDINGS_JSON: JSON.stringify([{ ...binding, expiresAt: 0 }]) }],
+  ]) await t.test(name, async () => { const f = fixture({ metaExpiry: true, env: change }); await assert.rejects(() => f.read(), error => error.code === 'connection_unavailable'); assert.equal(f.calls.length, 0); });
+});
+
+test('invalid Meta token, wrong app, Page token and absent advertising scope stop before account reads', async t => {
+  for (const [name, data] of [
+    ['invalid', { ...tokenMetadata, is_valid: false }], ['wrong issuing app', { ...tokenMetadata, app_id: '888123456789' }],
+    ['PAGE even with ads_read', { ...tokenMetadata, type: 'PAGE' }], ['APP', { ...tokenMetadata, type: 'APP' }],
+    ['missing type', { ...tokenMetadata, type: undefined }], ['Messenger scopes only', { ...tokenMetadata, scopes: ['pages_messaging', 'public_profile'] }],
+    ['malformed scopes', { ...tokenMetadata, scopes: 'ads_read' }],
+  ]) await t.test(name, async () => { const f = fixture({ metaExpiry: true, debugData: data }); await assert.rejects(() => f.read(), error => error.code === 'provider_permission_denied'); assert.equal(f.calls.length, 1); });
+  const existingManagement = fixture({ metaExpiry: true, debugData: { ...tokenMetadata, scopes: ['ads_management'] } });
+  assert.equal((await existingManagement.read()).ads.length, 4, 'Existing management grant permits reads; no new grants or writes are requested');
+  assert.ok(existingManagement.calls.every(call => call.init.method === 'GET'));
+});
+
+test('Meta expiry fields are mandatory integer seconds; explicit zero differs from missing or malformed data', async t => {
+  for (const [name, data] of [
+    ['missing token expiry', { ...tokenMetadata, expires_at: undefined }], ['missing data expiry', { ...tokenMetadata, data_access_expires_at: undefined }],
+    ['null is unknown', { ...tokenMetadata, expires_at: null }], ['string is not seconds', { ...tokenMetadata, expires_at: '1800000000' }],
+    ['negative', { ...tokenMetadata, expires_at: -1 }], ['fractional', { ...tokenMetadata, data_access_expires_at: 0.5 }],
+    ['unbounded', { ...tokenMetadata, expires_at: 253402300800 }],
+  ]) await t.test(name, async () => { const f = fixture({ metaExpiry: true, debugData: data }); await assert.rejects(() => f.read(), error => error.code === 'invalid_provider_response'); assert.equal(f.calls.length, 1); });
+  const system = fixture({ metaExpiry: true, debugData: { ...tokenMetadata, type: 'SYSTEM_USER', expires_at: 0, data_access_expires_at: 0 } });
+  assert.equal((await system.read()).ads.length, 4);
+  const dataLimited = fixture({ metaExpiry: true, debugData: { ...tokenMetadata, expires_at: 0 } });
+  assert.equal((await dataLimited.read()).ads.length, 4);
+});
+
+test('earliest positive Meta expiry is converted once to milliseconds and rechecked after network', async () => {
+  const current = Date.parse('2026-12-10T04:00:00Z');
+  for (const field of ['expires_at', 'data_access_expires_at']) {
+    const expired = fixture({ metaExpiry: true, debugData: { ...tokenMetadata, [field]: current / 1000 - 1 } });
+    await assert.rejects(() => expired.read(), error => error.code === 'provider_permission_denied'); assert.equal(expired.calls.length, 1);
+    let clock = current;
+    const duringRead = fixture({ metaExpiry: true, now: () => clock, debugData: { ...tokenMetadata, [field]: current / 1000 + 1 },
+      fetchImpl: async url => { if (url.pathname.endsWith('/insights')) clock = current + 1001; } });
+    await assert.rejects(() => duringRead.read(), error => error.code === 'provider_permission_denied');
+  }
+  const valid = fixture({ metaExpiry: true, debugData: { ...tokenMetadata, expires_at: current / 1000 + 1, data_access_expires_at: 0 } });
+  assert.equal((await valid.read()).ads.length, 4, 'Seconds are multiplied once; not mistaken for expired milliseconds');
+});
+
+test('verified nonexpiring token is checked again next read and cannot survive revocation', async () => {
+  let checks = 0;
+  const f = fixture({ metaExpiry: true, debugData: () => ({ ...tokenMetadata, type: 'SYSTEM_USER', expires_at: 0, data_access_expires_at: 0, is_valid: ++checks === 1 }) });
+  assert.equal((await f.read()).ads.length, 4);
+  const before = f.calls.length; await assert.rejects(() => f.read(), error => error.code === 'provider_permission_denied');
+  assert.equal(f.calls.length, before + 1, 'Revocation prevents account/ads requests');
+});
+
+test('Graph error codes 10/190/200 with HTTP400 and debug401 expose safe permission errors only', async () => {
+  for (const code of [10, 190, 200]) {
+    const f = fixture({ metaExpiry: true, fetchImpl: async () => Response.json({ error: { code, message: TOKEN + SECRET } }, { status: 400 }) });
+    await assert.rejects(() => f.read(), error => error.code === 'provider_permission_denied' && error.status === 403 && !error.message.includes(TOKEN)); assert.equal(f.calls.length, 1);
+  }
+  const unauthorized = fixture({ metaExpiry: true, fetchImpl: async () => new Response(TOKEN, { status: 401 }) });
+  await assert.rejects(() => unauthorized.read(), error => error.code === 'provider_permission_denied'); assert.equal(unauthorized.calls.length, 1);
+});
+
+test('configured Graph version is strict server-only vN.N with unchanged v26.0 default', async () => {
+  for (const version of ['https://evil.invalid', 'v27.0/../debug_token', '27.0', 'v0.0', '', 'v27.0?access_token=bad']) {
+    const f = fixture({ env: { META_GRAPH_VERSION: version } }); await assert.rejects(() => f.read(), error => error.code === 'connection_unavailable'); assert.equal(f.calls.length, 0);
+  }
+  const defaultVersion = fixture(); await defaultVersion.read(); assert.ok(defaultVersion.calls.every(call => call.url.pathname.startsWith('/v26.0/')));
+});
+
+test('debug body obeys deadline; rate limits do not retry and late pagination cannot restart reads', async () => {
+  let cancelled = false;
+  const streaming = fixture({ metaExpiry: true, timeoutMs: 20, fetchImpl: async () => new Response(new ReadableStream({ start(controller) { controller.enqueue(new TextEncoder().encode('{"data":')); }, cancel() { cancelled = true; } }), { headers: { 'Content-Type': 'application/json' } }) });
+  await assert.rejects(() => streaming.read(), error => error.code === 'provider_timeout'); assert.equal(cancelled, true); assert.equal(streaming.calls.length, 1);
+  const rateLimited = fixture({ metaExpiry: true, fetchImpl: async url => url.pathname.endsWith('/me/adaccounts') ? Response.json({ error: { code: 4, message: TOKEN } }, { status: 429 }) : undefined });
+  await assert.rejects(() => rateLimited.read(), error => error.code === 'provider_unavailable'); assert.equal(rateLimited.calls.length, 2);
+  const late = fixture({ metaExpiry: true, timeoutMs: 20, fetchImpl: async url => {
+    if (url.pathname.endsWith('/ads')) return new Promise(resolve => setTimeout(() => resolve(Response.json({ data: [ad('11')], paging: { next: 'https://evil.invalid', cursors: { after: 'must-not-follow' } } })), 45));
+  } });
+  await assert.rejects(() => late.read(), error => error.code === 'provider_timeout'); const count = late.calls.length;
+  await new Promise(resolve => setTimeout(resolve, 65)); assert.equal(late.calls.length, count); assert.equal(late.calls.some(call => call.url.searchParams.has('after')), false);
 });

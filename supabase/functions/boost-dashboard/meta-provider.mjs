@@ -3,7 +3,10 @@
  * The authorized gateway supplies Page context; credentials are server bindings.
  * BOOST_META_BINDINGS_JSON is an array of exact {organizationId,pageId,
  * externalPageId,adAccountId,tokenSecretName,expiresAt} objects. expiresAt is an
- * integer Unix timestamp in milliseconds.
+ * integer Unix timestamp in milliseconds. Alternatively replace expiresAt with
+ * expiryMode:'meta': META_APP_ID is then required, and Meta verifies token type,
+ * app, grants and both expiry fields on every read. Explicit Meta zero differs
+ * from missing expiry. META_GRAPH_VERSION defaults to v26.0; only vN.N is valid.
  * tokenSecretName matches BOOST_META_ACCESS_TOKEN_[A-Z0-9_]+. Tokens and common
  * META_APP_SECRET stay in server secrets. Several accounts for one Page require
  * explicit adAccountId; no account/owner is guessed. */
@@ -11,6 +14,8 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-
 const ID = /^[1-9]\d{0,31}$/u;
 const ACCOUNT = /^act_[1-9]\d{0,31}$/u;
 const TOKEN_REFERENCE = /^BOOST_META_ACCESS_TOKEN_[A-Z0-9_]{1,80}$/u;
+const GRAPH_VERSION = /^v[1-9]\d{0,2}\.\d{1,2}$/u;
+const MAX_TOKEN_TIMESTAMP_SECONDS = 253402300799; // Latest representable year 9999.
 const MAX_BODY = 2 * 1024 * 1024;
 const MAX_ROWS = 10000;
 const MESSAGES = Object.freeze({
@@ -63,13 +68,15 @@ function configuration(env, page, requestedAccount, now) {
   let bindings;
   try { bindings = JSON.parse(raw); } catch { fail('connection_unavailable'); }
   if (!Array.isArray(bindings) || !bindings.length || bindings.length > 1000) fail('connection_unavailable');
-  const keys = ['organizationId', 'pageId', 'externalPageId', 'adAccountId', 'tokenSecretName', 'expiresAt'];
+  const commonKeys = ['organizationId', 'pageId', 'externalPageId', 'adAccountId', 'tokenSecretName'];
   const seen = new Set();
   for (const binding of bindings) {
+    const metaExpiry = object(binding) && binding.expiryMode === 'meta';
+    const keys = [...commonKeys, metaExpiry ? 'expiryMode' : 'expiresAt'];
     if (!object(binding) || Object.keys(binding).length !== keys.length || Object.keys(binding).some(key => !keys.includes(key)) ||
         !UUID.test(binding.organizationId ?? '') || !UUID.test(binding.pageId ?? '') || !ID.test(binding.externalPageId ?? '') ||
         !ACCOUNT.test(binding.adAccountId ?? '') || !TOKEN_REFERENCE.test(binding.tokenSecretName ?? '') ||
-        !Number.isSafeInteger(binding.expiresAt) || binding.expiresAt < 1) fail('connection_unavailable');
+        !metaExpiry && (!Number.isSafeInteger(binding.expiresAt) || binding.expiresAt < 1)) fail('connection_unavailable');
     const key = [binding.organizationId.toLowerCase(), binding.pageId.toLowerCase(), binding.adAccountId].join('/');
     if (seen.has(key)) fail('connection_unavailable'); seen.add(key);
   }
@@ -78,11 +85,30 @@ function configuration(env, page, requestedAccount, now) {
   const matching = available.filter(item => requestedAccount === undefined || item.adAccountId === requestedAccount);
   if (!matching.length) fail('account_forbidden'); if (matching.length !== 1) fail('account_required');
   const binding = matching[0];
-  if (binding.expiresAt <= now) fail('connection_unavailable');
+  if (binding.expiryMode !== 'meta' && binding.expiresAt <= now) fail('connection_unavailable');
   const token = env(binding.tokenSecretName), appSecret = env('META_APP_SECRET');
   if (!string(token, 8192) || token.length < 8 || /[\s\u0000-\u001f\u007f]/u.test(token) ||
       !string(appSecret, 4096) || appSecret.length < 8 || /[\u0000-\u001f\u007f]/u.test(appSecret)) fail('connection_unavailable');
-  return { adAccountId: binding.adAccountId, token, appSecret, expiresAt: binding.expiresAt };
+  const version = env('META_GRAPH_VERSION') ?? 'v26.0';
+  if (typeof version !== 'string' || !GRAPH_VERSION.test(version)) fail('connection_unavailable');
+  const appId = binding.expiryMode === 'meta' ? env('META_APP_ID') : null;
+  if (binding.expiryMode === 'meta' && (typeof appId !== 'string' || !ID.test(appId))) fail('connection_unavailable');
+  return { adAccountId: binding.adAccountId, token, appSecret, expiresAt: binding.expiresAt ?? null,
+    expiryMode: binding.expiryMode ?? 'finite', version, appId, appAccessToken: appId ? `${appId}|${appSecret}` : null };
+}
+
+function verifiedTokenDeadline(envelope, appId, now) {
+  const data = envelope?.data;
+  if (!object(data)) fail('invalid_provider_response');
+  if (data.is_valid !== true || data.app_id !== appId || !['USER', 'SYSTEM_USER'].includes(data.type)) fail('provider_permission_denied');
+  if (!Array.isArray(data.scopes) || data.scopes.length > 1000 || data.scopes.some(scope => !string(scope, 200)) ||
+      !data.scopes.some(scope => scope === 'ads_read' || scope === 'ads_management')) fail('provider_permission_denied');
+  // Meta uses Unix seconds. Missing/unknown values are not "never expires".
+  for (const key of ['expires_at', 'data_access_expires_at']) if (!Number.isSafeInteger(data[key]) || data[key] < 0 || data[key] > MAX_TOKEN_TIMESTAMP_SECONDS) fail('invalid_provider_response');
+  const positive = [data.expires_at, data.data_access_expires_at].filter(value => value > 0);
+  const deadline = positive.length ? Math.min(...positive) * 1000 : null;
+  if (!Number.isFinite(now) || deadline !== null && deadline <= now) fail('provider_permission_denied');
+  return deadline;
 }
 
 function combineSignals(signals) {
@@ -219,7 +245,8 @@ export function createMetaDashboardProvider({ env, fetchImpl = fetch, now = () =
         if (joined.signal.aborted) fail('provider_timeout');
         const get = async (path, params = {}) => {
           if (joined.signal.aborted) fail('provider_timeout');
-          if (path !== 'me/adaccounts' && path !== config.adAccountId && path !== config.adAccountId + '/ads' && path !== config.adAccountId + '/insights') fail('provider_permission_denied');
+          const debugging = path === 'debug_token' && config.expiryMode === 'meta';
+          if (!debugging && path !== 'me/adaccounts' && path !== config.adAccountId && path !== config.adAccountId + '/ads' && path !== config.adAccountId + '/insights') fail('provider_permission_denied');
           const callController = new AbortController(), call = combineSignals([joined.signal, callController.signal]); let callTimer;
           const callTimeout = new Promise((_, reject) => {
             const abort = () => reject(new BoostMetaProviderError('provider_timeout'));
@@ -229,24 +256,31 @@ export function createMetaDashboardProvider({ env, fetchImpl = fetch, now = () =
           });
           try {
             const request = async () => {
-              const url = new URL('https://graph.facebook.com/v26.0/' + path);
+              const url = new URL('https://graph.facebook.com/' + config.version + '/' + path);
               for (const [name, value] of Object.entries(params)) url.searchParams.set(name, value);
-              url.searchParams.set('appsecret_proof', proof);
+              if (debugging) url.searchParams.set('input_token', config.token);
+              else url.searchParams.set('appsecret_proof', proof);
               let response;
-              try { response = await fetchImpl(url, { method: 'GET', headers: { Authorization: 'Bearer ' + config.token, Accept: 'application/json' }, signal: call.signal, redirect: 'error', cache: 'no-store' }); }
+              try { response = await fetchImpl(url, { method: 'GET', headers: { Authorization: 'Bearer ' + (debugging ? config.appAccessToken : config.token), Accept: 'application/json' }, signal: call.signal, redirect: 'error', cache: 'no-store' }); }
               catch { if (call.signal.aborted) fail('provider_timeout'); fail('provider_unavailable'); }
               if (call.signal.aborted) fail('provider_timeout');
               if (response.status === 401 || response.status === 403) fail('provider_permission_denied');
-              if (!response.ok) fail('provider_unavailable');
-              const body = await boundedJson(response, call.signal);
+              if (response.status === 429) fail('provider_unavailable');
+              let body;
+              try { body = await boundedJson(response, call.signal); }
+              catch (error) { if (call.signal.aborted) fail('provider_timeout'); if (!response.ok) fail('provider_unavailable'); throw error; }
               if (call.signal.aborted) fail('provider_timeout');
               if (!object(body)) fail('invalid_provider_response');
               if (body.error !== undefined) fail([10, 190, 200].includes(body.error?.code) ? 'provider_permission_denied' : 'provider_unavailable');
+              if (!response.ok) fail('provider_unavailable');
               return body;
             };
             return await Promise.race([request(), callTimeout]);
           } finally { clearTimeout(callTimer); callController.abort(); call.cleanup(); }
         };
+        const tokenDeadline = config.expiryMode === 'meta'
+          ? verifiedTokenDeadline(await get('debug_token'), config.appId, now())
+          : config.expiresAt;
         const list = async (path, params, validate) => {
           const rows = [], cursors = new Set(); let after;
           for (let index = 0; index < 100; index++) {
@@ -279,9 +313,9 @@ export function createMetaDashboardProvider({ env, fetchImpl = fetch, now = () =
         try { metrics = await list(config.adAccountId + '/insights', { fields: 'ad_id,spend,actions,date_start,date_stop', level: 'ad', time_increment: 'all_days', time_range: JSON.stringify({ since: period.since, until: period.until }), action_breakdowns: 'action_type' }, validInsight); }
         catch (error) { if (joined.signal.aborted) fail('provider_timeout'); metricsFailed = true; }
         if (joined.signal.aborted) fail('provider_timeout');
-        if (config.expiresAt <= now()) fail('connection_unavailable');
+        if (tokenDeadline !== null && tokenDeadline <= now()) fail(config.expiryMode === 'meta' ? 'provider_permission_denied' : 'connection_unavailable');
         return redact({ adAccountId: config.adAccountId, currency: account.currency, period,
-          ads: ads.map(ad => normalizeAd(ad, page, account.currency, metrics, metricsFailed, period)), nextCursor: null, complete: true }, [config.token, config.appSecret, proof]);
+          ads: ads.map(ad => normalizeAd(ad, page, account.currency, metrics, metricsFailed, period)), nextCursor: null, complete: true }, [config.token, config.appAccessToken, config.appSecret, proof].filter(value => typeof value === 'string' && value.length > 0));
       };
       return await Promise.race([operation(), deadline]);
     } catch (error) { const safe = safeBoostMetaProviderError(error); throw new BoostMetaProviderError(safe.code); }

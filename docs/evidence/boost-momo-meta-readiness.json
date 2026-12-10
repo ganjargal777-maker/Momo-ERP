@@ -1,0 +1,57 @@
+{
+  "checkedDateLocal": "2026-12-10",
+  "scope": "MOMO ERP / erp.momoshop.mn only",
+  "status": "BLOCKED_EXTERNAL_AUTHORIZATION",
+  "productionFrontend": {
+    "status": "READY",
+    "commit": "358a751532fa8c26b87b4b134eced91d2b022bb3",
+    "url": "https://erp.momoshop.mn/#boost",
+    "deploymentId": "7VGzMCuhtVE4LUHfA3tZ3p34ZVWn",
+    "githubDeploymentId": "8436212945",
+    "verifiedPublicFiles": 21
+  },
+  "productionBackend": {
+    "projectRef": "lxjkkqypiwnnrjmnpick",
+    "function": "boost-dashboard",
+    "version": 3,
+    "status": "ACTIVE",
+    "verifyJwt": true,
+    "bundleSha256": "54b7abe18ffbe7cd31edecd03ea66b7cf69eb46724f1b994aa99487590cf12fc",
+    "advertisingBindingConfigured": false
+  },
+  "existingMomoCredential": {
+    "source": "Existing MOMO Messenger Render service memory; no token exported",
+    "pageMatchesErp": true,
+    "externalPageId": "390502957490832",
+    "issuingAppId": "1629471241698666",
+    "issuingAppName": "MomoShop чат туслах",
+    "valid": true,
+    "type": "PAGE",
+    "scopes": ["pages_messaging", "public_profile"],
+    "adsRead": false,
+    "adAccountAccessVerified": false,
+    "usableForBoostMonitoring": false
+  },
+  "browserAuthorization": {
+    "status": "BLOCKED",
+    "reason": "The current Meta developer browser account cannot select or open the verified MOMO app",
+    "required": "Owner signs in using an administrator/developer account for the verified MOMO app and grants ads_read for the intended MOMO ad account",
+    "tokenDestination": "MOMO Supabase server secrets only; never chat, frontend or Git"
+  },
+  "preparedProviderChange": {
+    "status": "LOCAL_VERIFIED_NOT_DEPLOYED",
+    "bindingExpiryMode": "meta",
+    "checks": ["issuing app", "valid USER or SYSTEM_USER", "advertising read capability", "authoritative expiry", "per-read revocation", "account membership", "creative Page identity"],
+    "targetedTests": { "pass": 107, "fail": 0, "skipped": 0 },
+    "independentProviderTests": { "pass": 63, "fail": 0, "skipped": 0 },
+    "releaseRegression": "PASS: node --test --test-reporter=dot test/*.test.mjs, exit 0",
+    "realMomoAdvertisingAcceptance": "BLOCKED: missing authorized MOMO advertising token and account binding"
+  },
+  "mutations": {
+    "metaAds": 0,
+    "payments": 0,
+    "messengerConfiguration": 0,
+    "newProductionSecrets": 0,
+    "productionDatabase": 0
+  }
+}

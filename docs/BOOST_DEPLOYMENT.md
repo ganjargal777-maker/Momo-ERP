@@ -1,59 +1,60 @@
 # MOMO ERP — бүүстийн байршуулалт
 
-Хэрэглэгчийн тодруулсан хүрээ: **зөвхөн MOMO ERP / https://erp.momoshop.mn, өөрийн Meta холболт ба ERP хэрэглэгчийн эрх**. Өөр аппын credential, зарын данс, proxy нь энэ хэрэгжүүлэлтийн эх сурвалж болохгүй. Өмнөх хүрээ зөрсөн Meta асуулт ба дүгнэлтийг хүчингүй болгосон; [залруулгын бүртгэл](evidence/boost-momo-scope-correction.json).
+2026-12-10. Хүрээ: **зөвхөн [erp.momoshop.mn](https://erp.momoshop.mn), өөрийн Meta холболт ба ERP эрх**. Өөр аппын credential, данс, proxy ашиглахгүй. AUTOBOOST нь үйлдлийн зан төлөвийн жишээ; холбогдох систем биш. [Хүрээний залруулга](evidence/boost-momo-scope-correction.json).
 
-2026-12-10-ны төлөв: **backend production-д байрласан; frontend commit/push/deployment-ийн эцсийн баталгаажуулалт PENDING; бодит MOMO Meta зарын сервер холбоос BLOCKED**. Хэрэглэгчийн бэлэн болгоод сайтад байрлуулах зөвшөөрөл хүчинтэй. Git → Vercel байршуулалтын зам бэлэн, push dry-run PASS.
+## Production-д ажиллаж байгаа хувилбар
 
-## Production backend — PASS
+- Frontend **READY**. Бүүст нийтэлсэн commit: `358a751532fa8c26b87b4b134eced91d2b022bb3`.
+- Vercel deployment: `7VGzMCuhtVE4LUHfA3tZ3p34ZVWn`; GitHub deployment ID: `8436212945`.
+- Нийтэлсний дараах шалгалтаар домэйнээс уншсан **21 public файлын hash** release багцтай таарсан. Одоо байгаа тайлан, AI/Inbox, `ai-social`/Phase9 runtime хадгалагдсан.
+- Remote `main` дараа нь өөр Owner/Social ажлаар `51e361b043512587546e3f6680eacc9d2a7c5ac4` болсон. Хамгийн сүүлийн HTTP 200 шалгалтаар Boost navigation/view/script/summary байгаа; өмнөх 21 hash-ийн шалгалтыг энэ шинэ commit-ийн бүрэн шалгалт гэж тооцохгүй.
+- MOMO Supabase: `lxjkkqypiwnnrjmnpick`; `boost-dashboard` **ACTIVE v3**, `verify_jwt=true`.
+- `20261210081758_boost_dashboard_archives.sql` production-д хэрэгжсэн. Архив нь ERP-ийн харагдах сонголт; Meta төлөвийг өөрчлөхгүй.
+- Public/Auth backup-ийг тусгаарласан PostgreSQL 17 дээр сэргээж, migration/rollback/RLS gate-ийг шалгасан; локал RLS **8/8 PASS**. Private schema backup hash баталгаажсан, private-data restore **SKIPPED**; migration тэдгээр schema-г өөрчлөхгүй.
 
-- Supabase: lxjkkqypiwnnrjmnpick — MOMO ERP.
-- boost-dashboard: ACTIVE v3, verify_jwt=true, MOMO-only Meta Graph direct provider.
-- Байршуулсан function SHA-256: 54b7abe18ffbe7cd31edecd03ea66b7cf69eb46724f1b994aa99487590cf12fc.
-- 20261210081758_boost_dashboard_archives.sql migration production-д хэрэгжсэн. SQL hash: 2e7b1963fb22e4aa6f5d340a9fa56f5b1883bfe6e4a4759526b6cb0c72e0b4c9.
-- Архивын RLS болон байгууллага/хэрэглэгч/Page/дансны тусгаарлалт шалгагдсан; зөвхөн ERP-ийн харагдах сонголт хадгална.
-- Эрхгүй POST 401, ERP origin-ийн OPTIONS 204 шалгагдсан. Энэ нь эрхтэй хэрэглэгчийн бодит Meta acceptance биш.
+Нотолгоо: [backup/restore](evidence/boost-production-backup.json), [backend deployment](evidence/boost-production-deployment.json). Эрхгүй POST 401 болон ERP origin-ийн OPTIONS 204 нь бодит зарын үзүүлэлт батлагдсаныг илэрхийлэхгүй.
 
-Public/Auth backup-ийг Git-ээс гадуур хамгаалсан, тусгаарласан PostgreSQL 17 дээр сэргээж, migration, rollback, identity уялдаа, RLS gate-ийг шалгасан. Локал RLS 8/8 PASS. Private schema backup hash баталгаажсан, private-data restore SKIPPED; migration эдгээр schema-г өөрчлөхгүй.
+## Бодит Meta өгөгдөл — BLOCKED
 
-Нотолгоо: [backup/restore](evidence/boost-production-backup.json), [deployment metadata](evidence/boost-production-deployment.json).
+ERP Page: `390502957490832`. Одоогийн credential reference: `render:momoshop-messenger-bot:META_PAGE_ACCESS_TOKEN`.
 
-## Frontend release — PENDING
+Энэ MOMO credential нь хүчинтэй **PAGE token**, зөвхөн `pages_messaging`, `public_profile` эрхтэй; **`ads_read` байхгүй**. Messenger холболт байгаа ч зарын үзүүлэлтийг унших эрхгүй. Уншигдаагүй мэдээллийг бодит 0 гэж харуулахгүй.
 
-Цэвэр main суурьтай release checkout ашигласан; суурь commit prefix 45ff. Release bundle: boost-20261210T085645Z-aeae8c6d. Одоогийн production тайлан/Phase9 asset, runtime болон ai-social тохиргоог хадгалсан. Эцсийн commit/push, production deploy болон домэйн дээрх шалгалтын үр дүнг дуусмагц шинэчилнэ.
+Credential гаргасан зөв MOMO апп: **MomoShop чат туслах**, app ID `1629471241698666`. Одоогийн браузерын Meta developer account энэ аппад хандах эрхгүй. Өөр аппын token эсвэл дансаар орлуулахгүй. [MOMO Meta readiness нотолгоо](evidence/boost-momo-meta-readiness.json).
+
+## Бэлтгэсэн дараагийн backend — байршаагүй
+
+Шинэ source нь таасан `expiresAt` утгын оронд binding-д **`expiryMode: 'meta'`** хэрэглэнэ. Сервер read бүрийн өмнө Meta token debug хийж апп, token төрөл, scope, хүчинтэй хугацааг баталгаажуулна.
+
+Серверийн тохиргоо:
+
+- `BOOST_PROVIDER_MODE=meta`.
+- `BOOST_META_BINDINGS_JSON`: `organizationId`, `pageId`, `externalPageId`, `adAccountId`, `tokenSecretName`, `expiryMode: 'meta'` талбартай exact binding.
+- `tokenSecretName`: `BOOST_META_ACCESS_TOKEN_[A-Z0-9_]+` хэлбэрийн Supabase secret reference.
+- `META_APP_ID=1629471241698666`, тухайн аппын `META_APP_SECRET`.
+- Сонголтоор `META_GRAPH_VERSION=v27.0`; version-ийн форматыг хатуу шалгана.
+
+Нууц утгыг зөвхөн серверийн secret хадгалалтад оруулна. Chat, frontend/runtime config, Git, лог, нотолгоонд тавихгүй. ERP JWT-г Meta руу дамжуулахгүй. Meta provider нь зөвхөн унших GET хүсэлт ашиглана; зар нийтлэх/зогсоох/устгах, төлбөрийн API идэвхжихгүй.
+
+**Энэ бэлтгэсэн өөрчлөлтийг release branch-д хадгална; production-д байршаагүй, `main`-д оруулаагүй. Зөв MOMO token болон binding-ийн баталгаа бэлэн болох хүртэл production v3 хэвээр байна.**
+
+## Шалгалтын хүрээ
 
 | Шалгалт | Үр дүн |
 | --- | --- |
-| ERP regression | 411 PASS / 0 FAIL / 4 SKIPPED |
-| Нэмэлт boost navigation unit | 1 PASS |
-| MOMO-only release browser | 13 PASS; synthetic Meta provider |
-| Build | PASS; 20 public файл ба logo |
-| Git push dry-run | PASS; бодит push/deployment-ийн үр дүн биш |
-| Production frontend asset/browser verification | PENDING |
+| Өмнөх ERP regression | 411 PASS / 0 FAIL / 4 SKIPPED; локал |
+| MOMO release browser | 13 PASS; тусгаарласан Auth/PostgREST/RLS/Chromium, synthetic Meta provider |
+| Production frontend | READY; 21 public файлын hash таарсан |
+| Production Edge | v3 ACTIVE; шинэ token-validation source байршаагүй |
+| Шинэ source-ийн targeted тест | 107 PASS; локал |
+| Provider-ийн бие даасан шалгалт | 63 PASS; локал |
+| Бодит MOMO зарын read-only acceptance | BLOCKED — `ads_read` token, зөв аппын хандалт, дансны membership шаардлагатай |
 
-Браузерын шалгалт нь Page нэр, архивлах/сэргээх, Болих/Escape, локал симуляци, туршилт устгах/болих, тусгаарлалтыг хамарсан. Үүнийг бодит Meta зарын үзүүлэлт батлагдсан гэж тооцохгүй.
+## Дараагийн аюулгүй алхам
 
-## MOMO Meta сервер тохиргоо — BLOCKED
+1. Owner зөв **MOMO app `1629471241698666`-д хандах developer account**-аар нэвтэрнэ.
+2. Тухайн аппын **`ads_read` эрхтэй User/SystemUser token** бэлтгэж, бодит зарын дансны membership болон Page–дансны холбоосыг баталгаажуулна.
+3. Token, app secret-ийг **Supabase secret**-д шууд, аюулгүй оруулна; chat-д илгээхгүй. Дээрх binding-ийг тохируулна.
+4. Зөв MOMO token/binding-ийн acceptance бэлэн болсны дараа шалгасан source-ийн байршуулалт, бодит read-only acceptance-ийг гүйцэтгэнэ. Тэр хүртэл бодит үзүүлэлтийг PASS гэж мэдээлэхгүй.
 
-ERP external Page: 390502957490832. Баталгаажсан credential reference: render:momoshop-messenger-bot:META_PAGE_ACCESS_TOKEN. Энэ нь MOMO Messenger серверийн credential; ads_read болон зарын дансны membership хараахан баталгаажаагүй.
-
-MOMO Supabase Edge secret metadata-д Meta зарын token/binding байхгүй, Page-ийн Ad Account тохиргоо байхгүй. Локал Messenger .env-ийн Page нь ERP Page-тай таараагүй тул түүгээр Meta хүсэлт хийгээгүй. Өөр аппын credential-ийг MOMO-д ашиглаагүй, хуулж шилжүүлээгүй.
-
-Одоогийн MOMO Supabase Edge runtime provider-ийг ажиллуулна. Шинэ төлбөртэй host шаардлагагүй. Зөв MOMO credential-ийн Page, permission, account membership-ийг баталгаажуулсны дараа зөвхөн серверт:
-
-- BOOST_PROVIDER_MODE=meta.
-- BOOST_META_BINDINGS_JSON: яг organizationId, pageId, externalPageId, adAccountId, tokenSecretName, expiresAt талбартай объектуудын массив.
-- tokenSecretName: BOOST_META_ACCESS_TOKEN_[A-Z0-9_]+ хэлбэрийн сервер нууцын reference.
-- expiresAt: баталгаажсан token-ийн дуусах хугацаа, Unix millisecond; таамгаар зохиохгүй.
-- META_APP_SECRET болон provider-ийн Graph version тохиргоо.
-
-Нууц утгыг command output, frontend, Git, баримт, нотолгоонд тавихгүй. ERP JWT-г Graph руу явуулахгүй. Fixed Graph GET host, баталгаажсан cursor/creative Page identity, нийт 12 секунд ба хүсэлт тус бүр 5 секундийн timeout хэрэглэнэ. Тохиргоо дутуу бол 503; дутуу өгөгдөл, бодит 0, API алдаа тусдаа харагдана.
-
-Өмнөх өөр аппын зарын шалгалтаас MOMO-ийн Page/данс сонгох эсвэл бэлэн байдал дүгнэхгүй. Raw нотолгооны файлыг өөрчлөөгүй; MOMO-ийн шийдвэрт ашиглах эрхгүй болсныг [залруулгын JSON](evidence/boost-momo-scope-correction.json)-т тэмдэглэсэн.
-
-## Үлдсэн алхам
-
-1. Release commit/push, Vercel production нийтлэлтийг дуусгаж бодит үр дүнг тайланд шинэчлэх.
-2. erp.momoshop.mn дээр asset hash, эрхтэй браузерын Бүүст хэсэг, Page нэр, архивын урсгалыг баталгаажуулах.
-3. MOMO-ийн өөрийн сервер credential-ийн яг Page, ads_read, Ad Account membership-ийг баталгаажуулж binding тохируулаад read-only acceptance хийх.
-
-Өмнөх frontend/runtime болон Edge хувилбар руу буцах rollback-ийг хадгална; архивын өгөгдлийг устгахгүй. Бодит зар нийтлэх/зогсоох/устгах, төлбөр үүсгэх нь симуляциас тусдаа; энэ deployment зөвшөөрлөөр автоматаар идэвхжихгүй. Production business/Auth өгөгдөл, Messenger болон Meta зарын төлөвт өөрчлөлт оруулаагүй.
+Өмнөх frontend/runtime болон Edge хувилбарын rollback-ийг хадгална; архивын өгөгдлийг устгахгүй. Бодит зарын өөрчлөлт, төлбөр нь локал симуляциас тусдаа бөгөөд тусдаа зөвшөөрөл шаардсан хэвээр.
