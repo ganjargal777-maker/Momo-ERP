@@ -109,7 +109,7 @@
     const { data: assignments, error: roleError } = await client.from('user_roles')
       .select('roles(name,role_permissions(permission_code))').eq('user_id', session.user.id);
     if (!current()) return;
-    if (roleError || !assignments?.length) {
+    if (roleError || !Array.isArray(assignments)) {
       forgetAuthorization({ reload: false });
       try { await client.auth.signOut({ scope: 'local' }); } catch { /* gate stays closed */ }
       reloadPrivateApp();
@@ -124,7 +124,7 @@
       id: session.user.id, organizationId: profile.organization_id,
       organizationName: organization?.name || 'Momo ERP', firstName: profile.first_name?.trim() || '',
       lastName: profile.last_name?.trim() || '', email: profile.email || session.user.email || '',
-      roleName: assignments[0]?.roles?.name || 'Хэрэглэгч'
+      roleName: assignments[0]?.roles?.name || 'Ажилтан'
     };
     const permissions = [...new Set(assignments.flatMap(assignment =>
       (assignment.roles?.role_permissions || []).map(permission => permission.permission_code)
@@ -133,6 +133,9 @@
     window.nexerpAuth = {
       client,
       profile: authenticatedProfile,
+      // Granted only after the active profile and organization checks above.
+      // Social RPCs independently repeat these checks on the server.
+      employeeAccess: !assignments.some(assignment => assignment.roles?.name === 'Meta App Reviewer'),
       permissions,
       can: permission => permissions.includes(permission),
       invokeAuthenticated: async (functionName, body) => {

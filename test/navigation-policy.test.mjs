@@ -32,6 +32,20 @@ test('report-only employees can open reports in the restricted release without o
 });
 
 
+test('active employee Social route is isolated from every business permission',()=>{
+  for(const mode of ['full','ai-social']) {
+    const employee=create({mode,employee:true,can:()=>false});
+    assert.equal(employee.allowed('employee-social'),true);
+    assert.equal(employee.initial('employee-social'),'employee-social');
+    assert.equal(employee.initial(),'employee-social');
+    assert.equal(employee.comingSoon('employee-social'),false);
+    for(const target of ['settings','finance','reports','ai-inbox','orders','constructor','__proto__'])assert.equal(employee.allowed(target),false);
+    assert.equal(create({mode,employee:false,can:()=>true}).allowed('employee-social'),false);
+    assert.equal(create({mode,employee:'true',can:()=>true}).allowed('employee-social'),false);
+  }
+  assert.equal(create({mode:'ai-social',employee:true,can:code=>code==='social_inbox.read'}).initial(),'ai-inbox');
+});
+
 test('paused core modules perform zero CRUD initialization even for an all-permission actor',()=>{
   let handler,constructed=0,hidden=false;
   const window={__NEXERP_CONFIG__:{uiMode:'ai-social'},addEventListener(name,callback){assert.equal(name,'momo:core-ready');handler=callback;},MomoCoreService:class{constructor(){constructed++;throw new Error('Paused core must not initialize');}}};

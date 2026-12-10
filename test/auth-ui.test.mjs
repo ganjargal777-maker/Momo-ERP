@@ -37,7 +37,7 @@ function fixture(options = {}) {
   const resultFor = async table => {
     calls.queries.push(table);
     if (table === 'profiles') return options.profileResult ?? { data: { organization_id: 'fixture-org', first_name: 'Synthetic', last_name: 'Person', email: SESSION.user.email, status: options.inactive ? 'inactive' : 'active' } };
-    if (table === 'user_roles') return { data: options.noRoles ? [] : [{ roles: { name: 'Synthetic role', role_permissions: [{ permission_code: 'orders.read' }] } }] };
+    if (table === 'user_roles') return options.roleError ? {error:{code:'42501'}} : { data: options.noRoles ? [] : [{ roles: { name: options.roleName??'Synthetic role', role_permissions: [{ permission_code: 'orders.read' }] } }] };
     if (table === 'organizations') return { data: { name: 'Synthetic organization' } };
     throw new Error('Unexpected fixture query.');
   };
@@ -181,12 +181,30 @@ test('manual logout plus SIGNED_OUT event schedules one reload and cannot reauth
   assert.equal(f.document.body.className, 'auth-pending');
 });
 
-test('inactive or role-less users remain denied with no private application', async () => {
-  for (const options of [{ inactive: true }, { noRoles: true }]) {
+test('inactive employees and role-query errors remain denied with no private application', async () => {
+  for (const options of [{ inactive: true }, { roleError: true }]) {
     const f = fixture({ session: SESSION, ...options }); await flush();
     assert.equal(f.window.nexerpAuth, undefined); assert.equal(f.document.body.children.length, 0);
     assert.equal(f.calls.signOut.length, 1); assert.equal(f.node('#auth-error').hidden, false);
   }
+});
+
+test('active role-less employee receives Social membership without business permissions', async () => {
+  const f=fixture({session:SESSION,noRoles:true});await flush();
+  assert.equal(f.window.nexerpAuth.employeeAccess,true);
+  assert.equal(f.window.nexerpAuth.profile.roleName,'Ажилтан');
+  assert.deepEqual(plain(f.window.nexerpAuth.permissions),[]);
+  assert.equal(f.window.nexerpAuth.can('users.manage'),false);
+  assert.equal(f.window.nexerpAuth.can('social_inbox.read'),false);
+  assert.equal(f.calls.signOut.length,0);
+  assert.equal(f.document.body.className,'auth-ready');
+});
+
+test('external Meta reviewer keeps existing review login without employee portal access', async () => {
+  const f=fixture({session:SESSION,roleName:'Meta App Reviewer'});await flush();
+  assert.equal(f.document.body.className,'auth-ready');
+  assert.equal(f.window.nexerpAuth.employeeAccess,false);
+  assert.equal(f.window.nexerpAuth.can('orders.read'),true);
 });
 
 test('missing/privileged frontend config fails closed before SDK construction', async () => {
