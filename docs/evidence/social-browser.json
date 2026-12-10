@@ -1,0 +1,96 @@
+{
+  "checkedAtUtc": "2026-12-10T10:47:22.849Z",
+  "scope": "synthetic-fresh-loopback-GoTrue-PostgREST-PG15-full-ERP-shell-Chromium",
+  "status": "PASS",
+  "checks": [
+    {
+      "name": "all non-production-bootstrap migrations compile in fresh local PG15",
+      "status": "PASS"
+    },
+    {
+      "name": "synthetic employees are active with zero ERP business roles",
+      "status": "PASS"
+    },
+    {
+      "name": "technical Developer uses one Settings role selector for all ERP and Social assignments",
+      "status": "PASS"
+    },
+    {
+      "name": "Settings clones locked preset, persists granular scopes and renders module matrix",
+      "status": "PASS"
+    },
+    {
+      "name": "non-owner Developer raw grants do not confer configured Owner controls",
+      "status": "PASS"
+    },
+    {
+      "name": "role-less employee reads directory and remains denied unrelated ERP modules",
+      "status": "PASS"
+    },
+    {
+      "name": "actual feed, personal task, calendar event and leave saves persist through RPC",
+      "status": "PASS"
+    },
+    {
+      "name": "department head approves leave, creates and corrects persisted schedule",
+      "status": "PASS"
+    },
+    {
+      "name": "manager assigns actual task to another department head",
+      "status": "PASS"
+    },
+    {
+      "name": "Finance calculates, corrects and privately publishes a real persisted payslip",
+      "status": "PASS"
+    },
+    {
+      "name": "own pending leave can be cancelled without approval rights",
+      "status": "PASS"
+    },
+    {
+      "name": "Settings employee edit assigns custom role once; organization salary read stays read-only",
+      "status": "PASS"
+    },
+    {
+      "name": "actual Settings role revocation hides Finance controls and erases private drafts",
+      "status": "PASS"
+    },
+    {
+      "name": "real full shell fits mobile and renders synthetic Social evidence",
+      "status": "PASS"
+    },
+    {
+      "name": "signout clears private portal state and returns to actual auth gate",
+      "status": "PASS"
+    },
+    {
+      "name": "prepared previous CF frontend preserves Owner Settings status changes over the new backend",
+      "status": "PASS"
+    }
+  ],
+  "productionWrites": 0,
+  "externalMessages": 0,
+  "externalPayments": 0,
+  "hostedProductionVerified": false,
+  "socialProviderMocked": false,
+  "iconsMocked": true,
+  "appliedMigrations": 24,
+  "syntheticAccounts": 10,
+  "fixtureBootstrap": "system presets seeded in two new synthetic organizations; one Developer ERP preset and explicit private configured Owner bootstrap; all staff roles assigned through actual Settings UI",
+  "invitationSubmission": "SKIPPED; create form/default role verified, no external invitation submitted",
+  "rollbackCompatibility": {
+    "status": "PASS",
+    "frontend": "previous-CF-22-assets-with-status-RPC-bridge",
+    "sameNewBackend": true,
+    "syntheticStaffDisabledAndReenabled": true,
+    "storedSocialRecords": 8,
+    "storedSocialRecordsAndPayrollUnchanged": true,
+    "configuredOwnerUnchanged": true,
+    "nonOwnerRawGrantsDenied": true,
+    "databaseRestorePerformed": false,
+    "runtimeConfig": "loopback synthetic override; artifact runtime file never loaded"
+  },
+  "pageErrors": [],
+  "ownedStackCleaned": true,
+  "cleanupFailures": []
+}

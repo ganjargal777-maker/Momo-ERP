@@ -5,6 +5,18 @@ import {runInNewContext} from 'node:vm';
 const window={};runInNewContext(readFileSync(new URL('../dist/report-model.js',import.meta.url),'utf8'),{window,Intl,Date,TextEncoder});
 const M=window.MomoReportModel,plain=value=>JSON.parse(JSON.stringify(value));
 const metric=(key,actual,scope='',unit='₮',extra={})=>({key,label:key,actual,scope,unit,...extra});
+
+test('exactly two public report choices select only active, assigned canonical departments',()=>{
+  assert.deepEqual(plain(M.types),{management:'Удирлагын тайлан',marketing:'Маркетингийн тайлан'});
+  const context={departments:[{id:'existing-management',name:'Existing title preserved',template_key:'management',active:true},{id:'marketing',template_key:'marketing',active:true},{id:'old-finance',template_key:'finance',active:true},{id:'inactive-marketing',template_key:'marketing',active:false}],assignments:[{department_id:'marketing',user_id:'employee',can_edit:true},{department_id:'existing-management',user_id:'another',can_edit:true},{department_id:'inactive-marketing',user_id:'employee',can_edit:true}]};
+  const before=JSON.stringify(context);
+  assert.deepEqual(plain(M.departmentsFor(context,'management',{actorId:'employee'})),[]);
+  assert.deepEqual(plain(M.departmentsFor(context,'marketing',{actorId:'employee'})).map(row=>row.id),['marketing']);
+  assert.deepEqual(plain(M.departmentsFor(context,'management',{actorId:'owner',manage:true})).map(row=>row.id),['existing-management']);
+  assert.deepEqual(plain(M.departmentsFor(context,'finance',{actorId:'owner',manage:true})),[]);
+  assert.deepEqual(plain(M.departmentsFor(context,'constructor',{actorId:'owner',manage:true})),[]);
+  assert.equal(JSON.stringify(context),before,'selection preserves existing IDs, names and assignments');
+});
 test('Ulaanbaatar date and calendar boundaries respect weeks, leap months and quarters',()=>{
   assert.equal(M.today(new Date('2026-12-31T16:01:00Z')),'2027-01-01');
   assert.deepEqual(plain(M.period('weekly','2027-01-03')),{period_type:'weekly',period_start:'2026-12-28',period_end:'2027-01-03'});

@@ -1,0 +1,188 @@
+{
+  "schemaVersion": 1,
+  "checkedAtUtc": "2026-12-10T10:47:16.563Z",
+  "status": "PASS",
+  "scope": "read-only-current-production-public-frontend-baseline-and-isolated-restore",
+  "baselineCommit": "cf79e1b74562d8297db2bd0350631e4bc4ab7835",
+  "productionOrigin": "https://erp.momoshop.mn",
+  "networkRequests": 22,
+  "rollbackDeployment": {
+    "githubDeploymentId": 8436658774,
+    "vercelDeploymentId": "BSjUjAh1jazdq8uoyHLNsbpUoEKQ",
+    "commit": "cf79e1b74562d8297db2bd0350631e4bc4ab7835",
+    "immutableOrigin": "https://momo-e7mpua38x-momoshop1.vercel.app",
+    "recordedStatus": "success",
+    "identitySource": "GitHub Production deployment and Vercel commit status",
+    "unauthenticatedImmutableHttp": 302,
+    "protectionBypassed": false,
+    "productionRollbackExecuted": false
+  },
+  "productionWrites": 0,
+  "authMutations": 0,
+  "databaseBackup": false,
+  "credentialsRead": false,
+  "productionRolloutReady": false,
+  "futureDatabaseBackup": {
+    "requiredPrivateSchema": "momo_employee_private",
+    "requiredTables": [
+      "memberships",
+      "records",
+      "audit"
+    ],
+    "requiredOwnerTable": "momo_reports_private.settings_owners",
+    "requiredPublicTables": [
+      "roles",
+      "role_permissions",
+      "user_roles",
+      "role_permission_scopes"
+    ],
+    "containsPrivatePayroll": true,
+    "manifestCoverageGate": "scripts/validate-social-backup-manifest.mjs --phase postdeploy",
+    "restoreRequirement": "A private-schema-aware full application/Auth restore, row retention, RBAC and rollback validation is required; the legacy generic restore script alone is insufficient."
+  },
+  "checks": [
+    {
+      "name": "allCurrentProductionAssetsMatchReviewedBaseline",
+      "status": "PASS",
+      "files": 22
+    },
+    {
+      "name": "ownerOnlyPublicSnapshotAndIsolatedRestore",
+      "status": "PASS",
+      "files": 22
+    },
+    {
+      "name": "releaseBuildPreservesExactCurrentRuntime",
+      "status": "PASS"
+    }
+  ],
+  "files": [
+    {
+      "file": "index.html",
+      "bytes": 34233,
+      "sha256": "d99574d4ac4629d075b8b4a64063f82c140a1bf2b199db204de010d574f9ba49"
+    },
+    {
+      "file": "about.html",
+      "bytes": 2899,
+      "sha256": "53fcbd5192735690720b4d56a118f4b270ef3de5baad8224401ce20db29a6391"
+    },
+    {
+      "file": "styles.css",
+      "bytes": 49592,
+      "sha256": "b2a1de9a0a16b9c4f3fae90896240a134ce2878deb0bb9c78afe24cf42cc8213"
+    },
+    {
+      "file": "app.js",
+      "bytes": 49356,
+      "sha256": "35a12ed49d05f82a17247ae9a8ce068612bd62669899c8188ffb355c40af81bc"
+    },
+    {
+      "file": "auth.js",
+      "bytes": 18114,
+      "sha256": "2527eb533da810e7861f9e4e12e9d33070843a553c0217f425539d4ab8992c5e"
+    },
+    {
+      "file": "navigation-policy.js",
+      "bytes": 1380,
+      "sha256": "6e5ed50f461aa0d4ad07c51454c52cb9ec6b852e8010ef7e19bf9c62ff8a4e56"
+    },
+    {
+      "file": "core-service.js",
+      "bytes": 20186,
+      "sha256": "d50df516c215ff2cc7af2000762466e8d6c1eb066f241e0b792857d9d074dc63"
+    },
+    {
+      "file": "core-ui.js",
+      "bytes": 45429,
+      "sha256": "7795412d62f588bd484c7afb68c276d4071d1c922c09fc06ed8033bca39a36a6"
+    },
+    {
+      "file": "settings-ui.js",
+      "bytes": 7052,
+      "sha256": "23ee94d2847433150a0f94e4a0a195d5ccb2813b9915aa093d00302f8eb706eb"
+    },
+    {
+      "file": "social-service.js",
+      "bytes": 20454,
+      "sha256": "54e08b179da3f1934f607b6eda47b8120e36c0a00ce7693e6d0b0c686238078f"
+    },
+    {
+      "file": "social.js",
+      "bytes": 44780,
+      "sha256": "72f168b99dd4324ff709bc42c403c9abbc8a7c657c34ee714f7bd3201a96ba98"
+    },
+    {
+      "file": "report-model.js",
+      "bytes": 13763,
+      "sha256": "cf349ba9bd97ef901c88ec94e3c534aa17a12dea7ee3c2e31d288559c1ff62c0"
+    },
+    {
+      "file": "report-service.js",
+      "bytes": 6560,
+      "sha256": "62430278200a4f9b7ddd106b09546d386d6615f6a6021f2aeeb7b8d72a266833"
+    },
+    {
+      "file": "report-ui.js",
+      "bytes": 40464,
+      "sha256": "6675c9b6ad27f03fb38e18df62aac9b3bb93f6bc727b450e107831daf20335a6"
+    },
+    {
+      "file": "reports.css",
+      "bytes": 17208,
+      "sha256": "0179466a82ea16c3a08d3c1e1221c74235a382979692bc194ad11fd22dcc9943"
+    },
+    {
+      "file": "boost-model.js",
+      "bytes": 5115,
+      "sha256": "2d871f5942fe525b254f329eb90a2f63cddfb504230c9560f8e59d596f4eddf0"
+    },
+    {
+      "file": "boost-service.js",
+      "bytes": 12554,
+      "sha256": "0856caf725112d0e1772caf0e1e799de7d667d270116c335bb61963c63494096"
+    },
+    {
+      "file": "boost-ui.js",
+      "bytes": 21429,
+      "sha256": "141bd7cbce81bf33d347ecc966de177561a496aed2f639629fa31b9b01606f35"
+    },
+    {
+      "file": "boost.css",
+      "bytes": 5426,
+      "sha256": "e6eed323784df96e6653c90a46318440d6af4b644f4c1b4bdb0286b2b6a846fa"
+    },
+    {
+      "file": "favicon.svg",
+      "bytes": 235,
+      "sha256": "31bf070b405aebe78cd177949210f63e570518fb3cb400d6609769c9b29dc26e"
+    },
+    {
+      "file": "runtime-config.js",
+      "bytes": 189,
+      "sha256": "c2b011a966232e3a944a42c58726e3dd45e8f2a8b8eee3660e222b74c8460f41"
+    },
+    {
+      "file": "assets/momo-shop-logo.png",
+      "bytes": 470101,
+      "sha256": "d511f7c5f5d1ae78af35b210ecc3c5130379426c3a9e76d1e0de91b5ea10c5a0"
+    }
+  ],
+  "runtime": {
+    "projectRef": "lxjkkqypiwnnrjmnpick",
+    "uiMode": "ai-social",
+    "phase9Messaging": true
+  },
+  "snapshotDirectory": "C:\\Users\\begii\\AppData\\Local\\Temp\\MomoERP-social-ui-baseline-cbKXdY\\public",
+  "restoreDirectory": "C:\\Users\\begii\\AppData\\Local\\Temp\\MomoERP-social-ui-baseline-cbKXdY\\restored",
+  "manifestPath": "C:\\Users\\begii\\AppData\\Local\\Temp\\MomoERP-social-ui-baseline-cbKXdY\\manifest.json",
+  "manifestSha256": "bd703d769ba4f87f496d348ba6ec53f5197eea1eeaf0b6b6c3143e5bb5b1e936",
+  "runtimeSha256": "c2b011a966232e3a944a42c58726e3dd45e8f2a8b8eee3660e222b74c8460f41",
+  "remainingGates": [
+    "Social migration full backup restore/RLS/role acceptance and rollback",
+    "Curated Social browser acceptance and runtime verification",
+    "Current immutable deployment identity and rollback availability",
+    "Final baseline drift check immediately before the authorized rollout"
+  ],
+  "finishedAtUtc": "2026-12-10T10:47:26.961Z"
+}

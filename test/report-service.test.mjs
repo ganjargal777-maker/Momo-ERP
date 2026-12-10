@@ -11,7 +11,7 @@ function fixture({permissions=['reports.view','reports.edit'],rpcError,queryErro
   const client={from:table=>new Query(table),rpc:async(name,params)=>{calls.push({name,params:plain(params)});return{data:rpcData??(name==='report_context'?{departments:[],assignments:[],employees:[]}:name==='report_save'?{id:REPORT,version:2}:{ok:true}),error:rpcError};},functions:{invoke:async(name,options)=>{functions.push({name,options:plain(options)});return analysisError?{error:{message:'secret raw provider error'}}:{data:{report:{id:REPORT,version:2}}};}}};
   const auth={client,profile:{id:USER,organizationId:ORG},can:code=>permissions.includes(code)},window={nexerpAuth:auth};
   for(const source of sources)runInNewContext(source,{window,Intl,Date,TextEncoder});
-  const context={departments:[{id:DEPT}],assignments:[{department_id:DEPT,user_id:USER,can_edit:true}],employees:[]};
+  const context={departments:[{id:DEPT,template_key:'marketing',active:true}],assignments:[{department_id:DEPT,user_id:USER,can_edit:true}],employees:[]};
   const row={id:REPORT,department_id:DEPT,title:'Synthetic report',...window.MomoReportModel.period('weekly'),version:1,data:window.MomoReportModel.template('marketing')};
   return{window,auth,service:new window.MomoReportService(auth),context,row,calls,queries,functions};
 }
@@ -20,13 +20,13 @@ test('report service requires authenticated tenant/user and performs no unauthor
   f.window.nexerpAuth=null;await assert.rejects(()=>f.service.context());assert.equal(f.calls.length,0);
 });
 test('list requests tenant scoped stable pages and current/archive date conditions',async()=>{
-  const f=fixture();await f.service.list({kind:'monthly',departmentId:DEPT,page:2,pageSize:25});const query=f.queries[0];assert.equal(query.table,'periodic_reports');assert.deepEqual(query.filters.slice(0,3),[['eq','organization_id',ORG],['eq','period_type','monthly'],['eq','department_id',DEPT]]);assert.equal(query.filters[3][0],'gte');assert.deepEqual(query.orders,[['period_start',false],['id',false]]);assert.deepEqual(query.rangeValues,[50,74]);await f.service.list({archived:true});assert.equal(f.queries[1].filters.at(-1)[0],'lt');
+  const f=fixture();await f.service.list({kind:'monthly',departmentId:DEPT,page:2,pageSize:25});const query=f.queries[0];assert.equal(query.table,'periodic_reports');assert.deepEqual(query.filters.slice(0,3),[['eq','organization_id',ORG],['eq','period_type','monthly'],['eq','department_id',DEPT]]);assert.equal(query.filters[3][0],'gte');assert.deepEqual(query.orders,[['period_start',false],['id',false]]);assert.deepEqual(query.rangeValues,[50,74]);await f.service.list({archived:true,departmentId:DEPT});assert.equal(f.queries[1].filters.at(-1)[0],'lt');
   await assert.rejects(()=>f.service.list({kind:'weekly)'}));await assert.rejects(()=>f.service.list({departmentId:'wrong'}));await assert.rejects(()=>f.service.list({page:-1}));
 });
 test('view+edit and department edit assignment are required; manager can work without reports.view',async()=>{
   for(const permissions of [['reports.view'],['reports.edit']]){const f=fixture({permissions});await assert.rejects(()=>f.service.save(f.row,f.context));assert.equal(f.calls.length,0);}
   const noAssignment=fixture();await assert.rejects(()=>noAssignment.service.save(noAssignment.row,{assignments:[]}));assert.equal(noAssignment.calls.length,0);
-  const manager=fixture({permissions:['reports.manage']});await manager.service.context();await manager.service.save(manager.row,{assignments:[]});assert.equal(manager.calls.at(-1).name,'report_save');
+  const manager=fixture({permissions:['reports.manage']});await manager.service.context();await manager.service.save(manager.row,{...manager.context,assignments:[]});assert.equal(manager.calls.at(-1).name,'report_save');
 });
 test('save sends versioned RPC payload and server-derived formulas with blanks and zero preserved',async()=>{
   const f=fixture();f.row.data.metrics[0].actual=0;f.row.data.metrics[0].previous='10';f.row.data.metrics.find(row=>row.key==='revenue').actual=100;
@@ -41,7 +41,13 @@ test('permission changes and session replacement invalidate in-flight responses'
 });
 test('management mutations are explicit and only managers can call them',async()=>{
   const f=fixture();await assert.rejects(()=>f.service.createDepartment('Synthetic','marketing'));await assert.rejects(()=>f.service.setAssignment({department_id:DEPT,user_id:USER}));assert.equal(f.calls.length,0);
-  const manager=fixture({permissions:['reports.manage']});await manager.service.createDepartment('Synthetic','marketing');await manager.service.setAssignment({department_id:DEPT,user_id:USER,can_edit:true});assert.equal(manager.calls[0].name,'report_create_department');assert.deepEqual(manager.calls[1].params.payload,{department_id:DEPT,user_id:USER,can_edit:true,remove:false});await assert.rejects(()=>manager.service.createDepartment('','marketing'));await assert.rejects(()=>manager.service.createDepartment('X','invalid'));
+  const manager=fixture({permissions:['reports.manage']});await manager.service.createDepartment('Маркетингийн тайлан','marketing');await manager.service.setAssignment({department_id:DEPT,user_id:USER,can_edit:true});assert.equal(manager.calls[0].name,'report_create_department');assert.deepEqual(manager.calls[0].params.payload,{name:'Маркетингийн тайлан',template_key:'marketing'});assert.deepEqual(manager.calls[1].params.payload,{department_id:DEPT,user_id:USER,can_edit:true,remove:false});await assert.rejects(()=>manager.service.createDepartment('','marketing'));await assert.rejects(()=>manager.service.createDepartment('X','invalid'));await assert.rejects(()=>manager.service.createDepartment('Санхүүгийн алба','finance'));
+});
+test('no report query may omit a selected department, and legacy/inactive departments cannot edit',async()=>{
+  const f=fixture();await assert.rejects(()=>f.service.list());assert.equal(f.queries.length,0);
+  assert.equal(f.service.canEdit(f.row,{...f.context,departments:[{id:DEPT,template_key:'finance',active:true}]}),false);
+  assert.equal(f.service.canEdit(f.row,{...f.context,departments:[{id:DEPT,template_key:'marketing',active:false}]}),false);
+  const owner=fixture({permissions:['reports.manage']});assert.equal(owner.service.canEdit(owner.row,{...owner.context,departments:[{id:DEPT,template_key:'marketing',active:false}]}),false);
 });
 test('rollover is explicit, bounded by supported kind, and never seeds business values',async()=>{
   const f=fixture();await f.service.rollover('quarterly');assert.deepEqual(f.calls,[{name:'report_rollover',params:{period_kind:'quarterly'}}]);await assert.rejects(()=>f.service.rollover('daily'));assert.equal(f.calls.length,1);

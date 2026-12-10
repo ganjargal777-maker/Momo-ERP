@@ -79,6 +79,17 @@ test('isolated PostgreSQL: RLS, primary/backup routing and concurrent assignment
     for(const [id,org] of [[ADMIN,ORG],[PRIMARY,ORG],[BACKUP,ORG],[BACKUP2,ORG],[OUTSIDER,ORG],[FOREIGN,FOREIGN_ORG],[MANAGER,ORG]])await admin.query('INSERT INTO auth.users(id,email,raw_app_meta_data,email_confirmed_at) VALUES($1,$2,$3,now())',[id,'fixture-'+id.slice(-4)+'@example.invalid',JSON.stringify({organization_id:org})]);
     for(const org of [ORG,FOREIGN_ORG])await admin.query('SELECT public.provision_default_roles($1)',[org]);
     for(const [user,org] of [[ADMIN,ORG],[FOREIGN,FOREIGN_ORG],[MANAGER,ORG]])await admin.query("INSERT INTO public.user_roles(user_id,role_id) SELECT $1,id FROM public.roles WHERE organization_id=$2 AND name='Admin'",[user,org]);
+    // Schema migrations run before any synthetic organization exists. Provision
+    // exactly one trusted fixture owner per tenant; a second Admin stays a
+    // non-owner, matching production's fail-closed Settings permission model.
+    await admin.query('INSERT INTO momo_reports_private.settings_owners(organization_id,user_id) VALUES($1,$2),($3,$4)',[ORG,ADMIN,FOREIGN_ORG,FOREIGN]);
+    await t.test('trusted local fixture owner is explicit and another Admin cannot enter Settings',async()=>{
+      assert.equal(await rpc(ADMIN,'is_settings_owner',[]),true);
+      assert.equal(await rpc(FOREIGN,'is_settings_owner',[]),true);
+      assert.equal(await rpc(MANAGER,'is_settings_owner',[]),false);
+      assert.equal(await rpc(MANAGER,'has_permission',['settings.manage']),false);
+      assert.equal(await rpc(ADMIN,'has_permission',['users.manage']),true);
+    });
     const agentRole=randomUUID();await admin.query('INSERT INTO public.roles(id,organization_id,name) VALUES($1,$2,$3)',[agentRole,ORG,'Fixture social agent']);
     for(const permission of ['social_inbox.read','social_inbox.reply_draft','social_inbox.reply_send','social_inbox.resolve'])await admin.query('INSERT INTO public.role_permissions(role_id,permission_code) VALUES($1,$2)',[agentRole,permission]);
     for(const user of [PRIMARY,BACKUP,BACKUP2,OUTSIDER])await admin.query('INSERT INTO public.user_roles(user_id,role_id) VALUES($1,$2)',[user,agentRole]);

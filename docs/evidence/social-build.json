@@ -1,0 +1,122 @@
+{
+  "checkedAtUtc": "2026-12-10T10:50:13.049Z",
+  "status": "PASS",
+  "source": "exact Git index blobs; platform-neutral bytes matching Linux deployment",
+  "buildDirectory": "C:\\Users\\begii\\AppData\\Local\\Temp\\MomoERP-social-reviewed-build-oHJ1XM\\build",
+  "files": [
+    {
+      "name": "index.html",
+      "sha256": "1335a19f873f42abe3c1e69f0f91df29c9638613e141104b238bd618e8a795c7"
+    },
+    {
+      "name": "about.html",
+      "sha256": "53fcbd5192735690720b4d56a118f4b270ef3de5baad8224401ce20db29a6391"
+    },
+    {
+      "name": "styles.css",
+      "sha256": "b2a1de9a0a16b9c4f3fae90896240a134ce2878deb0bb9c78afe24cf42cc8213"
+    },
+    {
+      "name": "app.js",
+      "sha256": "b4eb7b6d0d690e3015ce4ba75b365cf3354ead50d10c8ccce04a4c5f452c21e8"
+    },
+    {
+      "name": "auth.js",
+      "sha256": "c651fce79ac0208eac4bf10d4170bd447265850723ea3c3957b8d91ef3fd4c20"
+    },
+    {
+      "name": "navigation-policy.js",
+      "sha256": "af6a8109f14f7d1cb11c27f8cd3749a1ece65676064c0bb80b6408f328ae1051"
+    },
+    {
+      "name": "core-service.js",
+      "sha256": "d50df516c215ff2cc7af2000762466e8d6c1eb066f241e0b792857d9d074dc63"
+    },
+    {
+      "name": "core-ui.js",
+      "sha256": "fb51069d1e4a17f183e80212c829796dac8e04163e8f1d1a40e6015f59945af7"
+    },
+    {
+      "name": "settings-ui.js",
+      "sha256": "f44ea732c69ff72d2b323be0f253488ee2c6281a0f2d8fa5051c401f20c49414"
+    },
+    {
+      "name": "social-service.js",
+      "sha256": "54e08b179da3f1934f607b6eda47b8120e36c0a00ce7693e6d0b0c686238078f"
+    },
+    {
+      "name": "social.js",
+      "sha256": "72f168b99dd4324ff709bc42c403c9abbc8a7c657c34ee714f7bd3201a96ba98"
+    },
+    {
+      "name": "report-model.js",
+      "sha256": "cf349ba9bd97ef901c88ec94e3c534aa17a12dea7ee3c2e31d288559c1ff62c0"
+    },
+    {
+      "name": "report-service.js",
+      "sha256": "62430278200a4f9b7ddd106b09546d386d6615f6a6021f2aeeb7b8d72a266833"
+    },
+    {
+      "name": "report-ui.js",
+      "sha256": "6675c9b6ad27f03fb38e18df62aac9b3bb93f6bc727b450e107831daf20335a6"
+    },
+    {
+      "name": "reports.css",
+      "sha256": "0179466a82ea16c3a08d3c1e1221c74235a382979692bc194ad11fd22dcc9943"
+    },
+    {
+      "name": "employee-social-model.js",
+      "sha256": "ba6d22d16b6eedd14e1b6fcb6d587fb95bdb87571a746890c07b44cc38f1321a"
+    },
+    {
+      "name": "employee-social-service.js",
+      "sha256": "8c48581fcdff8e2749270e8cf0d79c3f7df5829b6686813bab6edeeb1b10e6fa"
+    },
+    {
+      "name": "employee-social-ui.js",
+      "sha256": "67d4d55efe682a5572e71ff6928f51aa6e75708f090fdbb97ed7b29ad31d53e4"
+    },
+    {
+      "name": "employee-social.css",
+      "sha256": "33968101a93b20c7e7dba60790fd0860ea5e23f203e85284a7c2727e8aab8778"
+    },
+    {
+      "name": "settings-permissions.js",
+      "sha256": "2354ffff985f106e1ebe113f0e8a2c5919c86af392b68b715f19b103979cc604"
+    },
+    {
+      "name": "settings-permissions.css",
+      "sha256": "4272a51b9702086ea72cce16e96a4d718d2d8062133fb1c865f4f5adfbf0207b"
+    },
+    {
+      "name": "boost-model.js",
+      "sha256": "2d871f5942fe525b254f329eb90a2f63cddfb504230c9560f8e59d596f4eddf0"
+    },
+    {
+      "name": "boost-service.js",
+      "sha256": "0856caf725112d0e1772caf0e1e799de7d667d270116c335bb61963c63494096"
+    },
+    {
+      "name": "boost-ui.js",
+      "sha256": "141bd7cbce81bf33d347ecc966de177561a496aed2f639629fa31b9b01606f35"
+    },
+    {
+      "name": "boost.css",
+      "sha256": "e6eed323784df96e6653c90a46318440d6af4b644f4c1b4bdb0286b2b6a846fa"
+    },
+    {
+      "name": "favicon.svg",
+      "sha256": "31bf070b405aebe78cd177949210f63e570518fb3cb400d6609769c9b29dc26e"
+    },
+    {
+      "name": "runtime-config.js",
+      "sha256": "c2b011a966232e3a944a42c58726e3dd45e8f2a8b8eee3660e222b74c8460f41"
+    },
+    {
+      "name": "assets/momo-shop-logo.png",
+      "sha256": "d511f7c5f5d1ae78af35b210ecc3c5130379426c3a9e76d1e0de91b5ea10c5a0"
+    }
+  ],
+  "runtimeUnchanged": true,
+  "legacyCatalogPublished": false
+}

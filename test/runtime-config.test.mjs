@@ -56,7 +56,14 @@ for (const target of ['production', 'preview']) {
       assert.equal(policy.allowed('reports'), true);
       assert.equal(policy.comingSoon('reports'), false);
       assert.equal(policy.initial('reports'), 'reports');
-      for (const view of ['dashboard', 'leads', 'orders', 'delivery', 'products', 'warehouse', 'finance', 'customers', 'settings']) {
+      assert.equal(policy.allowed('settings'), true);
+      assert.equal(policy.comingSoon('settings'), false);
+      assert.equal(policy.initial('settings'), 'settings');
+      const employeePolicy = sandbox.window.MomoNavigationPolicy.create({ mode: config.uiMode, can: code => ['users.read', 'reports.view', 'reports.edit'].includes(code) });
+      assert.equal(employeePolicy.allowed('settings'), false);
+      const staff=sandbox.window.MomoNavigationPolicy.create({mode:config.uiMode,employee:true,can:()=>false});
+      assert.equal(staff.allowed('employee-social'),true);assert.equal(staff.allowed('settings'),false);
+      for (const view of ['dashboard', 'leads', 'orders', 'delivery', 'products', 'warehouse', 'finance', 'customers']) {
         assert.equal(policy.comingSoon(view), true, `${target}: ${view} remains suspended`);
         assert.equal(policy.allowed(view), false);
       }

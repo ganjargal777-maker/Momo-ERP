@@ -24,21 +24,21 @@
     async rollover(kind){if(!Object.hasOwn(global.MomoReportModel.kinds,kind))throw new Error('Тайлангийн давтамж буруу.');return this.rpc('report_rollover',{period_kind:kind});}
     async list({kind='weekly',departmentId='',archived=false,page=0,pageSize=30}={}) {
       this.ensure();if(!Object.hasOwn(global.MomoReportModel.kinds,kind)||!Number.isSafeInteger(page)||page<0||!Number.isSafeInteger(pageSize)||pageSize<1||pageSize>100)throw new Error('Тайлангийн шүүлт буруу.');
-      let query=this.client.from('periodic_reports').select('*',{count:'exact'}).eq('organization_id',this.organizationId).eq('period_type',kind);
-      if(departmentId)query=query.eq('department_id',uuid(departmentId));
+      const selectedDepartment=uuid(departmentId);
+      let query=this.client.from('periodic_reports').select('*',{count:'exact'}).eq('organization_id',this.organizationId).eq('period_type',kind).eq('department_id',selectedDepartment);
       query=archived?query.lt('period_end',global.MomoReportModel.today()):query.gte('period_end',global.MomoReportModel.today());
       const {data,error,count}=await query.order('period_start',{ascending:false}).order('id',{ascending:false}).range(page*pageSize,(page+1)*pageSize-1);
       this.ensure();if(error)throw friendly(error);if(!Array.isArray(data))throw friendly({code:'invalid_response'});
       return {rows:data,total:Number.isSafeInteger(count)?count:null};
     }
-    canEdit(row,context) {return !global.MomoReportModel.readOnly(row)&&(this.can('reports.manage')||this.can('reports.edit')&&context?.assignments?.some(item=>item.department_id===row.department_id&&item.user_id===this.actorId&&item.can_edit===true));}
+    canEdit(row,context) {const department=context?.departments?.find(item=>item.id===row?.department_id);return department?.active!==false&&Object.hasOwn(global.MomoReportModel.types,department?.template_key??'')&&!global.MomoReportModel.readOnly(row)&&(this.can('reports.manage')||this.can('reports.edit')&&context?.assignments?.some(item=>item.department_id===row.department_id&&item.user_id===this.actorId&&item.can_edit===true));}
     async save(row,context) {
       this.ensure();if(!this.canEdit(row,context))throw friendly({code:'42501'});
       const checked=global.MomoReportModel.validate(row),payload={department_id:uuid(checked.department_id),period_type:checked.period_type,period_start:checked.period_start,period_end:checked.period_end,title:checked.title,data:checked.data};
       if(row.id){payload.id=uuid(row.id);if(!Number.isSafeInteger(row.version)||row.version<1)throw new Error('Тайлангийн хувилбар буруу. Шинэчилнэ үү.');payload.expected_version=row.version;}
       return this.rpc('report_save',{payload});
     }
-    async createDepartment(name,templateKey) {this.ensure('reports.manage');if(!Object.hasOwn(global.MomoReportModel.definitions,templateKey))throw new Error('Тайлангийн загвар буруу.');name=String(name??'').trim();if(!name||name.length>120)throw new Error('Албаны нэрийг 120 тэмдэгтэд багтаана уу.');return this.rpc('report_create_department',{payload:{name,template_key:templateKey}});}
+    async createDepartment(name,templateKey) {this.ensure('reports.manage');if(!Object.hasOwn(global.MomoReportModel.types,templateKey)||name!==global.MomoReportModel.types[templateKey])throw new Error('Зөвхөн удирлагын болон маркетингийн тайлангийн төрөл үүсгэнэ.');return this.rpc('report_create_department',{payload:{name,template_key:templateKey}});}
     async setAssignment({department_id,user_id,can_edit=false,remove=false}) {this.ensure('reports.manage');return this.rpc('report_set_assignment',{payload:{department_id:uuid(department_id),user_id:uuid(user_id),can_edit:can_edit===true,remove:remove===true}});}
     async analyze(row) {
       this.ensure();if(!(this.can('reports.edit')||this.can('reports.manage'))||global.MomoReportModel.readOnly(row))throw friendly({code:'42501'});uuid(row?.id);if(!Number.isSafeInteger(row.version)||row.version<1)throw new Error('Тайлангийн хувилбар буруу.');

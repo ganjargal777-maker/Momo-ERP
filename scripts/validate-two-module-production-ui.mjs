@@ -11,7 +11,7 @@ const ROOT = resolve(import.meta.dirname, '..');
 const ORIGIN = 'https://erp.momoshop.mn';
 const REF = 'lxjkkqypiwnnrjmnpick';
 const PUBLIC_FILES = ['index.html', 'about.html', 'styles.css', 'app.js', 'auth.js', 'navigation-policy.js',
-  'core-service.js', 'core-ui.js', 'social-service.js', 'social.js', 'favicon.svg', 'runtime-config.js'];
+  'core-service.js', 'core-ui.js', 'settings-ui.js', 'social-service.js', 'social.js', 'report-model.js', 'report-service.js', 'report-ui.js', 'reports.css', 'boost-model.js', 'boost-service.js', 'boost-ui.js', 'boost.css', 'favicon.svg', 'runtime-config.js'];
 const sha256 = value => createHash('sha256').update(value).digest('hex');
 const git = (...args) => execFileSync('git', args, { cwd: ROOT, windowsHide: true, maxBuffer: 8 * 1024 * 1024 });
 function expect(condition, code) { if (!condition) throw Object.assign(new Error(code), { safeCode: code }); }
@@ -91,9 +91,14 @@ export async function runProductionUiChecks({ execute = false, expectedCommit,
     runInNewContext(bodies.get('navigation-policy.js').toString('utf8'), { window: policyWindow }, { timeout: 1000 });
     const policy = policyWindow.MomoNavigationPolicy.create({ mode: config.uiMode, can: () => true });
     expect(policy.initial('orders') === 'ai-inbox' && policy.allowed('ai-inbox') && policy.allowed('ai-assistant'), 'two_module_default_invalid');
-    expect(legacyViews.every(view => policy.comingSoon(view) && !policy.allowed(view)), 'legacy_navigation_not_suspended');
+    const suspendedViews = legacyViews.filter(view => !['reports','settings'].includes(view));
+    expect(suspendedViews.every(view => policy.comingSoon(view) && !policy.allowed(view)), 'legacy_navigation_not_suspended');
+    expect(policy.allowed('reports') && policy.initial('reports') === 'reports' && !policy.comingSoon('reports'), 'report_navigation_not_released');
+    expect(policy.allowed('settings') && policy.initial('settings') === 'settings' && !policy.comingSoon('settings'), 'owner_settings_not_released');
+    const employeePolicy = policyWindow.MomoNavigationPolicy.create({ mode: config.uiMode, can: code => ['users.read','reports.view','reports.edit'].includes(code) });
+    expect(employeePolicy.allowed('reports') && !employeePolicy.allowed('settings') && employeePolicy.initial('settings') === 'reports', 'employee_settings_route_not_denied');
     expect(policyWindow.MomoNavigationPolicy.create({ mode: config.uiMode, can: () => false }).initial() === null, 'navigation_grants_missing_permission');
-    check('two_active_modules_soon_routes_and_auth_controls_preserved', { suspendedViews: legacyViews.length });
+    check('released_report_owner_settings_routes_and_auth_controls', { suspendedViews: suspendedViews.length, employeeSettingsDenied: true });
 
     let transportCalls = 0;
     const serviceWindow = { __NEXERP_CONFIG__: config };
