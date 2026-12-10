@@ -48,9 +48,26 @@ public build allowlist болон `20261210090224_owner_settings_two_report_type
 
 Production rollout нь fresh consistent backup/restore, rollback болон remote
 permission preflight-ийн дараа хийгдэнэ. Бодит өгөгдөлтэй production acceptance
-mutation хийхгүй. Rollback үед тайлан/архивыг DROP хийхгүй, өмнөх immutable
-frontend deployment рүү буцаж шинэ өгөгдлийг хадгална. Migration rollback-ийг
-локал transaction-аар шалгасан. AI provider credential setup тусдаа pending.
+mutation хийхгүй. Rollback үед тайлан/архив болон шинэ Social/цалингийн
+өгөгдлийг хадгалж, өгөгдлийн санг буцаахгүй. Social ба нэгдсэн эрхийн шинэ
+migration хэрэгжсэний дараа анхны immutable CF frontend-ийг шууд сэргээхгүй:
+түүний ажилтны төлөв солих үйлдэл хориглосон `profiles.status` шууд UPDATE
+ашигладаг. Шалгасан CF22 compatibility frontend-ийн App дахь энэ нэг үйлдэл
+эзэмшигчийн хамгаалалттай `settings_update_employee` RPC ашиглана; бусад 21
+public файл болон runtime хэвээр байна. Буцаалтыг одоогийн backend migration,
+Owner хамгаалалт, өгөгдлийг хадгалсан frontend Git commit-оор хийнэ.
+[Буцаалтын заавар](PRODUCTION_ROLLBACK_RUNBOOK.md)-т artifact, manifest hash,
+Git script болон release commit-ийн хязгаарлалтыг заасан.
+
+[Social browser нотолгооны](evidence/social-browser.json) `rollbackCompatibility`
+хэсэгт шинэ тусгаарласан backend дээр хуучин UI-аар synthetic ажилтныг хааж,
+дахин идэвхжүүлсэн, найман Social/цалингийн бүртгэл болон Owner мөр өөрчлөгдөөгүй,
+эзэмшигч бус хэрэглэгч хориглогдсон локал PASS бүртгэгдсэн. Энэ нь production
+rollback хийсэн гэсэн үг биш.
+[Одоогийн Owner суурьтай backup/restore нотолгоо](evidence/social-current-owner-backup-validation.json)
+нь хоёр шинэ migration-ийг backup-аас сэргээсэн орчинд шалгасан; release-ээс
+хойш нэмэгдсэн өгөгдөл уг өмнөх backup-д байхгүй. Migration rollback-ийг локал
+transaction-аар шалгасан. AI provider credential setup тусдаа pending.
 Meta, Messenger, Render тохиргоог өөрчлөөгүй. Зэрэгцээ `main` дээр гарсан
 Boost commit `358a751`-ийг merge хийж хадгалсан; түүний дөрвөн asset, backend
 болон migration эх код `origin/main`-тай byte-аар ижил. Shared navigation,
