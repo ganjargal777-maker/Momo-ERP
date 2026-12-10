@@ -1,0 +1,71 @@
+{
+  "schemaVersion": 1,
+  "recordedOn": "2026-12-10",
+  "timezone": "Asia/Ulaanbaatar",
+  "scope": {
+    "application": "MOMO ERP",
+    "productionOrigin": "https://erp.momoshop.mn",
+    "supabaseProjectRef": "lxjkkqypiwnnrjmnpick",
+    "externalPageId": "390502957490832",
+    "credentialReference": "render:momoshop-messenger-bot:META_PAGE_ACCESS_TOKEN",
+    "otherApplicationCredentialsAllowed": false
+  },
+  "supersededEvidence": [
+    {
+      "path": "docs/evidence/boost-meta-readiness.json",
+      "status": "superseded_for_momo_decisions",
+      "reason": "Outside the clarified MOMO ERP scope; previous account inventory, permission and readiness conclusions and the resulting account-choice question are withdrawn from MOMO decisions.",
+      "originalFilePreserved": true,
+      "mustNotEstablishMomoBinding": true
+    }
+  ],
+  "momoCredentialReadiness": {
+    "existingMessengerCredentialReferenceVerified": true,
+    "localMessengerPageMatchesErpTarget": false,
+    "localMismatchedTokenUsedForMetaRequests": false,
+    "productionMetaAdsBindingPresent": false,
+    "productionMetaAdsTokenPresent": false,
+    "adsReadPermissionVerified": false,
+    "adAccountMembershipVerified": false,
+    "otherApplicationCredentialsUsedOrCopiedIntoMomo": false,
+    "status": "BLOCKED"
+  },
+  "deploymentAtDocumentationUpdate": {
+    "archiveMigration": "20261210081758",
+    "archiveMigrationProductionStatus": "PASS",
+    "publicAuthBackupRestoreAndRlsGates": "PASS",
+    "edgeFunction": "boost-dashboard",
+    "edgeVersion": 2,
+    "edgeVerifyJwt": true,
+    "edgeSourceSha256": "b93a92aaf5126205f9c9d610f5079b421761c93ff36a4d5dca1de0120b7308c9",
+    "provider": "momo_direct_meta_get",
+    "gitToVercelRouteAvailable": true,
+    "gitPushDryRun": "PASS",
+    "frontendCommitPush": "PENDING",
+    "frontendProductionDeployment": "PENDING",
+    "releaseBundleId": "boost-20261210T085645Z-aeae8c6d",
+    "existingProductionReportsAndPhase9Preserved": true
+  },
+  "validationReportedByReleaseOwner": {
+    "erpRegression": {
+      "pass": 410,
+      "fail": 0,
+      "skipped": 4
+    },
+    "additionalBoostNavigationUnit": {
+      "pass": 1
+    },
+    "momoOnlyReleaseBrowser": {
+      "pass": 13,
+      "metaProvider": "synthetic"
+    },
+    "build": {
+      "status": "PASS",
+      "publicFileCount": 20,
+      "logoIncluded": true
+    },
+    "liveMomoMetaAdsAcceptance": "NOT_VERIFIED"
+  },
+  "credentialsIncludedInThisFile": false,
+  "metaWritesPerformed": false
+}

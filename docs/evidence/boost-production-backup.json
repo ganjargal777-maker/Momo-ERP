@@ -1,0 +1,66 @@
+{
+  "status": "PASS",
+  "checkedAtUtc": "2026-12-10T08:13:28.904Z",
+  "startedAtUtc": "2026-12-10T08:11:39.336Z",
+  "projectRef": "lxjkkqypiwnnrjmnpick",
+  "backupCustody": "C:/Users/begii/.codex/backups/momo-erp/boost-release-20261210-160901-2910d6c07283",
+  "backupFilesOutsideGit": true,
+  "ownerOnlyAclVerified": true,
+  "productionWrites": 0,
+  "database": "isolated-local-postgresql17.6.1.166",
+  "authRestoreValidated": true,
+  "profileAuthIntegrityValidated": true,
+  "pendingMigrations": [
+    "20261210073016_boost_dashboard_archives.sql"
+  ],
+  "pendingMigrationsRollbackRehearsed": 1,
+  "pendingMigrationsApplied": 1,
+  "rollbackDatabaseRestored": true,
+  "backupHashes": {
+    "schema.sql": "296947d223542e5fc0e910bf2f2e07b415343b8d43943f6e40c7128e4f156930",
+    "public_data.sql": "e25a0a9af618abfa4eb77de4d571dc6574e7a95d88a5bcbec4c8db96c1901019",
+    "history_schema.sql": "ae56295c7e66a8b46ab50df6f00cf57f7866f2478a17fbe3910d9def39e836ab",
+    "history_data.sql": "132755aa21f5004eafb02e8471175444b87e55bb11b20478124d69e39fdd4187",
+    "auth_schema.sql": "aa58b6c4ae767b64d7041e174dba71f433711e87357eb167e75f8e0adc7a9b85",
+    "auth_data.sql": "9f8179c7ad8845dbb419ba213e57d75f31e61785e209cf8091d408c1385d4192"
+  },
+  "privateSchemaDataCustodyOnly": true,
+  "boostSpecificRls": {
+    "status": "PASS",
+    "database": "isolated PG17.6.1.166 restored production schema with synthetic actors only",
+    "pass": 8,
+    "fail": 0,
+    "checks": [
+      "migration rollback",
+      "own actor/Page/account persistence",
+      "restore isolates preference and preserves Meta Page state",
+      "forged ownership/org/Page denied",
+      "invalid identifiers denied",
+      "Page/profile revocation immediate",
+      "RLS enabled and SELECT INSERT DELETE only"
+    ]
+  },
+  "exportStartedAtUtc": "2026-12-10T08:09:18.528Z",
+  "exportCompletedAtUtc": "2026-12-10T08:11:10.940Z",
+  "backupFileHashes": {
+    "schema.sql": "296947d223542e5fc0e910bf2f2e07b415343b8d43943f6e40c7128e4f156930",
+    "public_data.sql": "e25a0a9af618abfa4eb77de4d571dc6574e7a95d88a5bcbec4c8db96c1901019",
+    "history_schema.sql": "ae56295c7e66a8b46ab50df6f00cf57f7866f2478a17fbe3910d9def39e836ab",
+    "history_data.sql": "132755aa21f5004eafb02e8471175444b87e55bb11b20478124d69e39fdd4187",
+    "auth_schema.sql": "aa58b6c4ae767b64d7041e174dba71f433711e87357eb167e75f8e0adc7a9b85",
+    "auth_data.sql": "9f8179c7ad8845dbb419ba213e57d75f31e61785e209cf8091d408c1385d4192",
+    "custom_private_data.sql": "f3da424b7eb1da3d72d6e9dc431c8073051bbb18f5e3496bda72025afa981b12"
+  },
+  "allSevenExportHashesRechecked": true,
+  "privateSchemaDataRestore": {
+    "status": "SKIPPED",
+    "reason": "Supplemental custom-private data is preserved and hashed in protected custody; existing validator restores public plus Auth and the additive boost migration does not change private schemas."
+  },
+  "productionGate": {
+    "backup": "PASS",
+    "publicAndAuthRestore": "PASS",
+    "onlyBoostMigrationRollback": "PASS",
+    "boostSpecificPg17Rls": "PASS",
+    "productionMutationPerformed": false
+  }
+}

@@ -1,0 +1,90 @@
+{
+  "checkedAtUtc": "2026-12-10T09:14:54.827Z",
+  "overallStatus": "PARTIAL_DEPLOYMENT",
+  "authorization": "User explicitly requested finish and deploy on 2026-12-10",
+  "projectRef": "lxjkkqypiwnnrjmnpick",
+  "backend": {
+    "archiveMigration": {
+      "status": "PASS",
+      "remoteVersion": "20261210081758",
+      "name": "boost_dashboard_archives",
+      "localSource": "20261210081758_boost_dashboard_archives.sql",
+      "originalPredeploySource": "20261210073016_boost_dashboard_archives.sql",
+      "sqlSha256": "2e7b1963fb22e4aa6f5d340a9fa56f5b1883bfe6e4a4759526b6cb0c72e0b4c9"
+    },
+    "edgeFunction": {
+      "status": "ACTIVE",
+      "name": "boost-dashboard",
+      "version": 3,
+      "verifyJwt": true,
+      "bundleSha256": "54b7abe18ffbe7cd31edecd03ea66b7cf69eb46724f1b994aa99487590cf12fc"
+    },
+    "verification": {
+      "rlsEnabled": true,
+      "policies": 3,
+      "authenticatedGrants": [
+        "SELECT",
+        "INSERT",
+        "DELETE"
+      ],
+      "authenticatedUpdate": false,
+      "anonymousSelect": false,
+      "archiveRows": 0,
+      "optionsStatus": 204,
+      "allowedOrigin": "https://erp.momoshop.mn",
+      "unauthenticatedPostStatus": 401,
+      "securityAdvisorNewWarnings": 0,
+      "authenticatedProviderAcceptance": "BLOCKED: MOMO advertising credentials/account binding not configured"
+    }
+  },
+  "frontend": {
+    "status": "READY_TO_PUSH",
+    "reason": "Git authenticated; existing MOMO main to Vercel production deployment confirmed",
+    "releaseDirectory": "C:/Users/begii/.codex/releases/boost-20261210T085645Z-aeae8c6d",
+    "releaseBrowserAcceptance": "PASS 13 checks",
+    "rollbackSnapshotReady": true,
+    "livePublicSiteBoostPresent": false
+  },
+  "meta": {
+    "scope": "MOMO ERP only",
+    "advertisingBindingConfigured": false,
+    "source": "MOMO registered Page and existing server-side credential reference only",
+    "credentialsFromOtherAppsUsed": false,
+    "credentialsMigrated": false,
+    "writes": 0,
+    "payments": 0,
+    "provider": "Direct MOMO Supabase Meta provider",
+    "scopeCorrection": "boost-momo-scope-correction.json"
+  },
+  "backupEvidence": "boost-production-backup.json",
+  "preserved": [
+    "Existing business rows and Auth users",
+    "Messenger/Phase9 deployments",
+    "Unrelated report/social working-tree changes",
+    "Current live frontend behavior until authorized release is deployed"
+  ],
+  "commit": null,
+  "push": false,
+  "scope": "MOMO ERP / erp.momoshop.mn only",
+  "validation": {
+    "cleanReleaseRegression": {
+      "pass": 411,
+      "fail": 0,
+      "skipped": 4
+    },
+    "additionalNavigation": {
+      "includedInCleanRegression": true,
+      "pass": 1
+    },
+    "localBrowser": {
+      "pass": 13,
+      "provider": "synthetic, actual local Auth/RLS"
+    },
+    "publicBuild": {
+      "status": "PASS",
+      "files": 20,
+      "assets": 1
+    }
+  },
+  "snapshotPhase": "pre-push, final public publication verification recorded after CI"
+}

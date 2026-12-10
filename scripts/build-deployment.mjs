@@ -6,7 +6,7 @@ import { buildRuntimeConfig } from './build-runtime-config.mjs';
 // dist/ is authored source and contains a legacy catalog export. Never publish
 // the whole directory: static cost/stock data cannot be protected by RLS.
 export const PUBLIC_FILES = Object.freeze(['index.html', 'about.html', 'styles.css', 'app.js', 'auth.js', 'navigation-policy.js',
-  'core-service.js', 'core-ui.js', 'social-service.js', 'social.js', 'report-model.js', 'report-service.js', 'report-ui.js', 'reports.css', 'employee-social-model.js', 'employee-social-service.js', 'employee-social-ui.js', 'employee-social.css', 'favicon.svg', 'runtime-config.js']);
+  'core-service.js', 'core-ui.js', 'social-service.js', 'social.js', 'report-model.js', 'report-service.js', 'report-ui.js', 'reports.css', 'employee-social-model.js', 'employee-social-service.js', 'employee-social-ui.js', 'employee-social.css', 'boost-model.js', 'boost-service.js', 'boost-ui.js', 'boost.css', 'favicon.svg', 'runtime-config.js']);
 export function buildDeployment({ rootDirectory = resolve(import.meta.dirname, '..'), env = process.env } = {}) {
   const root = resolve(rootDirectory), output = join(root, 'build');
   const runtime = buildRuntimeConfig({ rootDirectory: root, env });

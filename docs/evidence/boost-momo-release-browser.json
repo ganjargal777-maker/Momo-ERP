@@ -1,0 +1,68 @@
+{
+  "checkedAtUtc": "2026-12-10T09:13:03.721Z",
+  "scope": "synthetic-loopback-Auth-PostgREST-RLS-Chromium",
+  "status": "PASS",
+  "checks": [
+    {
+      "name": "all application migrations compile on a fresh isolated local database",
+      "status": "PASS"
+    },
+    {
+      "name": "Page names are authoritative ERP names and Meta metrics distinguish zero missing and error",
+      "status": "PASS"
+    },
+    {
+      "name": "poor performance filtering uses explicit currency thresholds and explains the reason",
+      "status": "PASS"
+    },
+    {
+      "name": "archive persists across reload and separates ERP user Page and ad account without Meta change",
+      "status": "PASS"
+    },
+    {
+      "name": "restore removes only the ERP archive preference and Meta status remains ACTIVE",
+      "status": "PASS"
+    },
+    {
+      "name": "Cancel and Escape discard improve drafts without local or remote writes",
+      "status": "PASS"
+    },
+    {
+      "name": "improve and stop create only local simulation records and never change source metrics or Meta status",
+      "status": "PASS"
+    },
+    {
+      "name": "test deletion offers Cancel and Delete with persistence after reload",
+      "status": "PASS"
+    },
+    {
+      "name": "mobile layout is contained and improve dialog remains usable",
+      "status": "PASS"
+    },
+    {
+      "name": "homepage dashboard includes Page and boost metrics using existing permissions",
+      "status": "PASS"
+    },
+    {
+      "name": "provider failure is visible as unavailable rather than fabricated zero metrics",
+      "status": "PASS"
+    },
+    {
+      "name": "revoked Page permission is rejected by gateway and archive RLS",
+      "status": "PASS"
+    },
+    {
+      "name": "no live Meta external side effects or JavaScript errors occurred",
+      "status": "PASS"
+    }
+  ],
+  "productionWrites": 0,
+  "liveMetaRequests": 0,
+  "metaWrites": 0,
+  "payments": 0,
+  "hostedProductionVerified": false,
+  "appliedMigrations": 21,
+  "providerReadCount": 11,
+  "browserErrors": [],
+  "cleanup": "PASS"
+}
