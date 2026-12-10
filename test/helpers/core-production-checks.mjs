@@ -443,8 +443,9 @@ export async function runCoreProductionChecks({ t, admin, actor, rpc, withRestor
       await admin.query("update public.profiles set status='disabled' where id=$1",[reader]);
       await assert.rejects(() => catalogStock(reader, [product.id]), { code: '42501' });
       await denied(()=>rpc(reader,'core_dashboard_summary',[]));
-      const unchanged=await actor(reader,c=>c.query("update public.profiles set status='active' where id=$1 returning id",[reader]));
-      assert.equal(unchanged.rowCount,0);
+      // Unified employee permissions revoke direct status-column UPDATE; a
+      // disabled actor must fail before attempting to change its own status.
+      await assert.rejects(()=>actor(reader,c=>c.query("update public.profiles set status='active' where id=$1 returning id",[reader])),{code:'42501'});
       assert.equal((await admin.query('select status from public.profiles where id=$1',[reader])).rows[0].status,'disabled');
       assert.equal((await actor(reader,c=>c.query('select id from public.orders'))).rowCount,0);
     });
