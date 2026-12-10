@@ -1,0 +1,222 @@
+{
+  "schemaVersion": 1,
+  "scope": "READ_ONLY_PRODUCTION_STATIC_FRONTEND",
+  "origin": "https://erp.momoshop.mn",
+  "expectedCommit": "cf79e1b74562d8297db2bd0350631e4bc4ab7835",
+  "reviewedTreeCommit": "cf79e1b74562d8297db2bd0350631e4bc4ab7835",
+  "startedAt": "2026-12-10T09:36:13.574Z",
+  "status": "PASS",
+  "checks": [
+    {
+      "name": "explicit_reviewed_source_available",
+      "status": "PASS",
+      "commit": "cf79e1b74562d8297db2bd0350631e4bc4ab7835",
+      "tree": "a523a482a1b9da90f98325b11f2f2ca0d4f585b1"
+    },
+    {
+      "name": "all_curated_static_files_match_merged_release",
+      "status": "PASS",
+      "files": 22,
+      "comparedGitBlobs": 21
+    },
+    {
+      "name": "runtime_public_fields_project_and_review_adapter",
+      "status": "PASS",
+      "projectRef": "lxjkkqypiwnnrjmnpick",
+      "uiMode": "ai-social",
+      "phase9Messaging": true,
+      "secretValuesReported": false
+    },
+    {
+      "name": "public_legal_identity_and_address_evidence",
+      "status": "PASS",
+      "publicAboutPath": "/about.html",
+      "runtimeLoadedByAbout": false
+    },
+    {
+      "name": "released_report_owner_settings_routes_and_auth_controls",
+      "status": "PASS",
+      "suspendedViews": 8,
+      "employeeSettingsDenied": true
+    },
+    {
+      "name": "downloaded_review_service_denies_messenger_comment_send",
+      "status": "PASS",
+      "localTransportCalls": 0,
+      "actualSends": 0
+    },
+    {
+      "name": "legacy_catalog_export_not_published",
+      "status": "PASS",
+      "statusCode": 404,
+      "responseBodyCaptured": false
+    }
+  ],
+  "files": [
+    {
+      "file": "index.html",
+      "status": "PASS",
+      "bytes": 34233,
+      "sha256": "d99574d4ac4629d075b8b4a64063f82c140a1bf2b199db204de010d574f9ba49",
+      "verification": "exact_git_blob"
+    },
+    {
+      "file": "about.html",
+      "status": "PASS",
+      "bytes": 2899,
+      "sha256": "53fcbd5192735690720b4d56a118f4b270ef3de5baad8224401ce20db29a6391",
+      "verification": "exact_git_blob"
+    },
+    {
+      "file": "styles.css",
+      "status": "PASS",
+      "bytes": 49592,
+      "sha256": "b2a1de9a0a16b9c4f3fae90896240a134ce2878deb0bb9c78afe24cf42cc8213",
+      "verification": "exact_git_blob"
+    },
+    {
+      "file": "app.js",
+      "status": "PASS",
+      "bytes": 49356,
+      "sha256": "35a12ed49d05f82a17247ae9a8ce068612bd62669899c8188ffb355c40af81bc",
+      "verification": "exact_git_blob"
+    },
+    {
+      "file": "auth.js",
+      "status": "PASS",
+      "bytes": 18114,
+      "sha256": "2527eb533da810e7861f9e4e12e9d33070843a553c0217f425539d4ab8992c5e",
+      "verification": "exact_git_blob"
+    },
+    {
+      "file": "navigation-policy.js",
+      "status": "PASS",
+      "bytes": 1380,
+      "sha256": "6e5ed50f461aa0d4ad07c51454c52cb9ec6b852e8010ef7e19bf9c62ff8a4e56",
+      "verification": "exact_git_blob"
+    },
+    {
+      "file": "core-service.js",
+      "status": "PASS",
+      "bytes": 20186,
+      "sha256": "d50df516c215ff2cc7af2000762466e8d6c1eb066f241e0b792857d9d074dc63",
+      "verification": "exact_git_blob"
+    },
+    {
+      "file": "core-ui.js",
+      "status": "PASS",
+      "bytes": 45429,
+      "sha256": "7795412d62f588bd484c7afb68c276d4071d1c922c09fc06ed8033bca39a36a6",
+      "verification": "exact_git_blob"
+    },
+    {
+      "file": "settings-ui.js",
+      "status": "PASS",
+      "bytes": 7052,
+      "sha256": "23ee94d2847433150a0f94e4a0a195d5ccb2813b9915aa093d00302f8eb706eb",
+      "verification": "exact_git_blob"
+    },
+    {
+      "file": "social-service.js",
+      "status": "PASS",
+      "bytes": 20454,
+      "sha256": "54e08b179da3f1934f607b6eda47b8120e36c0a00ce7693e6d0b0c686238078f",
+      "verification": "exact_git_blob"
+    },
+    {
+      "file": "social.js",
+      "status": "PASS",
+      "bytes": 44780,
+      "sha256": "72f168b99dd4324ff709bc42c403c9abbc8a7c657c34ee714f7bd3201a96ba98",
+      "verification": "exact_git_blob"
+    },
+    {
+      "file": "report-model.js",
+      "status": "PASS",
+      "bytes": 13763,
+      "sha256": "cf349ba9bd97ef901c88ec94e3c534aa17a12dea7ee3c2e31d288559c1ff62c0",
+      "verification": "exact_git_blob"
+    },
+    {
+      "file": "report-service.js",
+      "status": "PASS",
+      "bytes": 6560,
+      "sha256": "62430278200a4f9b7ddd106b09546d386d6615f6a6021f2aeeb7b8d72a266833",
+      "verification": "exact_git_blob"
+    },
+    {
+      "file": "report-ui.js",
+      "status": "PASS",
+      "bytes": 40464,
+      "sha256": "6675c9b6ad27f03fb38e18df62aac9b3bb93f6bc727b450e107831daf20335a6",
+      "verification": "exact_git_blob"
+    },
+    {
+      "file": "reports.css",
+      "status": "PASS",
+      "bytes": 17208,
+      "sha256": "0179466a82ea16c3a08d3c1e1221c74235a382979692bc194ad11fd22dcc9943",
+      "verification": "exact_git_blob"
+    },
+    {
+      "file": "boost-model.js",
+      "status": "PASS",
+      "bytes": 5115,
+      "sha256": "2d871f5942fe525b254f329eb90a2f63cddfb504230c9560f8e59d596f4eddf0",
+      "verification": "exact_git_blob"
+    },
+    {
+      "file": "boost-service.js",
+      "status": "PASS",
+      "bytes": 12554,
+      "sha256": "0856caf725112d0e1772caf0e1e799de7d667d270116c335bb61963c63494096",
+      "verification": "exact_git_blob"
+    },
+    {
+      "file": "boost-ui.js",
+      "status": "PASS",
+      "bytes": 21429,
+      "sha256": "141bd7cbce81bf33d347ecc966de177561a496aed2f639629fa31b9b01606f35",
+      "verification": "exact_git_blob"
+    },
+    {
+      "file": "boost.css",
+      "status": "PASS",
+      "bytes": 5426,
+      "sha256": "e6eed323784df96e6653c90a46318440d6af4b644f4c1b4bdb0286b2b6a846fa",
+      "verification": "exact_git_blob"
+    },
+    {
+      "file": "favicon.svg",
+      "status": "PASS",
+      "bytes": 235,
+      "sha256": "31bf070b405aebe78cd177949210f63e570518fb3cb400d6609769c9b29dc26e",
+      "verification": "exact_git_blob"
+    },
+    {
+      "file": "runtime-config.js",
+      "status": "PASS",
+      "bytes": 189,
+      "sha256": "c2b011a966232e3a944a42c58726e3dd45e8f2a8b8eee3660e222b74c8460f41",
+      "verification": "validated_public_runtime"
+    },
+    {
+      "file": "assets/momo-shop-logo.png",
+      "status": "PASS",
+      "bytes": 470101,
+      "sha256": "d511f7c5f5d1ae78af35b210ecc3c5130379426c3a9e76d1e0de91b5ea10c5a0",
+      "verification": "exact_git_blob"
+    }
+  ],
+  "networkRequests": 23,
+  "productionWrites": 0,
+  "databaseRequests": 0,
+  "authSessionWrites": 0,
+  "realMetaSends": 0,
+  "notes": [
+    "Static frontend acceptance only; no production login, business data, SQL, migration or flag mutation.",
+    "Policy and no-send checks execute only the downloaded, Git-hash-verified code in an isolated local VM.",
+    "Browser E2E and server-side JWT/RLS acceptance are separate evidence, not claimed by this script."
+  ],
+  "finishedAt": "2026-12-10T09:36:31.759Z"
+}

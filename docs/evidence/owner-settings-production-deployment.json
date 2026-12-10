@@ -1,0 +1,185 @@
+{
+  "checkedAtUtc": "2026-12-10T09:39:35.810Z",
+  "status": "PUBLISHED_AI_KEY_SETUP_PENDING",
+  "site": "https://erp.momoshop.mn/#reports",
+  "settings": "https://erp.momoshop.mn/#settings",
+  "deployedCommit": "cf79e1b74562d8297db2bd0350631e4bc4ab7835",
+  "mainPush": "PASS",
+  "productionDeployment": {
+    "githubId": 8436658774,
+    "vercelId": "BSjUjAh1jazdq8uoyHLNsbpUoEKQ",
+    "immutableUrl": "https://momo-e7mpua38x-momoshop1.vercel.app",
+    "status": "READY"
+  },
+  "preservedConcurrentMain": {
+    "commit": "358a751532fa8c26b87b4b134eced91d2b022bb3",
+    "boostAssetsBackendAndMigrationUnchanged": true
+  },
+  "databaseMigration": {
+    "name": "owner_settings_two_report_types",
+    "remoteVersion": "20261210092734",
+    "localFile": "20261210090224_owner_settings_two_report_types.sql",
+    "sha256": "333e4804564d76f87a7759810c93c28ae844a62480d01c539b11c60aaef1aff3",
+    "status": "PASS"
+  },
+  "productionReadVerification": {
+    "owners": 1,
+    "verifiedCurrentOwner": true,
+    "activeManagers": 3,
+    "managerViewEditGranted": true,
+    "managerProtectedAdministrationDenied": true,
+    "activeTypes": 2,
+    "editAssignments": 5,
+    "originalReports": 2,
+    "originalReportFingerprintBeforeAndAfter": "5e718634c9bdb41ba63167781e82c0da",
+    "originalRowsUnchanged": true,
+    "currentReportsAfterNormalUiRollover": 3,
+    "normalUiCreatedOneEmptyWeeklyReport": true,
+    "syntheticProductionRecords": 0,
+    "productionEditAcceptance": "SKIPPED; no dedicated production test user; real employee edits tested locally"
+  },
+  "productionBrowserObservation": {
+    "existingAuthenticatedOwner": true,
+    "settingsLoaded": true,
+    "userRoleControlsVisible": true,
+    "ownRoleAssignmentDisabled": true,
+    "types": [
+      "Удирлагын тайлан",
+      "Маркетингийн тайлан"
+    ],
+    "periods": [
+      "weekly",
+      "monthly",
+      "quarterly"
+    ],
+    "archive": true,
+    "slideshowControl": true,
+    "manualInputsOrRoleWritesPerformed": false,
+    "realProfileContactDetailsSavedToEvidence": false
+  },
+  "validation": {
+    "mergedSerialUnit": {
+      "command": "node --test --test-concurrency=1 test/*.test.mjs",
+      "pass": 425,
+      "fail": 0,
+      "skipped": 5
+    },
+    "initialMergedParallelUnit": {
+      "pass": 424,
+      "fail": 1,
+      "skipped": 5,
+      "resolved": "Mock Meta provider deadline under concurrent Docker load; full serial rerun passed without changing provider code"
+    },
+    "localReportBrowser": {
+      "pass": 14,
+      "fail": 0,
+      "realAuthRestDbChromium": true,
+      "mockedAiProvider": true,
+      "liveProviderRequests": 0
+    },
+    "ownerDatabase": {
+      "postgres17": {
+        "pass": 11,
+        "fail": 0
+      },
+      "postgres15": {
+        "pass": 11,
+        "fail": 0
+      }
+    },
+    "socialCoreRls": {
+      "pass": 75,
+      "fail": 0,
+      "existingSkipped": 1
+    },
+    "productionStatic": {
+      "status": "PASS",
+      "publicFiles": 22,
+      "exactGitBlobs": 21,
+      "publicRuntimeValidated": true,
+      "productionWrites": 0,
+      "report": "owner-settings-production-http.json"
+    },
+    "publicBuild": {
+      "status": "PASS",
+      "publicFiles": 21,
+      "logoAssets": 1,
+      "legacyCatalogPublished": false
+    },
+    "diffCheck": "PASS"
+  },
+  "backupRestore": {
+    "status": "PASS",
+    "evidence": "owner-settings-backup-preflight.json",
+    "singleSnapshotSourceTables": 95,
+    "restoredApplicationTables": 67,
+    "restoredAuthTables": 27,
+    "realAuthCombined": true,
+    "migrationAndArchiveRollback": "PASS",
+    "roleGlobalsIncluded": false,
+    "storageObjectsIncluded": false,
+    "providerConfigurationIncluded": false
+  },
+  "security": {
+    "before": {
+      "rls_enabled_no_policy": {
+        "count": 1,
+        "levels": [
+          "INFO"
+        ]
+      },
+      "authenticated_security_definer_function_executable": {
+        "count": 1,
+        "levels": [
+          "WARN"
+        ]
+      },
+      "auth_leaked_password_protection": {
+        "count": 1,
+        "levels": [
+          "WARN"
+        ]
+      }
+    },
+    "after": {
+      "rls_enabled_no_policy": {
+        "count": 1,
+        "levels": [
+          "INFO"
+        ]
+      },
+      "authenticated_security_definer_function_executable": {
+        "count": 1,
+        "levels": [
+          "WARN"
+        ]
+      },
+      "auth_leaked_password_protection": {
+        "count": 1,
+        "levels": [
+          "WARN"
+        ]
+      }
+    }
+  },
+  "rollback": {
+    "previousMain": "358a751532fa8c26b87b4b134eced91d2b022bb3",
+    "previousReadyDeploymentUrl": "https://momo-465u0nubv-momoshop1.vercel.app",
+    "preserveAllReportsAndArchives": true,
+    "noProductionRollbackPerformed": true
+  },
+  "untouched": [
+    "Meta configuration and real sending",
+    "Messenger deployment",
+    "Render configuration and services",
+    "existing production report inputs and archives",
+    "Boost assets/backend/migration from concurrent main"
+  ],
+  "remainingBlocker": {
+    "scope": "Live report AI analysis only",
+    "reason": "OPENAI_API_KEY not provisioned; user explicitly selected secure new key creation",
+    "nextStep": "Open the secure Platform picker, then wait for confirmed project/name selection and local destination approval",
+    "liveOpenAIRequests": 0
+  }
+}
+
