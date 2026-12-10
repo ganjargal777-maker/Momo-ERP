@@ -44,6 +44,8 @@ export async function runEmployeeSocialBrowserAcceptance({dockerBin,chromiumPath
     });
     const org=randomUUID(),foreignOrg=randomUUID(),password='Synthetic!'+randomBytes(12).toString('hex');secrets.push(password);
     await database.query('INSERT INTO public.organizations(id,name,slug) VALUES($1,$2,$3),($4,$5,$6)',[org,'SYNTHETIC Social acceptance','social-'+randomUUID(),foreignOrg,'SYNTHETIC foreign organization','other-'+randomUUID()]);
+    await database.query('SELECT momo_employee_private.seed_presets($1)',[org]);await database.query('SELECT momo_employee_private.seed_presets($1)',[foreignOrg]);
+    const presetIds=Object.fromEntries((await database.query('SELECT id,preset_key FROM public.roles WHERE organization_id=$1 AND preset_key IS NOT NULL',[org])).rows.map(row=>[row.preset_key,row.id]));
     const admin=createClient(stack.apiUrl,stack.serviceKey,{auth:{persistSession:false,autoRefreshToken:false}}),users={};
     await check('synthetic employees are active with zero ERP business roles',async()=>{
       for(const [key,department]of [['developer','Техник'],['employee','Маркетинг'],['finance','Санхүү'],['head','Маркетинг'],['otherhead','Борлуулалт'],['manager','Маркетинг'],['director','Удирдлага'],['other','Борлуулалт'],['foreign','Бусад']]){
@@ -52,8 +54,8 @@ export async function runEmployeeSocialBrowserAcceptance({dockerBin,chromiumPath
       }
       assert.equal(Number((await database.query('SELECT count(*) n FROM public.user_roles WHERE user_id=ANY($1::uuid[])',[Object.values(users)])).rows[0].n),0);
       // Explicit local fixture bootstrap of the technical administrator only.
-      await database.query("INSERT INTO momo_employee_private.memberships(user_id,organization_id,role_code,department_name,assigned_by) VALUES($1,$2,'developer','Техник',$1)",[users.developer,org]);
-      evidence.syntheticAccounts=Object.keys(users).length;evidence.fixtureBootstrap='one synthetic developer membership; all business roles assigned through actual Social UI';
+      await database.query('INSERT INTO public.user_roles(user_id,role_id,assigned_by) VALUES($1,$2,$1)',[users.developer,presetIds.developer]);
+      evidence.syntheticAccounts=Object.keys(users).length;evidence.fixtureBootstrap='system presets seeded in two new synthetic organizations; one Developer ERP preset bootstrap, all staff roles assigned through actual Settings UI';
     });
     const sdk=await readFile(join(root,'node_modules/@supabase/supabase-js/dist/umd/supabase.js'));
     browser=await chromium.launch({executablePath:chromiumPath,headless:true});
@@ -72,19 +74,33 @@ export async function runEmployeeSocialBrowserAcceptance({dockerBin,chromiumPath
       const page=await context.newPage();activePage=page;page.on('pageerror',error=>pageErrors.push(safe(error.message)));page.setDefaultTimeout(15000);
       await page.goto(origin+'/#employee-social');await page.locator('#login-form [name=email]').fill(`social-${key}@example.invalid`);await page.locator('#login-form [name=password]').fill(password);await page.locator('#login-form button[type=submit]').click();await ready(page);return page;
     };
-    const developer=await login('developer');
-    await check('role-less technical employee opens Social and bootstraps scoped business roles via UI',async()=>{
-      assert.equal(await developer.evaluate(()=>window.nexerpAuth.employeeAccess),true);assert.deepEqual(await developer.evaluate(()=>window.nexerpAuth.permissions),[]);
-      await tab(developer,'access');
-      for(const [key,role,department]of [['finance','finance','Санхүү'],['head','department_head','Маркетинг'],['otherhead','department_head','Борлуулалт'],['manager','manager','Маркетинг'],['director','director','Удирдлага']]){
-        const form=developer.locator('[data-es-form="access"]');await form.locator('[name=userId]').selectOption(users[key]);await form.locator('[name=role]').selectOption(role);await form.locator('[name=department]').fill(department);await submit(developer,'access');
-      }
-      const rows=(await database.query('SELECT role_code FROM momo_employee_private.memberships WHERE organization_id=$1',[org])).rows;assert.equal(rows.length,6);
-      await tab(developer,'payroll');assert.equal(await developer.locator('[data-es-form="payroll"]').count(),0);assert.equal(await developer.locator('.es-payslip').count(),0);
+    const settings=async page=>{await page.locator('[data-view="settings"]').click();await page.locator('#view-settings.active').waitFor();await page.locator('[data-settings-tab="users"]').click();};
+    const assign=async(page,user,roleId)=>{await settings(page);const select=page.locator('[data-assign-role="'+user+'"]');await select.selectOption(roleId);await page.waitForFunction(({user,roleId})=>{const select=document.querySelector('[data-assign-role="'+user+'"]');return select&&!select.disabled&&select.value===roleId;},{user,roleId});};
+    const openSocial=async page=>{await page.locator('[data-view="employee-social"]').click();await ready(page);};
+    const developer=await login('developer');let customReaderRole,otherPage;
+    await check('technical Developer uses one Settings role selector for all ERP and Social assignments',async()=>{
+      assert.equal(await developer.evaluate(()=>window.nexerpAuth.employeeAccess),true);assert.equal(await developer.evaluate(()=>window.nexerpAuth.can('users.manage')),true);assert.equal(await developer.evaluate(()=>window.nexerpAuth.can('social.payroll.prepare')),false);
+      for(const [key,preset]of [['finance','finance'],['head','department_head'],['otherhead','department_head'],['manager','manager'],['director','director']])await assign(developer,users[key],presetIds[preset]);
+      assert.equal(Number((await database.query('SELECT count(*) n FROM public.user_roles WHERE user_id=ANY($1::uuid[])',[Object.values(users)])).rows[0].n),6);
+      await openSocial(developer);await tab(developer,'access');assert.equal(await developer.locator('[data-es-form="access"]').count(),0);assert.equal(await developer.locator('a[href="#settings"]').count(),1);await tab(developer,'payroll');assert.equal(await developer.locator('[data-es-form="payroll"]').count(),0);
+    });
+    await check('Settings clones locked preset, persists granular scopes and renders module matrix',async()=>{
+      await settings(developer);await developer.locator('[data-settings-tab="roles"]').click();await developer.locator('[data-edit-role="'+presetIds.finance+'"]').click();await developer.locator('[data-sp-clone]').waitFor();assert.equal(await developer.locator('#role-form input[name=permissions]:not([disabled])').count(),0);await developer.locator('[data-sp-clone]').click();
+      await developer.locator('#role-form [name=name]').fill('SYNTHETIC Reader <b>safe</b>');await developer.locator('#role-form [name=description]').fill('SYNTHETIC <img src=x onerror="window.__settingsXss=true">');
+      const keep=new Set(['social.posts.read','social.posts.write','social.tasks.read','social.tasks.create','social.tasks.update','social.directory.read','social.events.read','social.events.write','social.leave.read','social.leave.request','social.attendance.read','social.payroll.read']);
+      for(const code of await developer.locator('#role-form input[name=permissions]:checked').evaluateAll(nodes=>nodes.map(node=>node.value)))if(!keep.has(code))await developer.locator('#role-form input[name=permissions][value="'+code+'"]').uncheck();
+      await developer.locator('[data-sp-scope="social.payroll.read"]').selectOption('organization');await developer.locator('[data-sp-scope="social.tasks.read"]').selectOption('department');assert.equal(await developer.locator('[data-sp-scope="social.tasks.update"]').inputValue(),'own');
+      await developer.locator('#role-modal .role-modal').evaluate(node=>node.scrollTop=0);await developer.screenshot({path:join(output,'settings-permissions-desktop.png')});await developer.setViewportSize({width:390,height:844});assert.ok(await developer.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2));await developer.locator('#role-modal .role-modal').evaluate(node=>node.scrollTop=0);await developer.screenshot({path:join(output,'settings-permissions-mobile.png')});await developer.setViewportSize({width:1440,height:1050});
+      await developer.locator('#role-form button[type=submit]').click();await developer.locator('#role-modal').waitFor({state:'hidden'});customReaderRole=(await database.query('SELECT id FROM public.roles WHERE organization_id=$1 AND name=$2',[org,'SYNTHETIC Reader <b>safe</b>'])).rows[0].id;
+      await developer.locator('[data-edit-role="'+customReaderRole+'"]').click();await developer.locator('[data-sp-scope="social.tasks.read"]').waitFor();assert.equal(await developer.locator('[data-sp-scope="social.tasks.read"]').inputValue(),'department');assert.equal(await developer.locator('[data-sp-scope="social.payroll.read"]').inputValue(),'organization');await developer.locator('#role-form [name=description]').fill('SYNTHETIC updated <script>window.__settingsXss=true</script>');await developer.locator('#role-form button[type=submit]').click();await developer.locator('#role-modal').waitFor({state:'hidden'});
+      assert.equal(await developer.locator('#role-grid img,#role-grid script').count(),0);assert.equal(await developer.evaluate(()=>Boolean(window.__settingsXss)),false);
+      const scopes=(await database.query('SELECT permission_code,scope FROM public.role_permission_scopes WHERE role_id=$1',[customReaderRole])).rows;assert.equal(scopes.find(row=>row.permission_code==='social.tasks.read').scope,'department');assert.equal(scopes.find(row=>row.permission_code==='social.tasks.update').scope,'own');
+      await developer.locator('#add-user').click();await developer.locator('#user-modal.open').waitFor();assert.equal(await developer.locator('#new-user-role').inputValue(),presetIds.operator);await developer.locator('#user-modal-cancel').click();
+      evidence.invitationSubmission='SKIPPED; create form/default role verified, no external invitation submitted';
     });
     const employee=await login('employee');
     await check('role-less employee reads directory and remains denied unrelated ERP modules',async()=>{
-      assert.equal(await employee.locator('.es-tabs button').count(),7);assert.equal(await employee.locator('[data-view="ai-inbox"]').isVisible(),false);assert.equal(await employee.locator('[data-view="reports"]').isVisible(),false);
+      assert.equal(await employee.locator('.es-tabs button').count(),7);assert.equal(await employee.locator('[data-view="ai-inbox"]').isVisible(),false);assert.equal(await employee.locator('[data-view="reports"]').isVisible(),false);assert.deepEqual(await employee.evaluate(()=>window.nexerpAuth.permissions),[]);
       await tab(employee,'directory');assert.equal(await employee.locator('.es-member').count(),8);assert.equal((await employee.locator('.es-body').textContent()).includes('SYNTHETIC foreign'),false);
       await employee.evaluate(()=>location.hash='#orders');await employee.waitForFunction(()=>location.hash==='#employee-social');assert.equal(await employee.locator('#view-orders.active').count(),0);
     });
@@ -122,18 +138,20 @@ export async function runEmployeeSocialBrowserAcceptance({dockerBin,chromiumPath
       let row=(await database.query('SELECT version,data FROM momo_employee_private.records WHERE id=$1',[payrollId])).rows[0];assert.equal(row.version,2);assert.equal(Number(row.data.net_amount),1250);
       await finance.locator(`form[data-es-status-kind="payroll"][data-es-id="${payrollId}"] button`).click();await ready(finance);row=(await database.query('SELECT version,data FROM momo_employee_private.records WHERE id=$1',[payrollId])).rows[0];assert.equal(row.version,3);assert.equal(row.data.status,'published');
       await employee.locator('[data-es-refresh]').click();await ready(employee);assert.equal(await employee.locator('.es-payslip').count(),1);assert.match(await employee.locator('.es-payslip').textContent(),/1[\s,]?250/);
-      const other=await login('other');await tab(other,'payroll');assert.equal(await other.locator('.es-payslip').count(),0);
-      await developer.locator('[data-es-refresh]').click();await ready(developer);assert.equal(await developer.locator('.es-payslip').count(),0);
+      otherPage=await login('other');await tab(otherPage,'payroll');assert.equal(await otherPage.locator('.es-payslip').count(),0);
+      await openSocial(developer);await tab(developer,'payroll');await developer.locator('[data-es-refresh]').click();await ready(developer);assert.equal(await developer.locator('.es-payslip').count(),0);
     });
     await check('own pending leave can be cancelled without approval rights',async()=>{
       await tab(employee,'attendance');const form=employee.locator('[data-es-form="leave"]');await form.locator('[name=starts_on]').fill('2026-12-23');await form.locator('[name=ends_on]').fill('2026-12-23');await form.locator('[name=reason]').fill('SYNTHETIC cancellable request');await submit(employee,'leave');await employee.locator('[data-es-status-kind="leave"] button[value=cancelled]').click();await ready(employee);assert.equal(Number((await database.query("SELECT count(*) n FROM momo_employee_private.records WHERE organization_id=$1 AND kind='leave' AND data->>'status'='cancelled'",[org])).rows[0].n),1);
     });
-    await check('actual role revocation refresh hides Finance controls and erases private drafts',async()=>{
-      await finance.locator('[data-es-form="payroll"] [name=base_amount]').fill('98765');await tab(finance,'feed');await tab(developer,'access');
-      let form=developer.locator('[data-es-form="access"]');await form.locator('[name=userId]').selectOption(users.finance);await form.locator('[name=role]').selectOption('employee');await form.locator('[name=department]').fill('Санхүү');await submit(developer,'access');
-      await tab(finance,'payroll');assert.equal(await finance.locator('[data-es-form="payroll"]').count(),0);assert.equal(await finance.locator('.es-payslip').count(),0);
-      form=developer.locator('[data-es-form="access"]');await form.locator('[name=userId]').selectOption(users.finance);await form.locator('[name=role]').selectOption('finance');await form.locator('[name=department]').fill('Санхүү');await submit(developer,'access');
-      await tab(finance,'feed');await tab(finance,'payroll');assert.equal(await finance.locator('[data-es-form="payroll"] [name=base_amount]').inputValue(),'');
+    await check('Settings employee edit assigns custom role once; organization salary read stays read-only',async()=>{
+      await settings(developer);await developer.locator('[data-sp-edit-user="'+users.other+'"]').click();await developer.locator('#user-modal.open').waitFor();const form=developer.locator('#user-form');await form.locator('[name=lastName]').fill('SYNTHETIC');await form.locator('[name=firstName]').fill('<img src=x onerror="window.__settingsXss=true">');await form.locator('[name=phone]').fill('99112233');await form.locator('[name=role]').selectOption(customReaderRole);await form.locator('button[type=submit]').click();await developer.locator('#user-modal').waitFor({state:'hidden'});assert.equal(await developer.locator('#users-table img,#users-table script').count(),0);assert.equal(await developer.evaluate(()=>Boolean(window.__settingsXss)),false);
+      assert.equal((await database.query('SELECT role_id FROM public.user_roles WHERE user_id=$1',[users.other])).rows[0].role_id,customReaderRole);
+      await otherPage.reload();await ready(otherPage);await tab(otherPage,'payroll');assert.equal(await otherPage.locator('.es-payslip').count(),1);assert.equal(await otherPage.locator('[data-es-form="payroll"]').count(),0);assert.equal(await otherPage.locator('[data-es-status-kind="payroll"]').count(),0);
+      await tab(otherPage,'tasks');assert.equal(await otherPage.locator('.es-task').count(),1,'department read sees manager-assigned task');assert.equal(await otherPage.locator('[data-es-status-kind="task"]').count(),0,'own update does not expand with department read');assert.deepEqual(await otherPage.locator('[data-es-form="task"] [name=assignee_id] option').evaluateAll(nodes=>nodes.filter(node=>node.value).map(node=>node.value)),[users.other]);
+    });
+    await check('actual Settings role revocation hides Finance controls and erases private drafts',async()=>{
+      await finance.locator('[data-es-form="payroll"] [name=base_amount]').fill('98765');await tab(finance,'feed');await assign(developer,users.finance,presetIds.employee);await tab(finance,'payroll');assert.equal(await finance.locator('[data-es-form="payroll"]').count(),0);assert.equal(await finance.locator('.es-payslip').count(),0);await assign(developer,users.finance,presetIds.finance);await tab(finance,'feed');await tab(finance,'payroll');assert.equal(await finance.locator('[data-es-form="payroll"] [name=base_amount]').inputValue(),'');
     });
     await check('real full shell fits mobile and renders synthetic Social evidence',async()=>{
       await tab(employee,'feed');await employee.screenshot({path:join(output,'social-browser-desktop.png'),fullPage:true});await employee.setViewportSize({width:390,height:844});

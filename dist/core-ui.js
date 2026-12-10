@@ -424,7 +424,7 @@
     // User/role management remains backed by its existing RPCs. Escape stored
     // profile/role labels before HTML interpolation, including option labels.
     refreshRoleOptions = function () {
-      q('#new-user-role').innerHTML = roles.map(role => option(role.id, role.name)).join('');
+      q('#new-user-role').innerHTML = option('', 'Хандах эрх сонгох') + roles.map(role => option(role.id, role.name)).join('');
       q('#user-role-filter').innerHTML = option('', 'Бүх хандах эрх') + roles.map(role => option(role.name, role.name)).join('');
     };
     renderSettings = function () {
@@ -435,7 +435,7 @@
         return `<tr><td><strong>${h(user.lastName)} ${h(user.firstName)}</strong><small>${h(user.email)}</small></td><td>${h(user.phone)}</td><td>${h(user.department)}<small>${h(user.position)}</small></td><td>${manage && !own ? `<select data-safe-role="${h(user.id)}">${roles.map(role => option(role.id, role.name, role.id === user.roleId)).join('')}</select>` : h(user.role)}</td><td>${user.active ? 'Идэвхтэй' : 'Идэвхгүй'}</td><td>${manage && !own ? `<button data-safe-toggle="${h(user.id)}">Төлөв солих</button>` : ''}</td></tr>`;
       }).join('') || '<tr><td colspan="6">Хэрэглэгчийн мэдээлэл алга эсвэл уншигдаагүй.</td></tr>';
       set('#user-count', `${list.length} хэрэглэгч`);
-      q('#role-grid').innerHTML = roles.map(role => `<article class="role-card"><h3>${h(role.name)}</h3><p>${h(role.description)}</p><small>${h(role.permissions.length)} зөвшөөрөл</small>${manage && !role.locked ? `<button class="btn secondary" data-safe-edit-role="${h(role.id)}">Засах</button>` : ''}</article>`).join('');
+      q('#role-grid').innerHTML = roles.map(role => `<article class="role-card"><h3>${h(role.name)}</h3><p>${h(role.description)}</p><small>${h(role.permissions.length)} зөвшөөрөл</small>${manage ? `<button class="btn secondary" data-safe-edit-role="${h(role.id)}">${role.locked ? 'Харах, хуулах' : 'Засах'}</button>` : ''}</article>`).join('');
       document.querySelectorAll('[data-safe-role]').forEach(select => { select.onchange = async () => {
         const previous = users.find(user => user.id === select.dataset.safeRole)?.roleId; select.disabled = true;
         try { const { error } = await service.client.rpc('assign_user_role', { target_user_id: select.dataset.safeRole, target_role_id: select.value }); if (error) throw new Error('Хандах эрх хадгалагдсангүй.'); await loadUserManagementData(); showToast('Хандах эрх шинэчлэгдлээ.'); }
@@ -443,6 +443,7 @@
       }; });
       document.querySelectorAll('[data-safe-toggle]').forEach(button => { button.onclick = async () => { button.disabled = true; await toggleSupabaseUser(users.find(user => user.id === button.dataset.safeToggle)); button.disabled = false; }; });
       document.querySelectorAll('[data-safe-edit-role]').forEach(button => { button.onclick = () => openRoleModal(roles.find(role => role.id === button.dataset.safeEditRole)); });
+      window.MomoSettingsPermissions?.decorateUserRows();
     };
     refreshRoleOptions(); renderSettings();
     async function refresh() {

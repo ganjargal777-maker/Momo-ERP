@@ -5,7 +5,7 @@ const create=window.MomoNavigationPolicy.create;
 
 test('two-module release defaults to Inbox even with a bookmarked legacy module',()=>{
   const p=create({mode:'ai-social',can:()=>true});assert.equal(p.initial('orders'),'ai-inbox');assert.equal(p.initial('ai-assistant'),'ai-inbox');
-  for(const name of ['dashboard','leads','orders','delivery','products','warehouse','finance','customers','settings']){assert.equal(p.comingSoon(name),true);assert.equal(p.allowed(name),false);}
+  for(const name of ['dashboard','leads','orders','delivery','products','warehouse','finance','customers']){assert.equal(p.comingSoon(name),true);assert.equal(p.allowed(name),false);}
   assert.equal(p.comingSoon('reports'),false);assert.equal(p.allowed('reports'),true);assert.equal(p.initial('reports'),'reports');
   assert.equal(p.allowed('ai-assistant'),true);assert.equal(p.allowed('ai-inbox'),true);
 });
@@ -44,6 +44,17 @@ test('active employee Social route is isolated from every business permission',(
     assert.equal(create({mode,employee:'true',can:()=>true}).allowed('employee-social'),false);
   }
   assert.equal(create({mode:'ai-social',employee:true,can:code=>code==='social_inbox.read'}).initial(),'ai-inbox');
+});
+
+test('Settings is released for authorized employee administration without unpausing core modules',()=>{
+  for(const permission of ['users.read','users.manage','settings.manage']){
+    const policy=create({mode:'ai-social',employee:true,can:code=>code===permission});
+    assert.equal(policy.allowed('settings'),true);assert.equal(policy.comingSoon('settings'),false);
+    assert.equal(policy.initial('settings'),'settings');assert.equal(policy.allowed('finance'),false);
+    assert.equal(policy.allowed('orders'),false);
+  }
+  const ordinary=create({mode:'ai-social',employee:true,can:()=>false});
+  assert.equal(ordinary.allowed('settings'),false);assert.equal(ordinary.initial('settings'),'employee-social');
 });
 
 test('paused core modules perform zero CRUD initialization even for an all-permission actor',()=>{

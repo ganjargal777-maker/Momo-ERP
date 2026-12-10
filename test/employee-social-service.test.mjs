@@ -17,7 +17,7 @@ test('employee Social uses only bounded RPCs and validates mutations before tran
   assert.deepEqual(plain(f.calls),[{name:'employee_social_list',args:{kind:'post'}},{name:'employee_social_save',args:{kind:'task',payload:{title:'Synthetic self task',due_date:null,assignee_id:actor}}}]);
   await assert.rejects(f.service.list('__proto__'));
   await assert.rejects(f.service.save('post',{title:'x',body:'x',organization_id:org}));
-  await assert.rejects(f.service.assignRole({userId:actor,role:'director'}));
+  assert.equal(typeof f.service.assignRole,'undefined','Roles are managed only through unified Settings');
   assert.equal(f.calls.length,2);
 });
 test('payroll arithmetic is exact in cents and rejects invalid amounts or negative net',()=>{

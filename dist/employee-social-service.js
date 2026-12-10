@@ -16,7 +16,7 @@
     }
     async context() {
       const value=await this.rpc('employee_social_context');
-      if(value.actor?.id!==this.actorId||!Array.isArray(value.capabilities)||!Array.isArray(value.members)||!Array.isArray(value.roles))throw friendly({code:'invalid_response'});
+      if(value.actor?.id!==this.actorId||!Array.isArray(value.capabilities)||!Array.isArray(value.members)||!Array.isArray(value.roles)||!value.scopes||typeof value.scopes!=='object'||Array.isArray(value.scopes))throw friendly({code:'invalid_response'});
       return value;
     }
     async list(kind) {
@@ -24,11 +24,6 @@
       const value=await this.rpc('employee_social_list',{kind});if(!Array.isArray(value))throw friendly({code:'invalid_response'});return value;
     }
     async save(kind,payload) {this.ensure();return this.rpc('employee_social_save',{kind,payload:global.MomoEmployeeSocialModel.validate(kind,payload)});}
-    async assignRole({userId,role,department=''}) {
-      this.ensure();if(!['employee','finance','department_head','manager','director','developer'].includes(role)||typeof department!=='string'||department.trim().length>120)throw new Error('Эрх эсвэл албаны нэр буруу.');
-      const target=global.MomoEmployeeSocialModel.uuid(userId);if(target===this.actorId)throw new Error('Өөрийн эрхийг өөрчлөх боломжгүй.');
-      return this.rpc('employee_social_assign_role',{target_user_id:target,role_code:role,department_name:department.trim()});
-    }
   }
   global.MomoEmployeeSocialService=MomoEmployeeSocialService;
 })(window);
