@@ -1,7 +1,7 @@
 {
   "checkedDateLocal": "2026-12-11",
   "scope": "MOMO ERP / erp.momoshop.mn only",
-  "status": "AD_ACCOUNT_SELECTED_TOKEN_AND_PAGE_BINDING_PENDING",
+  "status": "MARKETING_ANALYTICS_USE_CASE_ADDED_TOKEN_AND_PAGE_BINDING_PENDING",
   "productionFrontend": {
     "status": "READY",
     "commit": "358a751532fa8c26b87b4b134eced91d2b022bb3",
@@ -14,11 +14,21 @@
   "productionBackend": {
     "projectRef": "lxjkkqypiwnnrjmnpick",
     "function": "boost-dashboard",
-    "version": 3,
+    "version": 4,
     "status": "ACTIVE",
     "verifyJwt": true,
-    "bundleSha256": "54b7abe18ffbe7cd31edecd03ea66b7cf69eb46724f1b994aa99487590cf12fc",
-    "advertisingBindingConfigured": false
+    "bundleSha256": "07dbc8afe9946b1c52e1142dc4ab50ab202d4d02cea2be310cd48abb99485333",
+    "advertisingBindingConfigured": false,
+    "sourceActivationConfigured": false,
+    "deploymentEvidence": "boost-provider-v4-deployment.json",
+    "deployedModuleReadback": { "status": "PASS", "files": 3 },
+    "httpChecks": { "optionsStatus": 204, "allowOrigin": "https://erp.momoshop.mn", "unauthenticatedPostStatus": 401 },
+    "nextCodeRollout": {
+      "targetVersion": 4,
+      "status": "DEPLOYED_VERIFIED_BINDING_INACTIVE",
+      "scope": "Backed-up Edge code rollout only; advertising binding remains inactive",
+      "activationRequires": ["verified MOMO USER or SYSTEM_USER ads_read token", "selected account API membership", "authorized ERP Page and creative/account identity"]
+    }
   },
   "existingMomoCredential": {
     "source": "Existing MOMO Messenger Render service memory; no token exported",
@@ -38,14 +48,35 @@
   },
   "browserAuthorization": {
     "status": "MOMO_APP_AND_AD_ACCOUNT_SELECTED_TOKEN_AND_PAGE_BINDING_PENDING",
-    "evidenceSource": "Root-agent read-only UI observations; no new browser or external calls by the evidence editor",
+    "evidenceSource": "Root-agent actual native Meta UI observations and explicitly authorized use-case Save; evidence editor made no browser or external calls",
     "nativeChrome": {
       "correctMomoDeveloperAdminAvailable": true,
       "appId": "1629471241698666",
       "appStatus": "Published",
+      "publishedStatePreservedAfterUseCaseSave": true,
       "developerUrlBusinessId": "594919316567529",
       "existingUseCase": "Messenger",
-      "advertisingPermissionVerified": false
+      "messengerUseCasePreserved": true,
+      "marketingAnalyticsUseCase": {
+        "addedOnLocal": "2026-12-11",
+        "title": "Measure ad performance data with Marketing API",
+        "enum": "MARKETING_API_ADS_ANALYTICS",
+        "saveCompletedByRoot": true,
+        "adsReadPermissionTableState": "READY FOR TESTING",
+        "tier": "Limited Marketing API Tier",
+        "defaultPermissionNamesAlsoListed": ["ads_management", "business_management"],
+        "tokenRequestWithThoseAdditionalScopesPerformed": false,
+        "permissionTableIsNotTokenScopeAcceptance": true
+      },
+      "advertisingPermissionVerified": false,
+      "newAdvertisingUserTokenIssued": false,
+      "existingExplorerInputClearedUiOnly": true,
+      "existingTokenRevoked": false,
+      "automationRecovery": {
+        "status": "BLOCKED_NATIVE_UI_HELPER",
+        "observation": "Native helper routes Chrome window state to Render and fails active request/cache; CUA kernel restarted without issuing a token",
+        "newTokenObtained": false
+      }
     },
     "inAppBrowser": {
       "canAccessVerifiedMomoApp": false,
@@ -71,14 +102,14 @@
       "otherChat": "Chat bot",
       "otherWork": "Existing MOMO Messenger Graph Explorer review",
       "concurrentWindowInputsAvoided": true,
-      "nextAction": "Root waits via wait_threads before further input to the shared native Chrome window"
+      "nextAction": "Coordinate any shared Chrome input and recover native helper routing before token acquisition; no concurrent window inputs"
     },
-    "reason": "User selected existing Team ZERO ad account in actual Meta UI; MOMO advertising token and authorized ERP creative Page/account binding still require API verification",
-    "required": "Use the existing MOMO app 1629471241698666, verify ads_read USER/SYSTEM_USER token, act_322535540444762 membership and exact authorized ERP Page identity before activating the server binding",
+    "reason": "Existing Team ZERO account selected and read-only Marketing API analytics use case saved to the existing Published MOMO app. No new advertising User token has been issued; native helper failure currently blocks token acquisition. API membership and authorized ERP creative Page/account binding remain unverified",
+    "required": "Recover or manually complete the authorized MOMO developer UI flow, obtain and verify an ads_read-only USER/SYSTEM_USER token for app 1629471241698666, verify act_322535540444762 membership and exact authorized ERP Page identity, then activate the server binding",
     "tokenDestination": "MOMO Supabase server secrets only; never chat, frontend or Git"
   },
   "preparedProviderChange": {
-    "status": "INTEGRATED_RELEASE_SOURCE_NOT_DEPLOYED",
+    "status": "DEPLOYED_V4_BINDING_INACTIVE_LIVE_META_ACCEPTANCE_BLOCKED",
     "bindingExpiryMode": "meta",
     "checks": [
       "issuing app",
@@ -106,9 +137,15 @@
     "metaAds": 0,
     "payments": 0,
     "messengerConfiguration": 0,
+    "marketingAnalyticsUseCasesAddedToExistingMomoAppByRoot": 1,
+    "adsManagementOrBusinessManagementTokenRequests": 0,
+    "newAdvertisingUserTokensIssued": 0,
+    "existingTokensRevoked": 0,
     "newProductionSecrets": 0,
+    "productionEdgeCodeDeploymentsByRoot": 1,
+    "advertisingBindingWrites": 0,
     "productionDatabase": 0,
-    "scope": "Release integration agent only; independent root-agent credential work is not claimed here"
+    "scope": "Root saved one authorized analytics use case to the existing MOMO app and deployed backed-up Edge code v4. No ad writes, payments, new token issuance/revocation, new secret storage or advertising binding writes"
   },
   "timezone": "Asia/Ulaanbaatar",
   "adAccountSelection": {
@@ -140,6 +177,7 @@
   },
   "releaseIntegration": {
     "branch": "codex/momo-boost-release-20261210",
+    "integratedReleaseCommit": "ee99b4bd2764ffb731783233de6f962f91333268",
     "fetchedMain": "d11cd03246b2e9cbf49f78e9096a1dc65c28b1aa",
     "mergeCommit": "3b316e0efc5a9a7b9bf8065ffa6c74cd4fdd8963",
     "providerCommit": "32d088f",
@@ -149,6 +187,7 @@
     "regression": "PASS",
     "mainPushPerformed": false,
     "productionDeploymentPerformed": false,
+    "productionDeploymentPerformedScope": "Historical release-integration-agent flag; subsequent root Edge v4 deployment is recorded in productionBackend and boost-provider-v4-deployment.json",
     "productionConfigurationPerformed": false,
     "targeted": {
       "status": "PASS",

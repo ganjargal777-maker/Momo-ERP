@@ -1,0 +1,61 @@
+{
+  "checkedDateLocal": "2026-12-11",
+  "timezone": "Asia/Ulaanbaatar",
+  "scope": "MOMO ERP / erp.momoshop.mn only; Edge code rollout with advertising binding inactive",
+  "evidenceSource": "Actual deployment, server readback and HTTP checks reported by root; documentation editor made no external calls",
+  "deployment": {
+    "projectRef": "lxjkkqypiwnnrjmnpick",
+    "function": "boost-dashboard",
+    "version": 4,
+    "status": "ACTIVE",
+    "verifyJwt": true,
+    "bundleSha256": "07dbc8afe9946b1c52e1142dc4ab50ab202d4d02cea2be310cd48abb99485333",
+    "moduleReadback": {
+      "status": "PASS",
+      "files": ["index.ts", "handler.mjs", "meta-provider.mjs"],
+      "allThreeMatchDeployedSource": true
+    }
+  },
+  "httpVerification": {
+    "options": { "status": 204, "accessControlAllowOrigin": "https://erp.momoshop.mn" },
+    "unauthenticatedPost": { "status": 401 },
+    "authorizedErpAndRealMetaAcceptance": "BLOCKED; not performed"
+  },
+  "rollbackBaseline": {
+    "previousVersion": 3,
+    "backupPath": "C:/Users/begii/.codex/backups/momo-erp/boost-provider-v3-20261211-f52538a9/boost-dashboard-v3.json",
+    "backupSha256": "40ad376cc5878f9821bc64e6d07ff54b49aba6eef559438473999d09870a6091",
+    "modulesMatchGitCommit": "358a751532fa8c26b87b4b134eced91d2b022bb3",
+    "isolatedTests": { "pass": 79, "fail": 0, "skipped": 0 },
+    "productionRollbackPerformed": false
+  },
+  "activation": {
+    "sourceActivationConfigured": false,
+    "advertisingBindingConfigured": false,
+    "newAdvertisingUserTokenIssued": false,
+    "newProductionSecretWrites": 0,
+    "advertisingBindingWrites": 0,
+    "selectedAppId": "1629471241698666",
+    "selectedAdAccountId": "act_322535540444762",
+    "status": "BLOCKED",
+    "requires": ["verified MOMO ads_read USER or SYSTEM_USER token", "selected account API membership", "authorized ERP Page and creative/account identity"]
+  },
+  "authorizedMomoAppChange": {
+    "analyticsUseCasesAdded": 1,
+    "enum": "MARKETING_API_ADS_ANALYTICS",
+    "messengerUseCasePreserved": true,
+    "publishedStatePreserved": true,
+    "adsReadPermissionTableState": "READY FOR TESTING; Limited Marketing API Tier",
+    "permissionTableIsNotTokenScopeAcceptance": true
+  },
+  "mutations": {
+    "productionEdgeCodeDeployments": 1,
+    "metaAdWrites": 0,
+    "payments": 0,
+    "newAdvertisingUserTokensIssued": 0,
+    "existingTokensRevoked": 0,
+    "newProductionSecretWrites": 0,
+    "advertisingBindingWrites": 0
+  },
+  "gitIntegration": "Root commit/push/main integration pending review; this evidence edit performed no commit or push"
+}
