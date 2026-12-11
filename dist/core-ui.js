@@ -423,6 +423,9 @@
     q('#core-add-warehouse').hidden = !can('inventory.manage'); q('#core-adjust-inventory').hidden = !can('inventory.manage'); q('#core-add-finance').hidden = !can('finance.manage'); q('#add-product').hidden = !can('products.manage'); q('#open-lead').hidden = !can('leads.create');
     // User/role management remains backed by its existing RPCs. Escape stored
     // profile/role labels before HTML interpolation, including option labels.
+    // The unified Settings module owns server-scoped management capabilities,
+    // confirmation and stale-session guards in current releases.
+    if (!window.MomoSettingsPermissions) {
     refreshRoleOptions = function () {
       q('#new-user-role').innerHTML = option('', 'Хандах эрх сонгох') + roles.map(role => option(role.id, role.name)).join('');
       q('#user-role-filter').innerHTML = option('', 'Бүх хандах эрх') + roles.map(role => option(role.name, role.name)).join('');
@@ -446,6 +449,7 @@
       window.MomoSettingsPermissions?.decorateUserRows();
     };
     refreshRoleOptions(); renderSettings();
+    }
     async function refresh() {
       if (loading) return;
       loading = true; set('#core-data-status', 'Supabase мэдээллийг уншиж байна…'); q('#core-refresh').disabled = true;

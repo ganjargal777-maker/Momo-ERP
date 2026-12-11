@@ -78,34 +78,37 @@
   const inbox=new window.MomoSocialInboxSession({invoke:body=>service.invokeSocial(body),storage,storageKey:'momo-social-send-v1:'+auth.profile.organizationId+':'+auth.profile.id});
   let state={pages:[],teams:[],profiles:[],agents:[],conversations:[],saved:[],knowledge:[],flags:{}};
   let activeTab='inbox',activeThread=null,lastAiAnswer=null,selectedPageId=null,selectedResource='messenger',selectedStatus='',selectedTeamId='',selectedAgentId='';
-  let aiReady=false,aiBusy=false,aiSaveBusy=false;
+  let aiReady=false,aiBusy=false,aiSaveBusy=false,personalAiReady=false,aiServerStatus=null,aiThreadGeneration=0,aiThreads=[],aiPendingRequest=null;
+  const supportsPersonalAi=typeof service.aiChatStatus==='function';
+  let aiConversationMode=mockMode||!supportsPersonalAi?'erp':'general';
   const aiActorId=auth.profile.id,aiOrganizationId=auth.profile.organizationId;
   const aiContextCurrent=()=>window.nexerpAuth===auth&&auth.profile?.id===aiActorId&&auth.profile?.organizationId===aiOrganizationId;
-  const canUseAi=()=>aiReady&&aiContextCurrent()&&(mockMode||(auth.can('ai_assistant.use')&&state.flags?.momo_ai_ui===true));
+  const canUseAi=()=>aiContextCurrent()&&(personalAiReady||(aiReady&&(mockMode||(auth.can('ai_assistant.use')&&state.flags?.momo_ai_ui===true))));
   const canSaveAiContext=()=>aiContextCurrent()&&(mockMode||(auth.can('ai_assistant.use')&&auth.can('ai_suggestions.create')));
   const canSaveAi=()=>canUseAi()&&canSaveAiContext();
-  function syncAiControls(){const enabled=canUseAi()&&!aiBusy&&!aiSaveBusy;document.querySelector('#ai-form')?.querySelectorAll('input,button').forEach(element=>element.disabled=!enabled);const saveEnabled=enabled&&canSaveAi()&&Boolean(lastAiAnswer);for(const id of ['save-ai','save-ai-title']){const control=document.querySelector('#'+id);if(control)control.disabled=!saveEnabled;}}
+  function syncAiControls(){const enabled=canUseAi()&&!aiBusy&&!aiSaveBusy,maySend=enabled&&(aiConversationMode==='erp'||aiServerStatus?.llmConfigured===true);document.querySelector('#ai-form')?.querySelectorAll('input,textarea,button').forEach(element=>element.disabled=!maySend);const saveEnabled=enabled&&canSaveAi()&&Boolean(lastAiAnswer);for(const id of ['save-ai','save-ai-title']){const control=document.querySelector('#'+id);if(control)control.disabled=!saveEnabled;}for(const id of ['ai-new-thread','ai-refresh','ai-conversation-mode']){const control=document.querySelector('#'+id);if(control)control.disabled=!enabled;}document.querySelectorAll('[data-ai-thread]').forEach(button=>button.disabled=!enabled);}
   let inboxItems=[],inboxCapabilities=null,nextCursor=null,activeContextId=null,threadGeneration=0,inboxLoadGeneration=0,inboxStatus='';
   const filteredInboxPageSize=100,filteredInboxMaxPages=20;
   const canManage=auth.can('social_teams.manage')&&auth.can('pages.manage');
   const pane=()=>document.querySelector('#social-pane');
   const profileName=id=>{const profile=state.profiles.find(p=>p.id===id);return profile?([profile.last_name,profile.first_name].filter(Boolean).join(' ')||profile.email):'-';};
   const showError=error=>{if(error.code==='selection_changed')return;const message=(error.message||String(error))+(error.code?' ['+error.code+']':'')+(error.requestId?' · ID: '+error.requestId:'')+(error.retryAfter?' · '+error.retryAfter+' секундийн дараа шалгана уу.':'');window.showToast?window.showToast(message,'error'):alert(message);};
-  aiView.innerHTML='<div class="page-heading"><div><p class="eyebrow">MOMO AI</p><h1>Ажилтны туслах</h1><p>ERP-ийн баталгаатай мэдээлэлд тулгуурлана.</p></div><span class="integration-status pending" id="ai-mode">Ачаалж байна</span></div><div class="ai-workspace"><section class="panel ai-chat"><div class="ai-chat-head"><span class="ai-avatar">AI</span><div><strong>MOMO AI</strong><small>Баталгаатай source байхгүй бол зохиохгүй</small></div></div><div class="ai-chat-body" id="ai-log"></div><form class="ai-composer" id="ai-form"><input name="query" maxlength="500" placeholder="Барааны нэр эсвэл SKU" disabled><button class="icon-btn" disabled>➤</button></form></section><aside class="panel ai-side"><h3>Хадгалсан хариулт</h3><div id="saved-replies"><p>Хариулт алга.</p></div><label for="save-ai-title">Хадгалсан хариултын нэр</label><input id="save-ai-title" name="savedReplyTitle" maxlength="120" value="Бэлэн хариулт" disabled><button id="save-ai" disabled>Сүүлийн хариултыг хадгалах</button></aside></div>';
+  aiView.innerHTML='<div class="page-heading"><div><p class="eyebrow">MOMO AI</p><h1>AI туслах</h1><p>Таны хувийн чат. Бусад ажилтан таны түүхийг харахгүй.</p></div><span class="integration-status pending" id="ai-mode">Ачаалж байна</span></div><div class="ai-workspace"><section class="panel ai-chat"><div class="ai-chat-head"><span class="ai-avatar">AI</span><div><strong>MOMO AI</strong><small>Ерөнхий чат ERP-ийн нууц өгөгдлийг уншихгүй</small></div></div><label class="ai-mode-select">Горим<select id="ai-conversation-mode"><option value="general">Хувийн AI чат</option value="erp">ERP барааны баталгаатай хайлт</option></select></label><div class="ai-chat-body" id="ai-log" role="log" aria-live="polite"></div><p id="ai-progress" role="status"></p><form class="ai-composer" id="ai-form"><textarea name="query" maxlength="4000" placeholder="Асуултаа бичээрэй…" aria-label="AI туслахын асуулт" disabled></textarea><button class="icon-btn" aria-label="Асуулт илгээх" disabled>➤</button></form></section><aside class="panel ai-side"><button id="ai-new-thread">Шинэ чат</button><button id="ai-refresh">Түүх шинэчлэх</button><h3>Миний чатууд</h3><div id="ai-threads"></div><h3>Хадгалсан хариулт</h3><div id="saved-replies"><p>Хариулт алга.</p></div><label for="save-ai-title">Хадгалсан хариултын нэр</label><input id="save-ai-title" name="savedReplyTitle" maxlength="120" value="Бэлэн хариулт" disabled><button id="save-ai" disabled>Сүүлийн хариултыг хадгалах</button></aside></div>';
+  document.querySelector('#ai-conversation-mode').value=aiConversationMode;
   socialView.innerHTML='<div class="page-heading"><div><p class="eyebrow">MULTI-PAGE</p><h1>Чат шүүх</h1><p>Page, баг, ажилтан болон SLA хяналт.</p></div><span class="integration-status pending" id="social-mode">Page сонгоно уу</span></div><div class="social-ops-tabs"><button class="active" data-tab="inbox">Inbox</button><button data-tab="pages">Page</button><button data-tab="teams">Баг</button><button data-tab="analytics">Үзүүлэлт</button></div><div id="social-pane"></div>';
   async function reload(renderAfter=true,authorized=()=>true){
     if(!aiContextCurrent())return false;
     const actor=window.nexerpAuth,actorId=auth.profile.id,organizationId=auth.profile.organizationId;
     const current=()=>actor===auth&&aiContextCurrent()&&auth.profile.id===actorId&&auth.profile.organizationId===organizationId&&authorized();
     if(!current())return false;
-    aiReady=false;syncAiControls();
+    if(!personalAiReady)aiReady=false;syncAiControls();
     try{
       const loaded=await service.loadWorkspace();if(!current())return false;
       state=loaded;aiReady=true;
       if(selectedPageId&&!state.pages.some(p=>p.id===selectedPageId&&p.is_active)){selectedPageId=null;inbox.selectPage(null,selectedResource);inboxItems=[];inboxCapabilities=null;}
       if(!canUseAi())lastAiAnswer=null;
       syncAiControls();if(renderAfter)render();if(canUseAi())renderSavedReplies();return true;
-    }catch(error){if(!current())return false;aiReady=false;lastAiAnswer=null;syncAiControls();document.querySelector('#ai-mode').textContent='Өгөгдөл ачаалсангүй';throw error;}
+    }catch(error){if(!current())return false;if(!personalAiReady)aiReady=false;lastAiAnswer=null;syncAiControls();if(!personalAiReady)document.querySelector('#ai-mode').textContent='Өгөгдөл ачаалсангүй';throw error;}
   }
   const assignmentExternalId=id=>selectedResource==='comment'?'comment:'+id:id;
   function assignmentFor(id){return state.conversations.find(c=>c.page_id===selectedPageId&&c.external_conversation_id===assignmentExternalId(id));}
@@ -256,22 +259,41 @@ async function editTeam(team=null){const name=prompt('Багийн нэр',team?
 function aiMessage(role,text){const d=document.createElement('div');d.className=`ai-message ${role}`;d.textContent=text;document.querySelector('#ai-log').appendChild(d)}function renderSavedReplies(){const t=document.querySelector('#saved-replies');if(t)t.innerHTML=state.saved.length?state.saved.map(r=>`<article><b>${esc(r.title||'Хадгалсан хариулт')}</b><p>${esc(r.content||r.answer)}</p></article>`).join(''):'<p>Хариулт алга.</p>'}
 function verifiedPrice(product){for(const value of[product.discount_price,product.sale_price]){if(typeof value==='number'&&Number.isFinite(value)&&value>=0)return value;if(typeof value==='string'&&/^(?:0|[1-9]\d*)(?:\.\d+)?$/u.test(value)){const parsed=Number(value);if(Number.isFinite(parsed))return parsed;}}return null;}
 function groundedProductAnswer(products){if(!products.length)return'Баталгаатай барааны мэдээлэл олдсонгүй. Үнэ, үлдэгдэл зохиож хариулахгүй.';return products.map(product=>{const price=verifiedPrice(product),name=product.name||'Нэр баталгаажаагүй',sku=product.sku?` (${product.sku})`:'';return`${name}${sku} — үнэ: ${price===null?'баталгаажаагүй':price.toLocaleString('mn-MN')+'₮'}, үлдэгдэл: ${Number.isSafeInteger(product.verifiedQuantity)&&product.verifiedQuantity>=0?product.verifiedQuantity+' ш':'баталгаажаагүй'}`;}).join('\n');}
+function displayAiMode(){document.querySelector('#ai-mode').textContent=aiConversationMode==='erp'?(mockMode?'MOCK · Grounded fixture':'ERP барааны хайлт · LLM биш'):(aiServerStatus?.llmConfigured?'Хувийн AI чат · ERP өгөгдөл уншихгүй':'AI сервер тохируулагдаагүй');const query=document.querySelector('#ai-form')?.querySelector('[name="query"]');if(query){query.placeholder=aiConversationMode==='erp'?'Барааны нэр эсвэл SKU':'Асуултаа бичээрэй…';query.maxLength=aiConversationMode==='erp'?500:4000;}syncAiControls();}
+function renderAiThreads(){const target=document.querySelector('#ai-threads');if(!target)return;target.innerHTML=aiThreads.length?aiThreads.map(t=>'<button type="button" data-ai-thread="'+esc(t.id)+'" class="'+(activeThread?.id===t.id?'active':'')+'">'+esc(t.title||'Шинэ чат')+'</button>').join(''):'<p>Хувийн чатны түүх алга.</p>';document.querySelectorAll('[data-ai-thread]').forEach(button=>button.onclick=async()=>{if(aiBusy||!canUseAi())return;const thread=aiThreads.find(t=>t.id===button.dataset.aiThread);if(!thread)return;activeThread=thread;aiPendingRequest=null;lastAiAnswer=null;try{await loadAiHistory();renderAiThreads();syncAiControls();}catch(error){if(aiContextCurrent())showError(error);}});}
+async function refreshAiThreads(){if(typeof service.listThreads!=='function'||!canUseAi())return;const generation=aiThreadGeneration,threads=await service.listThreads();if(!canUseAi()||generation!==aiThreadGeneration)return;aiThreads=threads;renderAiThreads();}
+async function loadAiHistory(){const selected=activeThread,generation=++aiThreadGeneration;if(!selected){document.querySelector('#ai-log').innerHTML='';return;}if(typeof service.listMessages!=='function')return;const messages=await service.listMessages(selected.id);if(!canUseAi()||generation!==aiThreadGeneration||activeThread?.id!==selected.id)return;document.querySelector('#ai-log').innerHTML='';lastAiAnswer=null;for(const message of messages){const content=message.origin==='legacy'?(message.role==='assistant'?'Өмнөх ERP хайлт · ':'Өмнөх асуулт · ')+message.content:message.content;aiMessage(message.role,content);if(message.role==='assistant')lastAiAnswer=message;}syncAiControls();}
+async function initializePersonalAi(){if(!supportsPersonalAi)return;try{const value=await service.aiChatStatus();if(!aiContextCurrent())return;aiServerStatus=value;personalAiReady=value.enabled===true&&value.generalChat===true;if(personalAiReady){aiReady=true;await refreshAiThreads();}}catch(error){if(aiContextCurrent()){aiServerStatus={llmConfigured:false};document.querySelector('#ai-progress').textContent='Хувийн AI чатны сервер хараахан бэлэн биш. ERP хайлтын горим тусдаа ажиллана.';}}if(aiContextCurrent())displayAiMode();}
+document.querySelector('#ai-new-thread').onclick=()=>{if(aiBusy||aiSaveBusy||!canUseAi())return;aiThreadGeneration++;activeThread=null;aiPendingRequest=null;lastAiAnswer=null;document.querySelector('#ai-log').innerHTML='';document.querySelector('#ai-progress').textContent='';renderAiThreads();syncAiControls();};
+document.querySelector('#ai-refresh').onclick=async()=>{if(aiBusy||!canUseAi())return;try{await loadAiHistory();await refreshAiThreads();}catch(error){if(aiContextCurrent())showError(error);}};
+document.querySelector('#ai-conversation-mode').onchange=event=>{if(aiBusy||aiSaveBusy)return;aiConversationMode=event.target.value==='erp'?'erp':'general';document.querySelector('#ai-new-thread').onclick();displayAiMode();};
 document.querySelector('#ai-form').onsubmit=async event=>{
-  event.preventDefault();
+  event.preventDefault();const form=event.currentTarget;
   if(aiBusy||aiSaveBusy)return;
   if(!canUseAi()){showError(new Error('AI туслах ашиглах эрх эсвэл тохиргоо идэвхгүй байна.'));return;}
-  const query=event.currentTarget.elements.query.value.trim();if(!query)return;
+  if(aiConversationMode==='general'&&aiServerStatus?.llmConfigured!==true){showError(new Error('Хувийн AI чат серверт тохируулагдаагүй байна.'));return;}
+  const query=form.elements.query.value.trim();if(!query||query.length>(aiConversationMode==='erp'?500:4000))return;
   aiBusy=true;lastAiAnswer=null;syncAiControls();
   try{
-    aiMessage('user',query);event.currentTarget.reset();
-    if(!activeThread){const created=await service.createThread(query.slice(0,80));if(!canUseAi())return;activeThread=created;}
-    await service.appendMessage(activeThread.id,'user',query);if(!canUseAi())return;
-    const products=await service.searchCatalog(query);if(!canUseAi())return;
-    const answer=groundedProductAnswer(products);
-    const saved=await service.appendMessage(activeThread.id,'assistant',answer,products.map(p=>({type:'product',id:p.id,sku:p.sku||null})));if(!canUseAi())return;
-    lastAiAnswer=saved;aiMessage('assistant',answer);
-  }catch(error){lastAiAnswer=null;if(canUseAi())aiMessage('assistant error',error.message);}
-  finally{aiBusy=false;if(!canUseAi())lastAiAnswer=null;syncAiControls();}
+    if(aiConversationMode==='general'){
+      document.querySelector('#ai-progress').textContent='Хариулт бэлтгэж байна…';
+      if(!activeThread){const created=await service.createThread(query.slice(0,80));if(!canUseAi())return;activeThread=created;}
+      if(!aiPendingRequest||aiPendingRequest.threadId!==activeThread.id||aiPendingRequest.prompt!==query)aiPendingRequest={threadId:activeThread.id,prompt:query,id:crypto.randomUUID()};
+      const selected=activeThread.id,result=await service.sendAiMessage(selected,query,aiPendingRequest.id);if(!canUseAi()||activeThread?.id!==selected)return;
+      if(result.message?.role!=='assistant'||result.mode!=='personal-ai')throw new Error('AI хариуны төлөв буруу байна.');
+      aiPendingRequest=null;form.reset();await loadAiHistory();await refreshAiThreads();
+    }else{
+      aiMessage('user',query);form.reset();
+      if(!activeThread){const created=await service.createThread(query.slice(0,80));if(!canUseAi())return;activeThread=created;}
+      await service.appendMessage(activeThread.id,'user',query);if(!canUseAi())return;
+      const products=await service.searchCatalog(query);if(!canUseAi())return;
+      const answer=groundedProductAnswer(products);
+      // Grounded search is a client-rendered verified lookup, not a provider-authored AI turn.
+      const saved={thread_id:activeThread.id,role:'assistant',content:answer,sources:products.map(p=>({type:'product',id:p.id,sku:p.sku||null}))};if(!canUseAi())return;
+      lastAiAnswer=saved;aiMessage('assistant',answer);
+    }
+  }catch(error){lastAiAnswer=null;if(canUseAi()){if(aiConversationMode==='general'){try{await loadAiHistory();}catch{}}aiMessage('assistant error',error.message);}}
+  finally{aiBusy=false;if(!canUseAi())lastAiAnswer=null;document.querySelector('#ai-progress').textContent='';syncAiControls();}
 };
 document.querySelector('#save-ai').onclick=async()=>{
   if(!canSaveAi()||aiBusy||aiSaveBusy||!lastAiAnswer){syncAiControls();return;}
@@ -295,12 +317,13 @@ document.querySelector('#save-ai').onclick=async()=>{
   window.addEventListener('pagehide',()=>{presenceStopped=true;if(presenceTimer)clearInterval(presenceTimer);presenceTimer=null;});
   window.addEventListener('pageshow',()=>{presenceStopped=false;const status=state.agents.find(agent=>agent.id===auth.profile.id)?.status||'offline';schedulePresence(status);if(status==='online')heartbeat(status);});
   async function boot(){
+    await initializePersonalAi();
     try{
       if(await reload(false)!==true||!aiContextCurrent())return;
       document.querySelector('#social-mode').textContent=mockMode?'MOCK · бодит холболт биш':'Page сонгоно уу';
-      document.querySelector('#ai-mode').textContent=mockMode?'MOCK fixture':canUseAi()?'Grounded ERP data · LLM биш':'Feature flag эсвэл эрх идэвхгүй';
+      displayAiMode();
       syncAiControls();render();renderSavedReplies();renderPresence();
-    }catch(error){aiReady=false;lastAiAnswer=null;syncAiControls();document.querySelector('#ai-mode').textContent='Өгөгдөл ачаалсангүй';document.querySelector('#social-mode').textContent='Schema/эрхийн алдаа';pane().innerHTML='<div class="panel social-disabled"><h2>Өгөгдөл ачаалсангүй</h2><p>'+esc(error.message)+'</p></div>';}
+    }catch(error){if(!personalAiReady)aiReady=false;lastAiAnswer=null;syncAiControls();if(!personalAiReady)document.querySelector('#ai-mode').textContent='Өгөгдөл ачаалсангүй';document.querySelector('#social-mode').textContent='Schema/эрхийн алдаа';pane().innerHTML='<div class="panel social-disabled"><h2>Өгөгдөл ачаалсангүй</h2><p>'+esc(error.message)+'</p></div>';}
   }
   boot();window.lucide?.createIcons();
 })();

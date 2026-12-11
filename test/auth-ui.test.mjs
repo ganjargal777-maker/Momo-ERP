@@ -43,7 +43,7 @@ function fixture(options = {}) {
   };
   const session = () => options.session === undefined ? null : options.session;
   const client = {
-    async rpc(name) { calls.rpc.push(name); return options.ownerProof ? options.ownerProof() : { data: options.settingsOwner === true }; },
+    async rpc(name) { calls.rpc.push(name); if(name==='settings_access_context')return options.managementProof??{data:null,error:{code:'PGRST202'}}; if(name==='employee_ai_chat_context')return options.chatProof??{data:null,error:{code:'PGRST202'}}; return options.ownerProof ? options.ownerProof() : { data: options.settingsOwner === true }; },
     from(table) { const query = {
       select() { return query; }, eq() { return query; }, single() { return resultFor(table); }, maybeSingle() { return resultFor(table); },
       then(yes, no) { return resultFor(table).then(yes, no); },
@@ -87,7 +87,7 @@ test('protected settings and report administration require server owner proof ev
     assert.equal(f.window.nexerpAuth.settingsOwner, settingsOwner);
     assert.equal(f.window.nexerpAuth.can('reports.edit'), true);
     for (const code of ['users.manage', 'settings.manage', 'reports.manage']) assert.equal(f.window.nexerpAuth.can(code), settingsOwner);
-    assert.deepEqual(f.calls.rpc, ['is_settings_owner']);
+    assert.deepEqual(f.calls.rpc, ['is_settings_owner','settings_access_context','employee_ai_chat_context']);
   }
 });
 
@@ -266,4 +266,31 @@ test('authenticated function transport retains structured safe errors and does n
   await assert.rejects(f.window.nexerpAuth.invokeAuthenticated('invite-user', {}), /Synthetic denied \(ID: fixture-request-1\)/);
   assert.equal(f.calls.fetch[0][1].redirect, 'error');
   assert.equal(f.calls.fetch[0][1].headers.Authorization, `Bearer ${SESSION.access_token}`);
+});
+
+
+test('bound delegated manager proof exposes account settings without owner or finance administration', async()=>{
+ const f=fixture({session:SESSION,permissions:['orders.read','users.manage','settings.manage','reports.manage'],managementProof:{data:{actor_id:SESSION.user.id,organization_id:'fixture-org',can_manage:true,can_invite:true,is_admin:false}}});await flush();
+ assert.equal(f.window.nexerpAuth.settingsAccess,true);assert.equal(f.window.nexerpAuth.settingsOwner,false);assert.equal(f.window.nexerpAuth.settingsCapabilities.can_invite,true);
+ for(const p of ['users.manage','settings.manage','reports.manage'])assert.equal(f.window.nexerpAuth.can(p),false);
+});
+test('bound administrator proof preserves only account administration; reports stay owner-protected',async()=>{
+ const f=fixture({session:SESSION,permissions:['users.manage','settings.manage','reports.manage'],managementProof:{data:{actor_id:SESSION.user.id,organization_id:'fixture-org',can_manage:true,is_admin:true}}});await flush();
+ assert.equal(f.window.nexerpAuth.can('users.manage'),true);assert.equal(f.window.nexerpAuth.can('settings.manage'),true);assert.equal(f.window.nexerpAuth.can('reports.manage'),false);assert.equal(f.window.nexerpAuth.settingsOwner,false);
+});
+test('management proofs with foreign identity, foreign organization or truthy strings fail closed',async()=>{
+ for(const proof of [{actor_id:'foreign',organization_id:'fixture-org',can_manage:true,is_admin:true},{actor_id:SESSION.user.id,organization_id:'foreign',can_manage:true,is_admin:true},{actor_id:SESSION.user.id,organization_id:'fixture-org',can_manage:'true',is_admin:'true'}]){
+ const f=fixture({session:SESSION,permissions:['users.manage','settings.manage'],managementProof:{data:proof}});await flush();assert.equal(f.window.nexerpAuth.settingsAccess,false);assert.equal(f.window.nexerpAuth.can('users.manage'),false);}
+});
+test('active roleless employee gets personal AI only from own server proof',async()=>{
+ const f=fixture({session:SESSION,noRoles:true,chatProof:{data:{actor_id:SESSION.user.id,organization_id:'fixture-org',general_chat:true,enabled:true}}});await flush();
+ assert.equal(f.window.nexerpAuth.can('ai_assistant.use'),true);for(const code of ['ai_assistant.erp_read','products.read','finance.view','settings.manage'])assert.equal(f.window.nexerpAuth.can(code),false);assert.equal(f.window.nexerpAuth.settingsAccess,false);
+});
+test('reviewer and mismatched personal-chat proofs do not gain general employee AI',async()=>{
+ for(const options of [{roleName:'Meta App Reviewer'},{chatProof:{data:{actor_id:'foreign',organization_id:'fixture-org',general_chat:true}}},{chatProof:{data:{actor_id:SESSION.user.id,organization_id:'foreign',general_chat:true}}}]){
+ const f=fixture({session:SESSION,permissions:[],chatProof:{data:{actor_id:SESSION.user.id,organization_id:'fixture-org',general_chat:true}},...options});await flush();assert.equal(f.window.nexerpAuth.can('ai_assistant.use'),false);}
+});
+test('revoked delegated access clears already-open private application on authorization refresh',async()=>{
+ const f=fixture({session:SESSION,managementProof:{data:{actor_id:SESSION.user.id,organization_id:'fixture-org',can_manage:true}}});await flush();
+ f.options.managementProof={data:{actor_id:SESSION.user.id,organization_id:'fixture-org',can_manage:false}};await f.emitAuth('TOKEN_REFRESHED');await flush();assert.equal(f.calls.reload,1);
 });

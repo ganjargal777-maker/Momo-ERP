@@ -120,14 +120,19 @@
     if (organizationError || !organization) {
       forgetAuthorization(); showError('Байгууллагын мэдээлэл унших эрх олдсонгүй. Администраторт хандана уу.'); return;
     }
-    // The owner proof is issued by the server, never inferred from a role name.
-    // A failed proof removes only owner controls; ordinary ERP access remains.
-    let settingsOwner = false;
-    try {
-      const proof = await client.rpc('is_settings_owner');
-      settingsOwner = !proof.error && proof.data === true;
-    } catch { /* owner controls fail closed */ }
+    // Server-issued proofs keep role labels and client-edited JWT metadata out
+    // of management and general-chat authorization. Missing RPCs fail closed.
+    const proof = async name => { try { const result = await client.rpc(name); return result?.error ? null : result?.data; } catch { return null; } };
+    const [ownerProof, managementProof, chatProof] = await Promise.all([
+      proof('is_settings_owner'), proof('settings_access_context'), proof('employee_ai_chat_context')
+    ]);
     if (!current()) return;
+    const settingsOwner = ownerProof === true;
+    const bound = value => Boolean(value && typeof value === 'object' && !Array.isArray(value) &&
+      value.actor_id === session.user.id && value.organization_id === profile.organization_id);
+    const settingsCapabilities = Object.fromEntries(['can_manage','can_invite','can_manage_roles','can_grant_admin','can_revoke_access','can_delete_accounts','is_admin'].map(key => [key, bound(managementProof) && managementProof[key] === true]));
+    const employeeAccess = !assignments.some(assignment => assignment.roles?.name === 'Meta App Reviewer');
+    const generalChat = employeeAccess && bound(chatProof) && chatProof.general_chat === true;
     const authenticatedProfile = {
       id: session.user.id, organizationId: profile.organization_id,
       organizationName: organization?.name || 'Momo ERP', firstName: profile.first_name?.trim() || '',
@@ -136,12 +141,16 @@
     };
     const permissions = [...new Set(assignments.flatMap(assignment =>
       (assignment.roles?.role_permissions || []).map(permission => permission.permission_code)
-    ))].filter(permission => settingsOwner || !['users.manage', 'settings.manage', 'reports.manage'].includes(permission));
-    const employeeAccess = !assignments.some(assignment => assignment.roles?.name === 'Meta App Reviewer');
+    ))].filter(permission => settingsOwner || !['users.manage', 'settings.manage', 'reports.manage'].includes(permission) ||
+      (settingsCapabilities.is_admin && ['users.manage','settings.manage'].includes(permission)));
+    if (generalChat && !permissions.includes('ai_assistant.use')) permissions.push('ai_assistant.use');
+    const settingsAccess = settingsCapabilities.can_manage || (settingsOwner && permissions.includes('settings.manage'));
     const previousAuthorization = window.nexerpAuth;
     if (appLoaded && previousAuthorization && (
       previousAuthorization.profile.organizationId !== authenticatedProfile.organizationId ||
       previousAuthorization.settingsOwner !== settingsOwner ||
+      previousAuthorization.settingsAccess !== settingsAccess ||
+      JSON.stringify(previousAuthorization.settingsCapabilities) !== JSON.stringify(settingsCapabilities) ||
       previousAuthorization.employeeAccess !== employeeAccess ||
       [...previousAuthorization.permissions].sort().join('\n') !== [...permissions].sort().join('\n')
     )) { forgetAuthorization(); return; }
@@ -154,6 +163,8 @@
       employeeAccess,
       permissions,
       settingsOwner,
+      settingsAccess,
+      settingsCapabilities: Object.freeze(settingsCapabilities),
       can: permission => permissions.includes(permission),
       invokeAuthenticated: async (functionName, body) => {
         if (!/^[a-z][a-z0-9-]{0,63}$/u.test(functionName ?? '')) throw new Error('Серверийн үйлдлийн нэр буруу.');
@@ -163,7 +174,7 @@
           throw new Error('Нэвтрэх хугацаа дууссан байна. Дахин нэвтэрнэ үү.');
         }
         const response = await fetch(`${config.url}/functions/v1/${functionName}`, {
-          method: 'POST', redirect: 'error', signal: AbortSignal.timeout(15000),
+          method: 'POST', redirect: 'error', signal: AbortSignal.timeout(functionName === 'employee-ai-chat' ? 35000 : 15000),
           headers: {
             'Content-Type': 'application/json',
             apikey: config.publishableKey,

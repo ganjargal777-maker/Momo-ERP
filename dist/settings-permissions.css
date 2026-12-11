@@ -4,3 +4,5 @@
 .sp-actions[hidden]{display:none}.sp-expand{margin-left:auto;border:0;background:transparent;color:var(--brand);font-size:9px;padding:4px;white-space:nowrap}.sp-paused{font-size:8px;color:#9a8454;margin-left:auto;white-space:nowrap}
 
 .sp-owner-only{display:inline-block;font-size:8px;color:#8e6c28;background:#fff5dc;border-radius:4px;padding:2px 5px;margin-left:4px}
+
+.sp-danger{color:#a32929}.sp-confirm{position:fixed;inset:0;z-index:1200;display:none;align-items:center;justify-content:center;padding:18px;background:rgba(13,25,28,.55)}.sp-confirm.open{display:flex}.sp-confirm .modal-card{width:min(480px,calc(100vw - 28px));padding:24px;background:#fff;border-radius:12px}.sp-confirm p{line-height:1.7;font-size:13px}.sp-confirm .modal-actions{padding:18px 0 0}.user-actions{flex-wrap:wrap;gap:5px}.sp-edit-employee{margin:0}

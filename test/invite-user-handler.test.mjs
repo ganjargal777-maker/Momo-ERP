@@ -48,8 +48,9 @@ function fixture(options = {}) {
         },
       },
       rpc: async (name, payload) => {
-        if (name === 'has_permission') { assert.equal(payload.required_permission, 'users.manage'); return { data: options.denied !== true, error: options.permissionError ? { message: secret } : null }; }
-        assert.equal(privileged, true); assert.equal(name, 'provision_invited_user'); provisions.push(payload);
+        if (name === 'settings_access_context') return { data: {actor_id:options.accessWrongUser?'foreign':'actor',organization_id:options.organization??'tenant',can_invite:options.denied!==true}, error:options.permissionError?{message:secret}:null };
+        if (name === 'authorize_employee_invitation') return { data: {authorized:!options.foreignRole&&!options.missingRole,actor_id:options.proofWrongUser?'foreign':'actor',organization_id:options.proofWrongOrg?'foreign':(options.organization??'tenant'),session_id:options.badSessionProof?'invalid':'00000000-0000-4000-8000-000000000099'},error:options.roleError?{code:'42501',message:secret}:null };
+        assert.equal(privileged, true); assert.equal(name, 'provision_delegated_invited_user'); provisions.push(payload);
         if (options.provisionThrow) throw new Error(secret + ' ' + jwt);
         if (Object.hasOwn(options, 'provisionResult')) return options.provisionResult;
         return { data: null, error: options.provisionError ? { code: 'P0001', message: secret } : null,
@@ -116,7 +117,7 @@ test('missing/bad/anonymous sessions, inactive profiles and missing permissions 
   }
 });
 test('role stays same-organization and lookup failures cannot bypass preconditions', async () => {
-  for (const [options, expected] of [[{ foreignRole: true }, 400], [{ missingRole: true }, 400], [{ roleError: true }, 500], [{ duplicateError: true }, 500]]) {
+  for (const [options, expected] of [[{ foreignRole: true }, 403], [{ missingRole: true }, 403], [{ roleError: true }, 403], [{ badSessionProof:true },403], [{ duplicateError: true }, 500]]) {
     const f = fixture(options), response = await f.submit(); assert.equal(response.status, expected); await f.safe(response); assert.deepEqual(f.invites, []);
   }
 });
@@ -224,4 +225,9 @@ test('Edge entrypoint pins SDK and delegates to the tested factory without loggi
   const source = await readFile(new URL('../supabase/functions/invite-user/index.ts', import.meta.url), 'utf8');
   assert.match(source, /npm:@supabase\/supabase-js@2\.112\.3/u); assert.match(source, /createInviteHandler/u);
   assert.ok(!source.includes('inviteError')); assert.ok(!source.includes('roleError'));
+});
+
+
+test('delegated invitation binds both authorization proofs to current actor/org before any admin client or email',async()=>{
+ for(const options of [{accessWrongUser:true},{proofWrongUser:true},{proofWrongOrg:true},{badSessionProof:true}]){const f=fixture(options),r=await f.submit();assert.equal(r.status,403);await f.safe(r);assert.deepEqual(f.invites,[]);assert.deepEqual(f.provisions,[]);assert.ok(f.clients.every(c=>!c.privileged));}
 });

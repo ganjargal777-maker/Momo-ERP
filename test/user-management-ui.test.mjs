@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 
 const source=readFileSync(new URL('../dist/app.js',import.meta.url),'utf8');
+const permissionsSource=readFileSync(new URL('../dist/settings-permissions.js',import.meta.url),'utf8');
 const loaderStart=source.indexOf('let userManagementLoadRevision=0;');
 const loaderEnd=source.indexOf('async function toggleSupabaseUser(',loaderStart);
 assert.ok(loaderStart>=0&&loaderEnd>loaderStart,'test exercises the actual application loader');
@@ -13,11 +14,11 @@ const submitEnd=source.indexOf("document.querySelector('#permission-select-all')
 assert.ok(submitStart>=0&&submitEnd>submitStart,'test exercises the actual invite form submit');
 const submitCode=source.slice(submitStart,submitEnd);
 const defer=()=>{let resolve,reject;const promise=new Promise((yes,no)=>{resolve=yes;reject=no;});return{promise,resolve,reject};};
-const fixtureResult=name=>({profiles:{data:[{id:'employee',email:'synthetic@example.invalid',first_name:name,status:'active'}]},roles:{data:[{id:'role',name:'Synthetic role',description:'Synthetic',role_permissions:[]}]},user_roles:{data:[{user_id:'employee',role_id:'role',roles:{name:'Synthetic role'}}]}});
+const fixtureResult=name=>({data:{can_manage:true,is_owner:true,can_invite:true,roles:[{id:'role',name:'Synthetic role',description:'Synthetic',permission_codes:[]}],employees:[{id:'employee',email:'synthetic@example.invalid',first_name:name,status:'active',role_id:'role',role_name:'Synthetic role',management:{can_edit:true,can_assign_role:true}}]}});
 function loaderFixture(){
   const plans=[],toasts=[],renders=[];let requests=0;
-  const client={from(table){const plan=plans[Math.floor(requests++/3)];assert.ok(plan,'only expected fixture requests are allowed');const query={select(){return query},order(){return query},then(yes,no){return plan.promise.then(result=>result[table]).then(yes,no)}};return query;}};
-  const window={nexerpAuth:{client,profile:{id:'actor-a',organizationId:'organization-a'},settingsOwner:true,can:code=>code==='settings.manage'}};
+  const client={rpc(name){assert.equal(name,'settings_role_context');const plan=plans[requests++];assert.ok(plan,'only expected fixture requests are allowed');return plan.promise;}};
+  const window={nexerpAuth:{client,employeeAccess:true,profile:{id:'actor-a',organizationId:'organization-a'},settingsOwner:true,can:code=>code==='settings.manage'}};
   const sandbox={window,showToast:(message,type)=>toasts.push({message,type}),refreshRoleOptions:()=>{},renderSettings:()=>renders.push(sandbox.state())};
   runInNewContext('let users=[],roles=[],usersBackedBySupabase=false;\n'+loaderCode+'\nthis.load=loadUserManagementData;this.state=()=>JSON.parse(JSON.stringify({users,roles,usersBackedBySupabase}));',sandbox);
   return{...sandbox,window,plans,toasts,renders};
@@ -52,10 +53,12 @@ test('mutating the captured actor organization also invalidates the response',as
 test('current refresh failure is visible and preserves the known snapshot without inventing a new user',async()=>{
   const f=loaderFixture(),first=defer(),failed=defer();f.plans.push(first,failed);
   const initial=f.load();first.resolve(fixtureResult('Known user'));assert.equal(await initial,true);
-  const next=f.load();failed.resolve({profiles:{data:null,error:{code:'42501',message:'private failure'}},roles:{data:[]},user_roles:{data:[]}});
+  const next=f.load();failed.resolve({data:null,error:{code:'08006',message:'private failure'}});
   assert.equal(await next,false);assert.equal(f.state().users[0].firstName,'Known user');assert.equal(f.renders.length,1);
   assert.equal(f.toasts.length,1);assert.equal(f.toasts[0].type,'error');assert.ok(!f.toasts[0].message.includes('private failure'));
 });
+
+test('authoritative management denial clears the previously scoped directory',async()=>{const f=loaderFixture(),first=defer(),denied=defer();f.plans.push(first,denied);const loaded=f.load();first.resolve(fixtureResult('Previously visible'));assert.equal(await loaded,true);const retry=f.load();denied.resolve({data:null,error:{code:'42501'}});assert.equal(await retry,false);assert.equal(f.state().users.length,0);assert.equal(f.state().roles.length,0);assert.equal(f.state().usersBackedBySupabase,false);});
 
 test('failure of a superseded load does not replace newer success with a stale error',async()=>{
   const f=loaderFixture(),old=defer(),fresh=defer();f.plans.push(old,fresh);const first=f.load(),second=f.load();
@@ -69,7 +72,7 @@ function inviteFixture({refresh=true}={}){
   const values={lastName:'Synthetic',firstName:'Staff',email:'synthetic@example.invalid',phone:'99000000',department:'Test',position:'Test',role:'role',startDate:'',active:'on'};
   const userForm={querySelector:()=>button,reset(){resets++;}};
   const window={nexerpAuth:{invokeAuthenticated:async(...args)=>{calls.push(args);return pending.promise;}}};
-  const sandbox={window,userForm,FormData:class{get(key){return values[key];}},showToast:(message,type)=>toasts.push({message,type}),closeUserModal:()=>{closes++;},loadUserManagementData:async()=>{loads++;return refresh;}};
+  const sandbox={window,userForm,settingsSnapshotCurrent:()=>true,settingsManagementContext:{can_invite:true},FormData:class{get(key){return values[key];}},showToast:(message,type)=>toasts.push({message,type}),closeUserModal:()=>{closes++;},loadUserManagementData:async()=>{loads++;return refresh;}};
   runInNewContext(submitCode,sandbox);
   return{window,userForm,button,pending,calls,toasts,replaceForm:()=>runInNewContext('userModalRevision++;',sandbox),state:()=>({resets,closes,loads})};
 }
@@ -96,41 +99,43 @@ test('an invitation completion cannot close a replacement form belonging to the 
 test('refreshing role catalogs preserves the employee draft role and directory filter',()=>{
   const role={value:'role-b',innerHTML:''},filter={value:'Finance',innerHTML:''};
   const code=source.slice(source.indexOf('function refreshRoleOptions()'),source.indexOf('let userManagementLoadRevision='));
-  const sandbox={window:{nexerpAuth:{settingsOwner:true,can:()=>true}},settingsHtml:String,roles:[{id:'role-a',name:'Operator'},{id:'role-b',name:'Finance'}],document:{querySelector:selector=>selector==='#new-user-role'?role:filter}};
+  const sandbox={settingsSnapshotCurrent:()=>true,window:{nexerpAuth:{settingsOwner:true,can:()=>true}},settingsHtml:String,roles:[{id:'role-a',name:'Operator'},{id:'role-b',name:'Finance'}],document:{querySelector:selector=>selector==='#new-user-role'?role:filter}};
   runInNewContext(code+';refreshRoleOptions();',sandbox);
   assert.match(role.innerHTML,/<option value="role-b" selected>/u);assert.match(filter.innerHTML,/<option value="Finance" selected>/u);
   role.value='removed';runInNewContext('refreshRoleOptions();',sandbox);assert.match(role.innerHTML,/<option value="" disabled selected>/u);
 });
 
 function directoryActionsFixture({refresh=false}={}){
-  const pending=defer(),calls=[],toasts=[],user={id:'employee',roleId:'previous',role:'Operator',active:true};
-  const select={dataset:{assignRole:'employee'},value:'next',disabled:false},button={dataset:{toggleUser:'employee'},disabled:false};
-  const window={nexerpAuth:{settingsOwner:true,can:()=>true,profile:{id:'owner'},client:{rpc:async(name,args)=>{calls.push({name,args});return pending.promise;}}}};
+  const pending=defer(),calls=[],toasts=[],user={id:'employee',email:'synthetic@example.invalid',roleId:'previous',role:'Operator',active:true,management:{can_assign_role:true,can_revoke_access:true}},listeners={};
+  const select={dataset:{assignRole:'employee'},value:'next',disabled:false,isConnected:true},button={dataset:{toggleUser:'employee'},disabled:false,isConnected:true};
+  const catalog={is_owner:true,can_manage:true,roles:[{id:'previous',name:'Operator'},{id:'next',name:'Finance'}],permissions:[],presets:[],employees:[user]};
+  const window={nexerpAuth:{employeeAccess:true,settingsOwner:true,can:()=>true,profile:{id:'owner'},client:{rpc:async(name,args)=>{if(name==='settings_role_context')return {data:catalog};calls.push({name,args});return pending.promise;}}}};
+  const document={addEventListener:(type,handler)=>listeners[type]=handler,querySelector:()=>null,querySelectorAll:selector=>selector==='[data-assign-role]'?[select]:[button],body:{appendChild(){queueMicrotask(()=>listeners.click({target:{closest:selector=>selector==='[data-sp-confirm-yes]'?{}:null}}));}},createElement:()=>({classList:{add(){},remove(){}},setAttribute(){},querySelector:()=>({focus(){}}),remove(){}})};
+  const sandbox={window,document,queueMicrotask,settingsEligible:context=>window.nexerpAuth===context&&context.settingsOwner===true,settingsSnapshotCurrent:()=>window.nexerpAuth.settingsOwner===true,users:[user],roles:catalog.roles,loadUserManagementData:async()=>typeof refresh==='function'?refresh():refresh,renderSettings(){},showToast:(message,type)=>toasts.push({message,type})};
+  runInNewContext(permissionsSource,sandbox);window.MomoSettingsPermissions.configure({getAuth:()=>window.nexerpAuth,getUsers:()=>[user],refresh:sandbox.loadUserManagementData,notify:(message,type)=>toasts.push({message,type})});
   const toggleCode=source.slice(source.indexOf('async function toggleSupabaseUser('),source.indexOf('const settingsHtml='));
   const actionsStart=source.indexOf("  document.querySelectorAll('[data-assign-role]')"),actionsEnd=source.indexOf("  document.querySelector('#role-grid')",actionsStart);
-  const sandbox={window,users:[user],roles:[{id:'next',name:'Finance'}],document:{querySelectorAll:selector=>selector==='[data-assign-role]'?[select]:[button]},loadUserManagementData:async()=>typeof refresh==='function'?refresh():refresh,renderSettings(){},showToast:(message,type)=>toasts.push({message,type})};
   runInNewContext(toggleCode+source.slice(actionsStart,actionsEnd),sandbox);
   return{window,user,select,button,pending,calls,toasts};
 }
-
 test('committed inline role assignment keeps its value, reports a stale list and releases the control',async()=>{
-  const f=directoryActionsFixture(),first=f.select.onchange();await f.select.onchange();assert.equal(f.calls.length,1);assert.equal(f.select.disabled,true);
+  const f=directoryActionsFixture(),first=f.select.onchange();await f.select.onchange();await new Promise(resolve=>setImmediate(resolve));assert.equal(f.calls.length,1);assert.equal(f.select.disabled,true);
   f.pending.resolve({error:null});await first;assert.equal(f.user.roleId,'next');assert.equal(f.select.value,'next');assert.equal(f.select.disabled,false);
-  assert.equal(f.toasts.length,1);assert.equal(f.toasts[0].type,'error');assert.match(f.toasts[0].message,/Хандах эрх хадгалагдсан\./u);assert.match(f.toasts[0].message,/Жагсаалтыг шинэчилж чадсангүй/u);
+  assert.equal(f.toasts.length,1);assert.equal(f.toasts[0].type,'error');assert.match(f.toasts[0].message,/Хандах эрх хадгалагдсан\./u);assert.match(f.toasts[0].message,/Жагсаалтыг дахин нээнэ үү/u);
 });
 
 test('a denied assignment restores its previous value, and a revoked Owner issues no RPC',async()=>{
-  const f=directoryActionsFixture(),first=f.select.onchange();f.pending.resolve({error:{code:'42501'}});await first;assert.equal(f.select.value,'previous');assert.equal(f.user.roleId,'previous');assert.equal(f.select.disabled,false);
+  const f=directoryActionsFixture(),first=f.select.onchange();await new Promise(resolve=>setImmediate(resolve));f.pending.resolve({error:{code:'42501'}});await first;assert.equal(f.select.value,'previous');assert.equal(f.user.roleId,'previous');assert.equal(f.select.disabled,false);
   const revoked=directoryActionsFixture();revoked.window.nexerpAuth.settingsOwner=false;await revoked.select.onchange();assert.equal(revoked.calls.length,0);
 });
 
 test('a role refresh completing after authorization replacement cannot show success or alter the old control',async()=>{
-  const refresh=defer(),f=directoryActionsFixture({refresh:()=>refresh.promise}),first=f.select.onchange();f.pending.resolve({error:null});await new Promise(resolve=>setImmediate(resolve));
+  const refresh=defer(),f=directoryActionsFixture({refresh:()=>refresh.promise}),first=f.select.onchange();await new Promise(resolve=>setImmediate(resolve));f.pending.resolve({error:null});await new Promise(resolve=>setImmediate(resolve));
   f.window.nexerpAuth={...f.window.nexerpAuth};refresh.resolve(true);await first;assert.deepEqual(f.toasts,[]);assert.equal(f.select.disabled,true);
 });
 
 test('committed status change retains its known state and reports a failed refresh without resubmission',async()=>{
-  const f=directoryActionsFixture(),first=f.button.onclick();await f.button.onclick();assert.equal(f.calls.length,1);f.pending.resolve({error:null});await first;
+  const f=directoryActionsFixture(),first=f.button.onclick();await f.button.onclick();await new Promise(resolve=>setImmediate(resolve));assert.equal(f.calls.length,1);f.pending.resolve({error:null});await first;
   assert.equal(f.calls[0].args.payload.status,'disabled');assert.equal(f.user.active,false);assert.equal(f.button.disabled,false);assert.equal(f.toasts[0].type,'error');assert.match(f.toasts[0].message,/Ажилтны төлөв хадгалагдсан\./u);
 });
 
