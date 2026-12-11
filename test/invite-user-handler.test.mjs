@@ -58,7 +58,7 @@ function fixture(options = {}) {
       },
     };
   };
-  const env = { SUPABASE_URL: 'http://localhost', SUPABASE_ANON_KEY: 'synthetic-public',
+  const env = { SUPABASE_URL: options.projectUrl ?? 'http://localhost', SUPABASE_ANON_KEY: 'synthetic-public',
     SUPABASE_SERVICE_ROLE_KEY: secret, ERP_INVITE_REDIRECT_URL: options.callback === undefined ? localSetup : options.callback };
   if (options.defaultCallback) delete env.ERP_INVITE_REDIRECT_URL;
   const handler = createInviteHandler({ createClient, env: name => env[name], logger: event => logs.push(event),
@@ -230,4 +230,17 @@ test('Edge entrypoint pins SDK and delegates to the tested factory without loggi
 
 test('delegated invitation binds both authorization proofs to current actor/org before any admin client or email',async()=>{
  for(const options of [{accessWrongUser:true},{proofWrongUser:true},{proofWrongOrg:true},{badSessionProof:true}]){const f=fixture(options),r=await f.submit();assert.equal(r.status,403);await f.safe(r);assert.deepEqual(f.invites,[]);assert.deepEqual(f.provisions,[]);assert.ok(f.clients.every(c=>!c.privileged));}
+});
+
+
+test('hosted sandbox invite uses its exact trusted callback and ignores body/Origin destination overrides',async()=>{
+ const callback='https://momo-erp-social-sandbox.onrender.com/?setup=1',origin='https://momo-erp-social-sandbox.onrender.com',projectUrl='https://mmvmvweitrhlgqtjadaz.supabase.co';
+ const f=fixture({callback,projectUrl});const preflight=await f.submit(undefined,{origin,method:'OPTIONS'});assert.equal(preflight.status,200);assert.equal(preflight.headers.get('access-control-allow-origin'),origin);
+ const response=await f.submit({...input,redirectTo:'https://erp.momoshop.mn/?setup=1',projectUrl:'https://lxjkkqypiwnnrjmnpick.supabase.co',SUPABASE_URL:'https://lxjkkqypiwnnrjmnpick.supabase.co'},{origin});assert.equal(response.status,200);await f.safe(response);assert.equal(f.invites[0].options.redirectTo,callback);
+});
+test('cross-project or missing sandbox callback is denied before SDK clients or invitation',async()=>{
+ const sandbox='https://mmvmvweitrhlgqtjadaz.supabase.co',callback='https://momo-erp-social-sandbox.onrender.com/?setup=1';
+ for(const options of [{projectUrl:sandbox,defaultCallback:true},{projectUrl:sandbox,callback:'https://erp.momoshop.mn/?setup=1'},{projectUrl:'https://lxjkkqypiwnnrjmnpick.supabase.co',callback},{projectUrl:'https://unknown.supabase.co',callback},{projectUrl:sandbox+'/',callback}]){
+  const f=fixture(options),response=await f.submit();assert.equal(response.status,500);assert.equal((await f.safe(response)).code,'invalid_invitation_callback');assert.deepEqual(f.clients,[]);assert.deepEqual(f.invites,[]);
+ }
 });

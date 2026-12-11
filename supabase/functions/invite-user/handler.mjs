@@ -63,7 +63,7 @@ export function createInviteHandler({ createClient, env = {}, logger = () => {},
         'Access-Control-Allow-Methods': 'POST, OPTIONS', 'Vary': 'Origin', 'X-Request-Id': requestId },
     });
     let redirectTo;
-    try { redirectTo = inviteRedirectUrl(get('ERP_INVITE_REDIRECT_URL')); origins.add(new URL(redirectTo).origin); }
+    try { redirectTo = inviteRedirectUrl(get('ERP_INVITE_REDIRECT_URL'), { projectUrl: get('SUPABASE_URL') }); origins.add(new URL(redirectTo).origin); }
     catch { return json(500, { error: 'Урилгын буцах хаягийн тохиргоо буруу байна.', code: 'invalid_invitation_callback' }); }
     if (!origins.has(origin)) return json(403, { error: 'Энэ origin-оос хүсэлт зөвшөөрөхгүй.', code: 'origin_forbidden' });
     if (request.method === 'OPTIONS') return json(200, { ok: true });
