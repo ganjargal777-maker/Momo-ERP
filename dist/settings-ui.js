@@ -4,7 +4,7 @@
   // module never starts paused inventory, orders, finance or other core modules.
   window.addEventListener('momo:core-ready', () => {
     const auth = window.nexerpAuth;
-    const allowed = () => window.nexerpAuth === auth && auth?.settingsOwner === true && auth.can('settings.manage');
+    const allowed = () => window.nexerpAuth === auth && auth?.employeeAccess === true && (auth.settingsAccess === true || (auth.settingsAccess === undefined && auth.settingsOwner === true && auth.can('settings.manage')));
     if (!allowed()) return;
     // The unified editor owns the escaped directory, editable staff forms and
     // permission scopes. Preserve the configured-owner boundary and report
@@ -14,7 +14,7 @@
         const explanation = document.createElement('p');
         explanation.id = 'settings-owner-unified-note';
         explanation.className = 'settings-owner-note';
-        explanation.textContent = 'Тохиргоог зөвхөн бүртгэлтэй эзэмшигч удирдана. Ажилтны дүр, зөвшөөрөл, мэдээллийн хүрээг эндээс тохируулна. Хариуцах тайланг Тайлан хэсгийн “Ажилтны тайлангийн хуваарилалт”-аас онооно.';
+        explanation.textContent = 'Таны серверээр баталгаажсан хүрээнд ажилтан, хандах эрхийг удирдана. Эрх олгох, цуцлах болон бүртгэл устгах үед сервер дахин шалгана. Хариуцах тайланг Тайлан хэсгийн “Ажилтны тайлангийн хуваарилалт”-аас онооно.';
         document.querySelector('#view-settings .settings-tabs').before(explanation);
       }
       loadUserManagementData();

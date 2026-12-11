@@ -72,6 +72,12 @@ async function app({feature=true,online=false,assignment=false,permissions=null,
       return{ok:true,data:structuredClone(data),meta:{mode:'mock',pageId:body.pageId,externalPageId:context.pageId}};
     }
   }
+  if(aiHooks.personalStatus){
+    Service.prototype.aiChatStatus=async()=>aiHooks.personalStatus();
+    Service.prototype.listThreads=async()=>aiHooks.listThreads?aiHooks.listThreads():[];
+    Service.prototype.listMessages=async id=>aiHooks.listMessages?aiHooks.listMessages(id):[];
+    Service.prototype.sendAiMessage=async(threadId,prompt,requestId)=>{aiCalls.push({operation:'personal',threadId,prompt,requestId});return aiHooks.sendAiMessage(threadId,prompt,requestId);};
+  }
   const window={__NEXERP_CONFIG__:{uiMode,phase9Messaging},sessionStorage:{getItem:key=>records.get(key)||null,setItem:(key,value)=>records.set(key,value)},addEventListener:(name,handler)=>{events[name]=handler;},showToast:message=>errors.push(message),nexerpAuth:{profile:{id:'u1',organizationId:'org1'},can:permission=>permissions===null||permissions.includes(permission)}};
   const sandbox={window,document,location:{hostname:hostname||(localMock?'localhost':'erp.example.invalid'),search:localMock?'?socialMock=1':''},URLSearchParams,crypto:{randomUUID:()=> '00000000-0000-4000-8000-'+String(++sequence).padStart(12,'0')},setTimeout,setInterval:(callback,ms)=>{const id=++timerSequence;intervals.set(id,{callback,ms});return id;},clearInterval:id=>intervals.delete(id),structuredClone,alert:message=>errors.push(message),prompt:()=>null,confirm:()=>false};
   runInNewContext(serviceScript,sandbox);
@@ -252,7 +258,7 @@ test('UI human edit invalidates approval, sends stable operation once, and polls
 test('feature-off UI does not fetch inbox and leaves grounded assistant shell intact',async()=>{
   const {document,calls}=await app({feature:false});
   assert.equal(calls.length,0);assert.match(document.querySelector('#social-pane').innerHTML,/Чат шүүх хэсгийг идэвхжүүлээгүй/);
-  assert.ok(document.querySelector('#ai-form'));assert.match(document.querySelector('#ai-mode').textContent,/Grounded ERP/);
+  assert.ok(document.querySelector('#ai-form'));assert.match(document.querySelector('#ai-mode').textContent,/ERP барааны хайлт/);
 });
 
 test('online presence heartbeats every minute and cleans up across pagehide/pageshow',async()=>{
@@ -380,7 +386,7 @@ test('AI composer refuses absent permission and disabled feature before any synt
     const {document,aiCalls,calls,errors}=await app(settings);
     await document.querySelector('#ai-form').onsubmit({preventDefault(){},currentTarget:{elements:{query:{value:'synthetic'}},reset(){throw new Error('must not enter form workflow');}}});
     assert.ok(errors.some(x=>/эрх эсвэл тохиргоо идэвхгүй/.test(x)));assert.equal(calls.length,0);assert.equal(aiCalls.length,0);
-    const controls=document.querySelector('#ai-form').querySelectorAll('input,button');
+    const controls=document.querySelector('#ai-form').querySelectorAll('input,textarea,button');
     assert.equal(controls.length,2);assert.ok(controls.every(control=>control.disabled));
   }
 });
@@ -400,7 +406,7 @@ test('production review UI never displays server mock fixtures or calls disconne
 
 const deferred=()=>{let resolve,reject;const promise=new Promise((yes,no)=>{resolve=yes;reject=no;});return{promise,resolve,reject};};
 const aiSubmit=(fixture,text)=>fixture.document.querySelector('#ai-form').onsubmit({preventDefault(){},currentTarget:{elements:{query:{value:text}},reset(){}}});
-const aiInputs=fixture=>{const controls=fixture.document.querySelector('#ai-form').querySelectorAll('input,button');assert.equal(controls.length,2,'Composer assertions must cover the real nested input and button');return controls;};
+const aiInputs=fixture=>{const controls=fixture.document.querySelector('#ai-form').querySelectorAll('input,textarea,button');assert.equal(controls.length,2,'Composer assertions must cover the real nested composer and button');return controls;};
 const aiSaveControls=fixture=>['save-ai-title','save-ai'].map(id=>{const control=fixture.document.querySelector('#'+id);assert.ok(control,'Visible saved-reply control must exist: '+id);return control;});
 
 test('AI composer stays disabled while workspace authorization is pending and after load failure',async()=>{
@@ -415,7 +421,7 @@ test('AI composer stays disabled while workspace authorization is pending and af
   assert.match(fixture.document.querySelector('#ai-mode').textContent,/ачаалсангүй/);
 });
 
-test('AI serializes concurrent submissions into one thread and one transcript pair',async()=>{
+test('grounded ERP lookup serializes concurrent submissions without forging server assistant history',async()=>{
   const created=deferred();const fixture=await app({aiHooks:{createThread:()=>created.promise}});
   const first=aiSubmit(fixture,'First synthetic query');await flush();
   const second=aiSubmit(fixture,'Concurrent synthetic query');await flush();
@@ -423,7 +429,7 @@ test('AI serializes concurrent submissions into one thread and one transcript pa
   assert.ok(aiSaveControls(fixture).every(control=>control.disabled));
   assert.equal(fixture.aiCalls.filter(call=>call.operation==='thread').length,1);
   created.resolve({id:'created-thread'});await Promise.all([first,second]);
-  assert.deepEqual(fixture.aiCalls.filter(call=>call.operation==='message').map(call=>[call.threadId,call.role]),[['created-thread','user'],['created-thread','assistant']]);
+  assert.deepEqual(fixture.aiCalls.filter(call=>call.operation==='message').map(call=>[call.threadId,call.role]),[['created-thread','user']]);
   assert.ok(aiInputs(fixture).every(input=>!input.disabled));assert.equal(fixture.document.querySelector('#save-ai').disabled,false);
   assert.ok(aiSaveControls(fixture).every(control=>!control.disabled));
 });
@@ -454,7 +460,7 @@ test('revoked AI grant during a pending failure cannot re-enable composer or sav
 test('confirmed workspace flags enable composer after a delayed real authorization result',async()=>{
   const waiting=deferred(),fixture=await app({workspaceLoad:()=>waiting.promise});assert.ok(aiInputs(fixture).every(input=>input.disabled));
   waiting.resolve();await flush();assert.ok(aiInputs(fixture).every(input=>!input.disabled));
-  await aiSubmit(fixture,'Authorized synthetic query');assert.equal(fixture.aiCalls.filter(call=>call.operation==='message').length,2);
+  await aiSubmit(fixture,'Authorized synthetic query');assert.equal(fixture.aiCalls.filter(call=>call.operation==='message').length,1);
 });
 
 test('a late catalog response from a replaced actor cannot render or persist an assistant answer',async()=>{
@@ -487,7 +493,8 @@ test('visible saved-reply title validates without a prompt and persists the trim
   title.value='  Баталгаатай барааны хариу  ';await save.onclick();
   const saved=fixture.aiCalls.filter(call=>call.operation==='save');
   assert.equal(saved.length,1);assert.equal(saved[0].title,'Баталгаатай барааны хариу');assert.equal(saved[0].shared,false);
-  assert.equal(saved[0].content,fixture.aiCalls.find(call=>call.operation==='message'&&call.role==='assistant').content);
+  assert.equal(fixture.aiCalls.some(call=>call.operation==='message'&&call.role==='assistant'),false);
+  assert.equal(saved[0].content,fixture.document.querySelector('#ai-log').children.at(-1).textContent);
   assert.match(fixture.document.querySelector('#saved-replies').innerHTML,/Баталгаатай барааны хариу/);
 });
 
@@ -554,4 +561,32 @@ test('workspace reload already in flight cannot publish old saved replies after 
     assert.doesNotMatch(fixture.document.querySelector('#saved-replies').innerHTML,/Old actor private|Late workspace/);
     assert.ok(aiSaveControls(fixture).every(control=>control.disabled));
   }
+});
+
+
+test('personal AI missing server configuration disables send but keeps own history and new-chat controls honest',async()=>{
+ const fixture=await app({aiHooks:{personalStatus:async()=>({enabled:true,generalChat:true,llmConfigured:false})}});
+ assert.ok(aiInputs(fixture).every(c=>c.disabled));assert.equal(fixture.document.querySelector('#ai-new-thread').disabled,false);
+ assert.match(fixture.document.querySelector('#ai-mode').textContent,/тохируулагдаагүй/);
+ await aiSubmit(fixture,'Will not call provider');assert.equal(fixture.aiCalls.length,0);
+});
+test('personal employee chat does not depend on Social Inbox workspace access and never performs an ERP lookup',async()=>{
+ const messages=[],thread={id:PAGE_A,title:'Synthetic private thread'};
+ const fixture=await app({permissions:['ai_assistant.use'],workspaceLoad:async()=>{throw Error('Synthetic Social access denied');},aiHooks:{personalStatus:async()=>({enabled:true,generalChat:true,llmConfigured:true}),createThread:async()=>thread,listThreads:async()=>[thread],listMessages:async()=>messages,sendAiMessage:async(id,prompt)=>{messages.push({role:'user',content:prompt},{id:'server-answer',role:'assistant',content:'Synthetic server answer'});return{message:messages.at(-1),mode:'personal-ai'};}}});
+ assert.ok(aiInputs(fixture).every(c=>!c.disabled));await aiSubmit(fixture,'General employee question');
+ assert.deepEqual(fixture.aiCalls.map(c=>c.operation),['thread','personal']);assert.equal(fixture.calls.length,0);
+ assert.deepEqual(fixture.document.querySelector('#ai-log').children.map(c=>c.textContent),['General employee question','Synthetic server answer']);
+ assert.equal(fixture.document.querySelector('#save-ai').disabled,true,'General AI access does not grant shared/saved ERP actions');
+});
+test('personal AI failed request preserves its key for explicit reconciliation and does not auto-retry',async()=>{
+ let count=0;const fixture=await app({aiHooks:{personalStatus:async()=>({enabled:true,generalChat:true,llmConfigured:true}),createThread:async()=>({id:PAGE_A}),sendAiMessage:async()=>{count++;throw Error('Synthetic timeout; refresh own history');}}});
+ await aiSubmit(fixture,'Same synthetic prompt');assert.equal(count,1);await aiSubmit(fixture,'Same synthetic prompt');assert.equal(count,2);
+ const calls=fixture.aiCalls.filter(c=>c.operation==='personal');assert.equal(calls[0].requestId,calls[1].requestId);
+ await fixture.document.querySelector('#ai-new-thread').onclick();await aiSubmit(fixture,'Same synthetic prompt');assert.notEqual(fixture.aiCalls.filter(c=>c.operation==='personal').at(-1).requestId,calls[0].requestId);
+});
+test('personal AI serializes requests and ignores late results after employee identity changes',async()=>{
+ const pending=deferred(),messages=[];const fixture=await app({aiHooks:{personalStatus:async()=>({enabled:true,generalChat:true,llmConfigured:true}),createThread:async()=>({id:PAGE_A}),listMessages:async()=>messages,sendAiMessage:()=>pending.promise}});
+ const first=aiSubmit(fixture,'Old employee prompt');await flush();await aiSubmit(fixture,'Concurrent prompt');assert.equal(fixture.aiCalls.filter(c=>c.operation==='personal').length,1);
+ fixture.replaceAuth({...fixture.auth,profile:{...fixture.auth.profile,id:'replacement-employee'}});messages.push({role:'assistant',content:'Old private AI reply'});pending.resolve({message:messages[0],mode:'personal-ai'});await first;
+ assert.equal(fixture.document.querySelector('#ai-log').children.some(c=>c.textContent.includes('Old private AI reply')),false);assert.ok(aiInputs(fixture).every(c=>c.disabled));
 });

@@ -4,13 +4,14 @@ import http from 'node:http';
 import { once } from 'node:events';
 import { randomUUID, randomBytes } from 'node:crypto';
 import { readFile, readdir, writeFile, mkdir } from 'node:fs/promises';
-import { resolve, join, extname, sep } from 'node:path';
+import { resolve, join, dirname, extname, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import pg from 'pg';
 import { chromium } from 'playwright-core';
 import { createClient } from '@supabase/supabase-js';
 import { startBrowserStack } from '../test/helpers/local-browser-stack.mjs';
 import { createInviteHandler } from '../supabase/functions/invite-user/handler.mjs';
+import { createEmployeeAiChatHandler } from '../supabase/functions/employee-ai-chat/handler.mjs';
 
 const root = resolve(import.meta.dirname, '..');
 const sleep = ms => new Promise(done => setTimeout(done, ms));
@@ -18,6 +19,7 @@ const TYPES = { '.html': 'text/html', '.js': 'application/javascript', '.css': '
 
 export async function runBrowserAcceptance({ dockerBin, chromiumPath, reportPath,
   existingLocalStack = null } = {}) {
+  const evidenceDirectory = reportPath ? dirname(resolve(reportPath)) : join(root, 'docs/evidence');
   const checks = [], pageErrors = [], failedResponses = [], localSecrets = [], invitationTrace = [];
   const safeMessage = value => localSecrets.reduce((text, secret) => secret ? text.replaceAll(secret, '[REDACTED]') : text, String(value)).replace(/https?:\/\/[^\s"'<>]+/gu, address => {
     try { const url = new URL(address); return url.origin + url.pathname; } catch { return '[URL]'; }
@@ -83,7 +85,8 @@ export async function runBrowserAcceptance({ dockerBin, chromiumPath, reportPath
     // administrative SQL fixture to bind the just-created synthetic profile.
     await database.query("UPDATE public.profiles SET organization_id=$1,status='active' WHERE id=$2", [org, user]);
     await database.query("INSERT INTO public.roles(id,organization_id,name) VALUES($1,$2,'Synthetic browser operator')", [role, org]);
-    await database.query('INSERT INTO public.role_permissions(role_id,permission_code) SELECT $1,code FROM public.permissions', [role]);
+    await database.query("INSERT INTO public.role_permissions(role_id,permission_code) SELECT $1,code FROM public.permissions WHERE code<>'social_inbox.read'", [role]);
+    report.boostMetaAcceptance = 'SKIPPED: unrelated remote-backed Boost module excluded from synthetic core/Settings/AI fixture';
     await database.query('INSERT INTO public.user_roles(user_id,role_id) VALUES($1,$2)', [user, role]);
     // Migrations precede synthetic Auth provisioning, so the isolated trusted
     // SQL fixture explicitly configures its owner. No client owner-write path
@@ -92,6 +95,28 @@ export async function runBrowserAcceptance({ dockerBin, chromiumPath, reportPath
     const employeeRole = randomUUID();
     await database.query("INSERT INTO public.roles(id,organization_id,name) VALUES($1,$2,'Synthetic limited employee')", [employeeRole, org]);
     await database.query("INSERT INTO public.role_permissions(role_id,permission_code) VALUES($1,'dashboard.view'),($1,'products.read')", [employeeRole]);
+    // These canonical roles/users exist only in this newly created synthetic
+    // organization. The migrations intentionally never grant an admin role.
+    const delegatedRoles = { employee: randomUUID(), manager: randomUUID(), admin: randomUUID() };
+    for (const [preset, id] of Object.entries(delegatedRoles)) {
+      await database.query('INSERT INTO public.roles(id,organization_id,name,is_system,preset_key,role_type) VALUES($1,$2,$3,true,$4,$4)',
+        [id, org, 'SYNTHETIC ' + preset, preset]);
+      const codes = preset === 'admin' ? ['users.read', 'users.manage', 'settings.manage']
+        : preset === 'manager' ? ['users.delegate_employee'] : [];
+      for (const code of codes) await database.query('INSERT INTO public.role_permissions(role_id,permission_code) VALUES($1,$2)', [id, code]);
+    }
+    const delegatedUsers = {};
+    for (const [name, preset, department] of [['manager','manager','Sales'], ['basic','employee','Sales'], ['other','employee','Other']]) {
+      const password = 'DelegatedSynthetic!' + randomBytes(12).toString('hex'); localSecrets.push(password);
+      const email = 'browser-delegated-' + name + '@example.invalid';
+      const result = await admin.auth.admin.createUser({ email, password, email_confirm: true,
+        app_metadata: { organization_id: org }, user_metadata: { first_name: 'SYNTHETIC ' + name } });
+      assert.equal(result.error, null, 'Synthetic delegated user created');
+      delegatedUsers[name] = { id: result.data.user.id, email, password };
+      await database.query("UPDATE public.profiles SET organization_id=$1,status='active',department=$2,position='Synthetic test' WHERE id=$3", [org, department, result.data.user.id]);
+      await database.query('INSERT INTO public.user_roles(user_id,role_id) VALUES($1,$2)', [result.data.user.id, delegatedRoles[preset]]);
+    }
+    await database.query("INSERT INTO public.feature_flags(organization_id,key,enabled) VALUES($1,'momo_ai_ui',true)", [org]);
     await database.query("INSERT INTO public.facebook_pages(organization_id,name,external_page_id) VALUES($1,'SYNTHETIC Page','12345')", [org]);
     await sleep(500);
     browser = await chromium.launch({ executablePath: chromiumPath, headless: true });
@@ -101,14 +126,37 @@ export async function runBrowserAcceptance({ dockerBin, chromiumPath, reportPath
       SUPABASE_SERVICE_ROLE_KEY: stack.serviceKey, ERP_INVITE_REDIRECT_URL: uiOrigin + '/?setup=1' };
     const inviteHandler = createInviteHandler({ createClient, env: name => invitationEnvironment[name],
       logger(event) { invitationTrace.push({ stage: event.stage }); } });
+    const aiHandler = createEmployeeAiChatHandler({ createClient, env: name => ({
+      SUPABASE_URL: stack.apiUrl, SUPABASE_PUBLISHABLE_KEY: stack.publicKey,
+      EMPLOYEE_AI_ALLOWED_ORIGINS: uiOrigin, EMPLOYEE_AI_ENABLED: 'false',
+    })[name], fetchImpl: (input, init) => {
+      const url = new URL(typeof input === 'string' || input instanceof URL ? input : input.url);
+      assert.equal(url.origin, stack.apiUrl, 'AI acceptance never calls an external provider');
+      return fetch(input, init);
+    } });
+    report.aiProviderInvoked = false;
+    await check('Actual invitation handler accepts only configured local preflight origin', async () => {
+      const response = await inviteHandler(new Request(stack.apiUrl + '/functions/v1/invite-user', {
+        method: 'OPTIONS', headers: { Origin: uiOrigin, 'Access-Control-Request-Method': 'POST' },
+      }));
+      assert.equal(response.status, 200);
+      assert.equal(response.headers.get('Access-Control-Allow-Origin'), uiOrigin);
+      assert.equal(response.headers.get('Access-Control-Allow-Methods'), 'POST, OPTIONS');
+      const denied = await inviteHandler(new Request(stack.apiUrl + '/functions/v1/invite-user', {
+        method: 'OPTIONS', headers: { Origin: 'https://untrusted.example.invalid' },
+      }));
+      assert.equal(denied.status, 403);
+      assert.equal(denied.headers.get('Access-Control-Allow-Origin'), null);
+    });
     const bindLocalRoutes = browserContext => browserContext.route('**/*', async route => {
       const url = new URL(route.request().url());
-      if (url.origin === stack.apiUrl && url.pathname === '/functions/v1/invite-user') {
+      if (url.origin === stack.apiUrl && ['/functions/v1/invite-user', '/functions/v1/employee-ai-chat'].includes(url.pathname)) {
         // Execute the actual Edge business handler, with real local SDK/DB/Auth.
         // This adapter does not simulate a deployed gateway's JWT validation.
         const request = route.request(), headers = await request.allHeaders();
         invitationTrace.push({ method: request.method(), state: 'started' });
-        const response = await inviteHandler(new Request(request.url(), { method: request.method(), headers,
+        const handler = url.pathname.endsWith('/employee-ai-chat') ? aiHandler : inviteHandler;
+        const response = await handler(new Request(request.url(), { method: request.method(), headers,
           ...(request.postData() === null ? {} : { body: request.postData() }) }));
         invitationTrace.push({ method: request.method(), status: response.status });
         return route.fulfill({ status: response.status, headers: Object.fromEntries(response.headers), body: await response.text() });
@@ -241,6 +289,107 @@ export async function runBrowserAcceptance({ dockerBin, chromiumPath, reportPath
       const login = await createClient(stack.apiUrl, stack.publicKey, { auth: { persistSession: false, autoRefreshToken: false } }).auth.signInWithPassword({ email: employeeEmail, password });
       assert.equal(login.error, null);
       await employeeContext.close(); activePage = page;
+    });
+    const loginSyntheticPage = async fixture => {
+      const browserContext = await browser.newContext({ viewport: { width: 1440, height: 1100 } });
+      await bindLocalRoutes(browserContext);
+      const localPage = await browserContext.newPage(); activePage = localPage;
+      localPage.setDefaultTimeout(10000);
+      localPage.on('pageerror', error => pageErrors.push(safeMessage(error.message)));
+      await localPage.goto(uiOrigin);
+      await localPage.locator('#login-form [name=email]').fill(fixture.email);
+      await localPage.locator('#login-form [name=password]').fill(fixture.password);
+      await localPage.locator('#login-form [type=submit]').click();
+      await localPage.waitForFunction(() => document.body.classList.contains('auth-ready'));
+      return { browserContext, localPage };
+    };
+    let privateThreadId;
+    await check('Real manager session receives only scoped employee directory and cannot elevate roles', async () => {
+      const { browserContext, localPage } = await loginSyntheticPage(delegatedUsers.manager);
+      try {
+        await localPage.locator('.nav-item[data-view=settings]').click();
+        await localPage.locator('#users-table').getByText(delegatedUsers.basic.email, { exact: true }).waitFor();
+        assert.equal(await localPage.evaluate(() => window.nexerpAuth.settingsAccess), true);
+        assert.equal(await localPage.evaluate(() => window.nexerpAuth.can('users.manage')), false);
+        assert.equal(await localPage.locator('#add-role').isHidden(), true);
+        assert.equal(await localPage.locator('#add-user').isVisible(), true);
+        assert.equal(await localPage.locator('#users-table').getByText(delegatedUsers.other.email, { exact: true }).count(), 0);
+        const row = localPage.locator('#users-table tr[data-user-id="' + delegatedUsers.basic.id + '"]');
+        assert.deepEqual(await row.locator('[data-assign-role] option:not([disabled])').evaluateAll(items => items.map(item => item.value)), [delegatedRoles.employee]);
+        await row.locator('[data-sp-edit-user]').click();
+        await localPage.locator('#user-modal').waitFor({ state: 'visible' });
+        assert.equal(await localPage.locator('#user-form [name=active]').isDisabled(), true);
+        await localPage.locator('#user-form [name=firstName]').fill('SYNTHETIC edited by manager');
+        await localPage.locator('#user-form [name=lastName]').fill('E2E');
+        await localPage.locator('#user-form [name=phone]').fill('00000005');
+        assert.deepEqual(await localPage.locator('#user-form :invalid').evaluateAll(fields => fields.map(field => field.name)), []);
+        await localPage.locator('#user-form [type=submit]').click();
+        await localPage.locator('#user-modal').waitFor({ state: 'hidden' });
+        assert.equal((await database.query('SELECT first_name FROM public.profiles WHERE id=$1', [delegatedUsers.basic.id])).rows[0].first_name, 'SYNTHETIC edited by manager');
+        const denied = await localPage.evaluate(async ({ target, forbiddenRole, other }) => {
+          const elevated = await window.nexerpAuth.client.rpc('assign_user_role', { target_user_id: target, target_role_id: forbiddenRole });
+          const crossDepartment = await window.nexerpAuth.client.rpc('settings_update_employee', { payload: { id: other, first_name: 'DENIED' } });
+          return [elevated.error?.code, crossDepartment.error?.code];
+        }, { target: delegatedUsers.basic.id, forbiddenRole: delegatedRoles.admin, other: delegatedUsers.other.id });
+        assert.deepEqual(denied, ['42501', '42501']);
+        await localPage.locator('.nav-item[data-view="ai-assistant"]').click();
+        await localPage.waitForFunction(() => !document.querySelector('#ai-refresh').disabled);
+        assert.equal(await localPage.locator('#ai-form [name=query]').isDisabled(), true, 'No configured provider means no pretend AI send');
+        privateThreadId = await localPage.evaluate(async () => {
+          const service = new window.MomoSocialService(window.nexerpAuth);
+          const thread = await service.createThread('SYNTHETIC private history');
+          await service.appendMessage(thread.id, 'user', 'SYNTHETIC private note');
+          return thread.id;
+        });
+        await localPage.locator('#ai-refresh').click();
+        await localPage.locator('[data-ai-thread="' + privateThreadId + '"]').click();
+        await localPage.locator('#ai-log').getByText('Өмнөх асуулт · SYNTHETIC private note', { exact: true }).waitFor();
+        const fabricated = await localPage.evaluate(async threadId => {
+          const auth = window.nexerpAuth;
+          const result = await auth.client.from('ai_messages').insert({ organization_id: auth.profile.organizationId, thread_id: threadId, role: 'assistant', content: 'DENIED fabricated assistant', origin: 'personal-ai', created_by: auth.profile.id });
+          return result.error?.code;
+        }, privateThreadId);
+        assert.equal(fabricated, '42501');
+      } finally { await browserContext.close(); activePage = page; }
+    });
+    await check('Real administrator grants admin, revokes active session and removes access without deleting history', async () => {
+      await nav('settings');
+      const target = delegatedUsers.basic.id;
+      const row = () => page.locator('#users-table tr[data-user-id="' + target + '"]');
+      const hidden = await page.evaluate(async threadId => {
+        const result = await window.nexerpAuth.client.from('ai_threads').select('id').eq('id', threadId);
+        return { error: result.error?.code ?? null, rows: result.data?.length };
+      }, privateThreadId);
+      assert.deepEqual(hidden, { error: null, rows: 0 }, 'Owner cannot read another employee personal AI thread');
+      await row().locator('[data-assign-role]').selectOption(delegatedRoles.admin);
+      const granted = page.waitForResponse(response => response.url() === stack.apiUrl + '/rest/v1/rpc/assign_user_role' && response.request().method() === 'POST');
+      await page.locator('#sp-action-confirm [data-sp-confirm-yes]').click();
+      assert.equal((await granted).ok(), true);
+      await page.waitForFunction(({ target, role }) => document.querySelector('[data-assign-role="' + target + '"]')?.value === role,
+        { target, role: delegatedRoles.admin });
+      assert.equal((await database.query('SELECT role_id FROM public.user_roles WHERE user_id=$1', [target])).rows[0].role_id, delegatedRoles.admin);
+      const { browserContext, localPage } = await loginSyntheticPage(delegatedUsers.basic);
+      try {
+        assert.equal(await localPage.evaluate(() => window.nexerpAuth.settingsAccess), true);
+        assert.equal(await localPage.evaluate(() => window.nexerpAuth.settingsOwner), false);
+        const record = randomUUID();
+        await database.query("INSERT INTO momo_employee_private.records(id,organization_id,kind,data,created_by,updated_by) VALUES($1,$2,'post',$3,$4,$4)",
+          [record, org, JSON.stringify({ title: 'SYNTHETIC retained history', body: 'Never delete business records' }), target]);
+        activePage = page;
+        await row().locator('[data-sp-revoke-user]').click();
+        await page.locator('#sp-action-confirm [data-sp-confirm-yes]').click();
+        await page.waitForFunction(target => document.querySelector('#users-table tr[data-user-id="' + target + '"] .user-status')?.classList.contains('inactive'), target);
+        const revoked = await localPage.evaluate(async () => (await window.nexerpAuth.client.rpc('settings_access_context')).error?.code);
+        assert.equal(revoked, '42501');
+        assert.equal((await database.query('SELECT count(*)::int n FROM auth.sessions WHERE user_id=$1', [target])).rows[0].n, 0);
+        await row().locator('[data-sp-delete-user]').click();
+        await page.locator('#sp-action-confirm [data-sp-confirm-yes]').click();
+        await row().waitFor({ state: 'detached' });
+        assert.equal((await database.query('SELECT count(*)::int n FROM momo_employee_private.deleted_accounts WHERE user_id=$1', [target])).rows[0].n, 1);
+        assert.equal((await database.query('SELECT count(*)::int n FROM momo_employee_private.records WHERE id=$1', [record])).rows[0].n, 1);
+        assert.equal((await database.query('SELECT count(*)::int n FROM public.profiles WHERE id=$1', [target])).rows[0].n, 1);
+        assert.equal((await database.query('SELECT count(*)::int n FROM public.user_roles WHERE user_id=$1', [target])).rows[0].n, 0);
+      } finally { await browserContext.close(); activePage = page; }
     });
     await check('Warehouse and product forms persist to actual PostgreSQL', async () => {
       await nav('warehouse'); await page.locator('#core-add-warehouse').click();
@@ -921,8 +1070,8 @@ export async function runBrowserAcceptance({ dockerBin, chromiumPath, reportPath
         (item.path === '/rest/v1/rpc/core_save_product' && item.status === 403)));
       assert.deepEqual(unexpected, []);
     });
-    await mkdir(join(root, 'docs/evidence'), { recursive: true });
-    await page.screenshot({ path: join(root, 'docs/evidence/local-browser-dashboard.png'), fullPage: true });
+    await mkdir(evidenceDirectory, { recursive: true });
+    await page.screenshot({ path: join(evidenceDirectory, 'local-browser-dashboard.png'), fullPage: true });
     report.status = 'PASS'; report.counts = { pass: checks.length, fail: 0 };
   } catch (error) {
     report.status = 'FAIL'; report.failedStage = stage;

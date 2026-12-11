@@ -189,16 +189,34 @@
       }), 'Харилцаа шинэчлэх');
     }
 
+    async invokeAiChat(body) {
+      const envelope = await this.auth.invokeAuthenticated('employee-ai-chat', body);
+      if (envelope?.ok !== true || !envelope.data || typeof envelope.data !== 'object') {
+        throw Object.assign(new Error('AI туслахын хариуг баталгаажуулж чадсангүй.'), { code: 'ai_request_failed' });
+      }
+      return envelope.data;
+    }
+
+    async aiChatStatus() { return this.invokeAiChat({ action: 'status' }); }
+
+    async sendAiMessage(threadId, prompt, requestId) {
+      if (!uuid.test(threadId || '') || !uuid.test(requestId || '') || typeof prompt !== 'string' || prompt.trim().length < 1 || prompt.length > 4000) {
+        throw new Error('Чатны асуулт эсвэл дугаар буруу байна.');
+      }
+      return this.invokeAiChat({ action: 'send', thread_id: threadId, prompt: prompt.trim(), request_id: requestId });
+    }
+
     async createThread(title = 'Шинэ чат') {
       return one(await this.client.from('ai_threads').insert({ organization_id: this.organizationId, owner_id: this.userId, title }).select().single(), 'AI thread үүсгэх');
     }
 
     async listThreads() {
-      return one(await this.client.from('ai_threads').select('*').order('updated_at', { ascending: false }), 'AI thread унших');
+      return one(await this.client.from('ai_threads').select('*').order('updated_at', { ascending: false }).limit(100), 'AI thread унших');
     }
 
     async listMessages(threadId) {
-      return one(await this.client.from('ai_messages').select('*').eq('thread_id', threadId).order('created_at'), 'AI history унших');
+      const messages = one(await this.client.from('ai_messages').select('*').eq('thread_id', threadId).order('created_at', { ascending: false }).order('id', { ascending: false }).limit(200), 'AI history унших');
+      return messages.reverse();
     }
 
     async appendMessage(threadId, role, content, sources = []) {

@@ -63,3 +63,9 @@ test('paused core modules perform zero CRUD initialization even for an all-permi
   runInNewContext(readFileSync(new URL('../dist/core-ui.js',import.meta.url),'utf8'),{window,document});
   handler();assert.equal(constructed,0);assert.equal(hidden,true);
 });
+
+
+test('delegated management adds only Settings navigation and requires strict server-derived boolean',()=>{
+ for(const mode of ['full','ai-social']){const p=create({mode,management:true,can:()=>false});assert.equal(p.allowed('settings'),true);assert.equal(p.initial('settings'),'settings');for(const v of ['finance','reports','orders','ai-inbox'])assert.equal(p.allowed(v),false);}
+ for(const management of [false,'true',1,null])assert.equal(create({mode:'ai-social',management,can:()=>false}).allowed('settings'),false);
+});

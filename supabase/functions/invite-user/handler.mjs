@@ -63,7 +63,7 @@ export function createInviteHandler({ createClient, env = {}, logger = () => {},
         'Access-Control-Allow-Methods': 'POST, OPTIONS', 'Vary': 'Origin', 'X-Request-Id': requestId },
     });
     let redirectTo;
-    try { redirectTo = inviteRedirectUrl(get('ERP_INVITE_REDIRECT_URL')); origins.add(new URL(redirectTo).origin); }
+    try { redirectTo = inviteRedirectUrl(get('ERP_INVITE_REDIRECT_URL'), { projectUrl: get('SUPABASE_URL') }); origins.add(new URL(redirectTo).origin); }
     catch { return json(500, { error: 'Урилгын буцах хаягийн тохиргоо буруу байна.', code: 'invalid_invitation_callback' }); }
     if (!origins.has(origin)) return json(403, { error: 'Энэ origin-оос хүсэлт зөвшөөрөхгүй.', code: 'origin_forbidden' });
     if (request.method === 'OPTIONS') return json(200, { ok: true });
@@ -86,11 +86,11 @@ export function createInviteHandler({ createClient, env = {}, logger = () => {},
         });
         const { data: userData, error: userError } = await caller.auth.getUser(authorization.slice(7)); check();
         if (userError || !userData?.user?.id || userData.user.is_anonymous === true) fail(401, 'unauthorized', 'Нэвтрэх хугацаа дууссан байна. Дахин нэвтэрнэ үү.');
-        const [{ data: profile, error: profileError }, { data: canManage, error: permissionError }] = await Promise.all([
+        const [{ data: profile, error: profileError }, { data: access, error: permissionError }] = await Promise.all([
           caller.from('profiles').select('organization_id,status').eq('id', userData.user.id).single(),
-          caller.rpc('has_permission', { required_permission: 'users.manage' }),
+          caller.rpc('settings_access_context'),
         ]); check();
-        if (profileError || permissionError || profile?.status !== 'active' || !profile.organization_id || canManage !== true) {
+        if (profileError || permissionError || profile?.status !== 'active' || !profile.organization_id || access?.can_invite !== true || access.actor_id !== userData.user.id || access.organization_id !== profile.organization_id) {
           fail(403, 'permission_denied', 'Хэрэглэгч нэмэх эрх хүрэлцэхгүй байна.');
         }
         const body = await boundedBody(request, maxBodyBytes, check); check();
@@ -104,9 +104,10 @@ export function createInviteHandler({ createClient, env = {}, logger = () => {},
         if (!/^\d{8}$/u.test(phone)) fail(400, 'invalid_phone', 'Утасны дугаар 8 оронтой байна.');
         if (!UUID.test(roleId)) fail(400, 'invalid_role', 'Хандах эрхийн сонголт буруу байна.');
         if (!isValidStartDate(body.startDate)) fail(400, 'invalid_start_date', 'Ажилд орсон огноо буруу байна.');
-        const { data: role, error: roleError } = await caller.from('roles').select('id,organization_id').eq('id', roleId).maybeSingle(); check();
-        if (roleError) { log('role_lookup_failed'); fail(500, 'role_lookup_failed', 'Хандах эрхийн мэдээллийг шалгаж чадсангүй.'); }
-        if (!role || role.organization_id !== profile.organization_id) fail(400, 'role_not_in_organization', 'Сонгосон хандах эрх тухайн байгууллагад олдсонгүй.');
+        const { data: proof, error: authorizationError } = await caller.rpc('authorize_employee_invitation', { target_role_id: roleId, target_department: department }); check();
+        if (authorizationError || proof?.authorized !== true || proof.actor_id !== userData.user.id || proof.organization_id !== profile.organization_id || !UUID.test(proof.session_id ?? '')) {
+          fail(403, 'invitation_authority_denied', 'Сонгосон эрх эсвэл албанд ажилтан нэмэх эрхгүй байна.');
+        }
         const admin = createClient(supabaseUrl, serviceRoleKey, { auth: { persistSession: false, autoRefreshToken: false } });
         const { data: duplicate, error: duplicateError } = await admin.from('profiles').select('id').ilike('email', email).maybeSingle(); check();
         if (duplicateError) { log('duplicate_lookup_failed'); fail(500, 'duplicate_lookup_failed', 'Бүртгэлийн мэдээллийг шалгаж чадсангүй.'); }
@@ -130,8 +131,8 @@ export function createInviteHandler({ createClient, env = {}, logger = () => {},
         }
         let provision;
         try {
-          provision = await admin.rpc('provision_invited_user', {
-            invited_user_id: invitation.user.id, actor_user_id: userData.user.id,
+          provision = await admin.rpc('provision_delegated_invited_user', {
+            invited_user_id: invitation.user.id, actor_user_id: userData.user.id, actor_session_id: proof.session_id,
             target_organization_id: profile.organization_id, target_role_id: roleId,
             profile_first_name: firstName, profile_last_name: lastName, profile_email: email, profile_phone: phone,
             profile_department: department, profile_position: position, profile_start_date: body.startDate || null,
