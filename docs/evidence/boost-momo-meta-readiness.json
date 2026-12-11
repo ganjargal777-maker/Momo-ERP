@@ -1,7 +1,7 @@
 {
   "checkedDateLocal": "2026-12-11",
   "scope": "MOMO ERP / erp.momoshop.mn only",
-  "status": "MARKETING_ANALYTICS_USE_CASE_ADDED_TOKEN_AND_PAGE_BINDING_PENDING",
+  "status": "TOKEN_SERVER_STORED_SAMPLE_METRICS_PASS_PAGE_MAPPING_AND_ACTIVATION_PENDING",
   "productionFrontend": {
     "status": "READY",
     "commit": "358a751532fa8c26b87b4b134eced91d2b022bb3",
@@ -9,7 +9,15 @@
     "deploymentId": "7VGzMCuhtVE4LUHfA3tZ3p34ZVWn",
     "githubDeploymentId": "8436212945",
     "verifiedPublicFiles": 21,
-    "verificationScope": "Historic original boost release; this integration performed no live frontend acceptance"
+    "verificationScope": "Historic original boost publication and Vercel deployment; the 21-file result is not the latest production verification",
+    "latestReadOnlyVerification": {
+      "mainCommit": "160f9d2e81e89678201a3ee3662462a1804a93af",
+      "versionedPublicFiles": 26,
+      "allHashesMatch": true,
+      "backendVersion": 4,
+      "backendBundleSha256Unchanged": "07dbc8afe9946b1c52e1142dc4ab50ab202d4d02cea2be310cd48abb99485333",
+      "evidenceSource": "Root-reported production read-only verification agent; no live calls by this evidence editor"
+    }
   },
   "productionBackend": {
     "projectRef": "lxjkkqypiwnnrjmnpick",
@@ -20,15 +28,44 @@
     "bundleSha256": "07dbc8afe9946b1c52e1142dc4ab50ab202d4d02cea2be310cd48abb99485333",
     "advertisingBindingConfigured": false,
     "sourceActivationConfigured": false,
+    "advertisingTokenSecretConfigured": true,
     "deploymentEvidence": "boost-provider-v4-deployment.json",
-    "deployedModuleReadback": { "status": "PASS", "files": 3 },
-    "httpChecks": { "optionsStatus": 204, "allowOrigin": "https://erp.momoshop.mn", "unauthenticatedPostStatus": 401 },
+    "deployedModuleReadback": {
+      "status": "PASS",
+      "files": 3
+    },
+    "httpChecks": {
+      "optionsStatus": 204,
+      "allowOrigin": "https://erp.momoshop.mn",
+      "unauthenticatedPostStatus": 401
+    },
     "nextCodeRollout": {
       "targetVersion": 4,
       "status": "DEPLOYED_VERIFIED_BINDING_INACTIVE",
       "scope": "Backed-up Edge code rollout only; advertising binding remains inactive",
-      "activationRequires": ["verified MOMO USER or SYSTEM_USER ads_read token", "selected account API membership", "authorized ERP Page and creative/account identity"]
-    }
+      "activationRequires": [
+        "verified MOMO USER or SYSTEM_USER ads_read token",
+        "selected account API membership",
+        "authorized ERP Page and creative/account identity"
+      ]
+    },
+    "appCredentialsConfigured": true
+  },
+  "productionUiReadOnlyAcceptance": {
+    "status": "PASS_UI_UNKNOWN_STATE_ONLY",
+    "surface": "Root-observed existing logged-in Microsoft Edge ERP session",
+    "url": "https://erp.momoshop.mn/#boost",
+    "heading": "Бүүстийн хяналт",
+    "pageDropdownNames": [
+      "MOMO SHOP Хороолол"
+    ],
+    "connectionState": "Connection-not-configured message shown",
+    "allSummaryMetricsDisplay": "—",
+    "metricsInterpretation": "Unknown; not real zero values",
+    "completenessMessage": "Бүрэн өгөгдөл шаардлагатай",
+    "realLiveMetricsAccepted": false,
+    "archiveCrudPerformed": false,
+    "evidenceEditorExternalCalls": 0
   },
   "existingMomoCredential": {
     "source": "Existing MOMO Messenger Render service memory; no token exported",
@@ -47,7 +84,7 @@
     "usableForBoostMonitoring": false
   },
   "browserAuthorization": {
-    "status": "MOMO_APP_AND_AD_ACCOUNT_SELECTED_TOKEN_AND_PAGE_BINDING_PENDING",
+    "status": "MOMO_USER_TOKEN_SERVER_STORED_SAMPLE_READ_PASS_MAPPING_ACTIVATION_PENDING",
     "evidenceSource": "Root-agent actual native Meta UI observations and explicitly authorized use-case Save; evidence editor made no browser or external calls",
     "nativeChrome": {
       "correctMomoDeveloperAdminAvailable": true,
@@ -64,18 +101,67 @@
         "saveCompletedByRoot": true,
         "adsReadPermissionTableState": "READY FOR TESTING",
         "tier": "Limited Marketing API Tier",
-        "defaultPermissionNamesAlsoListed": ["ads_management", "business_management"],
+        "defaultPermissionNamesAlsoListed": [
+          "ads_management",
+          "business_management"
+        ],
         "tokenRequestWithThoseAdditionalScopesPerformed": false,
         "permissionTableIsNotTokenScopeAcceptance": true
       },
-      "advertisingPermissionVerified": false,
-      "newAdvertisingUserTokenIssued": false,
+      "advertisingPermissionVerified": true,
+      "newAdvertisingUserTokenIssued": true,
       "existingExplorerInputClearedUiOnly": true,
       "existingTokenRevoked": false,
       "automationRecovery": {
-        "status": "BLOCKED_NATIVE_UI_HELPER",
-        "observation": "Native helper routes Chrome window state to Render and fails active request/cache; CUA kernel restarted without issuing a token",
-        "newTokenObtained": false
+        "status": "HISTORICAL_HELPER_BLOCKER_TOKEN_NOW_CREATED",
+        "observation": "Earlier native helper routing/request/cache failures did not issue a token. Root subsequently completed explicit MOMO consent and official debugger verification",
+        "newTokenObtained": true,
+        "currentBlocker": "Long-lived token exchange is blocked on Meta password re-entry; short-lived token has now been stored as a MOMO Supabase server secret"
+      },
+      "facebookLoginForBusinessConfiguration": {
+        "name": "MOMO ERP Boost Readonly",
+        "id": "1133807382812445",
+        "type": "General",
+        "tokenType": "User",
+        "productsSelected": [],
+        "requestedPermissions": [
+          "ads_read"
+        ],
+        "explicitConsentSaved": true,
+        "existingMomoAppId": "1629471241698666"
+      },
+      "newAdvertisingUserCredential": {
+        "officialDebuggerVerified": true,
+        "valid": true,
+        "type": "USER",
+        "appId": "1629471241698666",
+        "verifiedScopes": [
+          "ads_read",
+          "pages_show_list",
+          "pages_messaging",
+          "pages_manage_metadata",
+          "public_profile"
+        ],
+        "newlyRequestedPermission": "ads_read",
+        "otherScopesAreExistingGrants": true,
+        "expiresAtUnixSeconds": 1796983200,
+        "approximateRemainingLifetimeAtObservation": "About one hour; not a long-lived token",
+        "dataAccessExpiresAtUnixSeconds": 1804752753,
+        "longLivedExchange": "BLOCKED_META_PASSWORD_REENTRY",
+        "storage": "MOMO_SUPABASE_SERVER_SECRET",
+        "supabaseSecretStored": true,
+        "supabaseSecretName": "BOOST_META_ACCESS_TOKEN_MOMO",
+        "storageVerification": {
+          "projectRef": "lxjkkqypiwnnrjmnpick",
+          "authenticatedMomoProjectUiSave": true,
+          "customSecretNameVisibleAfterSave": true,
+          "formClearedAfterSave": true,
+          "independentNamesOnlyCliVerification": true,
+          "secretNamesCount": 16,
+          "newSecretNamePresent": true,
+          "secretValuesIncludedInEvidence": false
+        },
+        "tokenValueIncludedInEvidence": false
       }
     },
     "inAppBrowser": {
@@ -102,10 +188,10 @@
       "otherChat": "Chat bot",
       "otherWork": "Existing MOMO Messenger Graph Explorer review",
       "concurrentWindowInputsAvoided": true,
-      "nextAction": "Coordinate any shared Chrome input and recover native helper routing before token acquisition; no concurrent window inputs"
+      "nextAction": "Coordinate shared Chrome input while completing password re-entry, Page mapping and secure storage; no concurrent window inputs"
     },
-    "reason": "Existing Team ZERO account selected and read-only Marketing API analytics use case saved to the existing Published MOMO app. No new advertising User token has been issued; native helper failure currently blocks token acquisition. API membership and authorized ERP creative Page/account binding remain unverified",
-    "required": "Recover or manually complete the authorized MOMO developer UI flow, obtain and verify an ads_read-only USER/SYSTEM_USER token for app 1629471241698666, verify act_322535540444762 membership and exact authorized ERP Page identity, then activate the server binding",
+    "reason": "Valid short-lived MOMO USER ads_read token and three same-app server configuration keys are stored in MOMO Supabase. Selected account GET and one raw Meta insights sample passed; long-lived exchange remains blocked by Meta password re-entry, and authorized ERP Page mapping plus binding activation remain incomplete",
+    "required": "Complete Meta password re-entry for long-lived handling and confirm the authorized ERP Page mapping without overwriting the distinct existing Page; token and same-app server credentials are stored, but binding activation and ERP acceptance remain pending",
     "tokenDestination": "MOMO Supabase server secrets only; never chat, frontend or Git"
   },
   "preparedProviderChange": {
@@ -131,7 +217,7 @@
       "skipped": 0
     },
     "releaseRegression": "PASS: integrated release, 615 pass / 0 fail / 2 skipped from 617 tests; isolated local Docker PostgreSQL15; no production calls",
-    "realMomoAdvertisingAcceptance": "BLOCKED: token, API membership and authorized ERP creative Page/account binding remain unverified"
+    "realMomoAdvertisingAcceptance": "PARTIAL_READ_ONLY_EVIDENCE: MOMO token plus three same-app server configuration keys stored, selected account GET and one raw Meta insights sample passed; production ERP live acceptance BLOCKED on Meta password re-entry, authorized Page mapping and binding activation"
   },
   "mutations": {
     "metaAds": 0,
@@ -139,13 +225,14 @@
     "messengerConfiguration": 0,
     "marketingAnalyticsUseCasesAddedToExistingMomoAppByRoot": 1,
     "adsManagementOrBusinessManagementTokenRequests": 0,
-    "newAdvertisingUserTokensIssued": 0,
+    "newAdvertisingUserTokensIssued": 1,
+    "facebookLoginForBusinessConfigurationsCreated": 1,
     "existingTokensRevoked": 0,
-    "newProductionSecrets": 0,
+    "newProductionSecrets": 4,
     "productionEdgeCodeDeploymentsByRoot": 1,
     "advertisingBindingWrites": 0,
     "productionDatabase": 0,
-    "scope": "Root saved one authorized analytics use case to the existing MOMO app and deployed backed-up Edge code v4. No ad writes, payments, new token issuance/revocation, new secret storage or advertising binding writes"
+    "scope": "Root saved one authorized analytics use case, created one ads_read-only Login for Business configuration and issued one short-lived MOMO USER token. Four MOMO Supabase server secrets are now stored: token plus three same-app configuration keys. Edge v4 is deployed; no ad writes, payments, token revocation or advertising binding writes"
   },
   "timezone": "Asia/Ulaanbaatar",
   "adAccountSelection": {
@@ -161,8 +248,85 @@
     "businessId": "5326933820763446",
     "businessName": "Minjvvr",
     "evidenceSource": "Root-agent actual Native Chrome Meta UI observation; integration agent made no browser or Meta API calls",
-    "apiMembershipVerified": false,
+    "apiMembershipVerified": true,
+    "apiMembershipVerificationScope": "Read-only GET of exact selected act_322535540444762 succeeded with the verified USER token; no management/write authority inferred",
+    "accountApiRead": {
+      "status": "PASS",
+      "method": "GET",
+      "adAccountId": "act_322535540444762",
+      "name": "Team ZERO",
+      "currency": "USD",
+      "timezone": "Asia/Shanghai"
+    },
+    "sampleAdInsightsRead": {
+      "status": "PASS_RAW_META_GRAPH_SAMPLE_ONLY_NOT_ERP",
+      "method": "GET",
+      "adId": "120251287192550682",
+      "period": {
+        "since": "2026-12-04",
+        "until": "2026-12-10"
+      },
+      "currency": "USD",
+      "spend": 6.84,
+      "actionType": "onsite_conversion.messaging_conversation_started_7d",
+      "messagingConversations": 7,
+      "costPerConversation": 0.9771428571428571,
+      "costCalculation": "6.84 / 7",
+      "allAdsMetricsVerified": false,
+      "productionErpAcceptance": false
+    },
+    "userPagesRead": {
+      "method": "GET",
+      "edge": "me/accounts",
+      "fields": [
+        "id",
+        "name",
+        "tasks"
+      ],
+      "returnedPagesCount": 10,
+      "absentFromReturnedPageIds": [
+        "111230446983932",
+        "390502957490832"
+      ],
+      "pageAdminRightsProven": false,
+      "allAccessiblePagesExhausted": false,
+      "selectedAdAccountReadProvenSeparately": true,
+      "interpretation": "Do not infer Page administrator rights from the independently proven account ads_read access"
+    },
     "creativePageRelationshipVerified": false,
+    "sampleCreativePageObservation": {
+      "request": "Narrow read-only ads request with limit 5",
+      "visibleAdsChecked": 3,
+      "visibleStatuses": [
+        "ACTIVE",
+        "ACTIVE",
+        "ACTIVE"
+      ],
+      "candidateExternalPageId": "111230446983932",
+      "creativePageAndPostPrefixesMatchForVisibleSample": true,
+      "nativeFacebookRedirectSlug": "momoshop.mn",
+      "displayedPageName": "MOMO Shop",
+      "verifiedBadgeObserved": true,
+      "allAdsChecked": false,
+      "uniqueAccountPageMappingProven": false,
+      "authorizedErpRegistryMappingVerified": false
+    },
+    "existingErpPagePreserved": {
+      "externalPageId": "390502957490832",
+      "observedName": "MOMO SHOP Хороолол",
+      "isDistinctFromSampleAdvertisingPage": true,
+      "overwritten": false
+    },
+    "candidateErpRegistryMapping": {
+      "status": "AWAITING_USER_MAPPING_CLARIFICATION",
+      "existingRowName": "Momoshop.mn",
+      "existingRowIdPrefix": "2e655ee7",
+      "externalPageId": null,
+      "candidateAdvertisingPageId": "111230446983932",
+      "mappingConfirmed": false,
+      "registryWritePerformed": false,
+      "existingKhoroololPageOverwritten": false
+    },
     "erpRegistryPageIdentityMustBeVerified": true,
     "selectedDisplayNameIsNotAssumedToBePage": true
   },
@@ -174,6 +338,25 @@
     "tokenStorageAuthorized": true,
     "tokenStorageDestination": "MOMO Supabase server secrets only",
     "adsReadTokenGrantedOrStoredByIntegrationAgent": false
+  },
+  "momoServerCredentialPreflight": {
+    "status": "PASS_PREFLIGHT_AND_TRANSFER_APPLIED",
+    "appId": "1629471241698666",
+    "existingRenderPageTokenAndAppSecretDebug": "Matched the exact same MOMO app; no values recorded",
+    "appSecretTransferWritten": true,
+    "productionBindingActivated": false,
+    "transferredServerConfigurationKeys": [
+      "META_APP_ID",
+      "META_APP_SECRET",
+      "META_GRAPH_VERSION"
+    ],
+    "transferredServerConfigurationKeyCount": 3,
+    "serverConfigurationWriteStatus": "APPLIED_VERIFIED_NAMES_ONLY",
+    "secretNamesBeforeTransfer": 16,
+    "secretNamesAfterTransfer": 19,
+    "allPriorSecretNamesPreserved": true,
+    "receiptOutsideGit": "C:/Users/begii/.codex/releases/momo-boost-app-credential-transfer-20261211.json",
+    "credentialValuesInFilesLogsOrGit": false
   },
   "releaseIntegration": {
     "branch": "codex/momo-boost-release-20261210",
