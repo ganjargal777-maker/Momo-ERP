@@ -1,0 +1,262 @@
+{
+  "checkedDateLocal": "2026-12-12",
+  "timezone": "Asia/Ulaanbaatar",
+  "scope": "MOMO ERP / erp.momoshop.mn only",
+  "status": "PASS_ROOT_REPORTED_MAIN_NATIVE_CHROME_FINAL_REFRESH",
+  "evidenceSource": "Root-reported actual native Chrome UI in the existing authenticated ERP Admin session. Documentation editor did not perform these UI or production checks.",
+  "url": "https://erp.momoshop.mn/#boost",
+  "page": {
+    "registryName": "Momoshop.mn",
+    "registryPageIdPrefix": "2e655ee7",
+    "externalPageId": "111230446983932",
+    "mappingUserConfirmed": true,
+    "existingRegistryRowUsed": true,
+    "newPageGrantCreated": false
+  },
+  "account": {
+    "id": "act_322535540444762",
+    "displayName": "Team ZERO"
+  },
+  "period": {
+    "since": "2026-12-05",
+    "until": "2026-12-11"
+  },
+  "inventory": {
+    "actualRows": 129,
+    "boardRows": 129,
+    "archivedRows": 0,
+    "pageNameVisible": true,
+    "selectedPage": "Momoshop.mn"
+  },
+  "checks": {
+    "archiveRestore": {
+      "status": "PASS",
+      "sequence": [
+        {
+          "action": "baseline",
+          "board": 129,
+          "archive": 0
+        },
+        {
+          "action": "archive",
+          "board": 128,
+          "archive": 1
+        },
+        {
+          "action": "restore",
+          "board": 129,
+          "archive": 0
+        }
+      ],
+      "metaStatusUnchanged": true
+    },
+    "originalPost": {
+      "status": "PASS",
+      "textVisible": true,
+      "facebookLinkVisible": true
+    },
+    "improveCancel": {
+      "status": "PASS",
+      "syntheticOfferBudgetDurationEdited": true,
+      "cancelSavedChanges": false,
+      "reopenedOriginalOffer": true,
+      "reopenedBudget": "Unknown; blank input. Accessibility default 0 is not a real source budget.",
+      "reopenedDurationDays": 7,
+      "durationInterpretation": "Draft default; not asserted to be the source duration"
+    },
+    "improveSimulation": {
+      "status": "PASS",
+      "simulationOnly": true,
+      "syntheticDailyBudgetUsd": 3,
+      "syntheticDurationDays": 2,
+      "recordCreated": true,
+      "deleteCancelPreservedRecord": true,
+      "deleteConfirmedRemovedRecord": true
+    },
+    "stopSimulation": {
+      "status": "PASS_AFTER_OBSERVED_RETRY",
+      "initialAttempt": "Initial offscreen modal click did not create a record; not counted as success.",
+      "successfulAttempt": "Root observed screenshot, scrolled modal, confirmed Stop simulation, observed record, then deleted it.",
+      "simulationOnly": true,
+      "recordCreated": true,
+      "recordDeleted": true
+    },
+    "poorFilter": {
+      "status": "PASS",
+      "syntheticPolicy": {
+        "minimumSpend": 5,
+        "maximumCostPerConversation": 1
+      },
+      "reasonBasedResultsObserved": true,
+      "missingAndErrorExcluded": true,
+      "actualPoorCountPublished": false,
+      "actualFinancialMetricsPublished": false
+    },
+    "finalCleanup": {
+      "status": "PASS",
+      "searchCleared": true,
+      "testThresholdsCleared": true,
+      "localTrialRecords": 0,
+      "mainPageArchiveRows": 0
+    },
+    "finalFreshMetaRefresh": {
+      "status": "PASS_ROOT_REPORTED",
+      "selectedPage": "Momoshop.mn",
+      "actualRows": 129,
+      "boardRows": 129,
+      "archivedRows": 0,
+      "period": {
+        "since": "2026-12-05",
+        "until": "2026-12-11"
+      },
+      "testedAdMetaStatus": "ACTIVE",
+      "testedAdMetaStatusUnchanged": true
+    }
+  },
+  "metricsAcceptance": {
+    "missingObservedLive": true,
+    "nonzeroObservedLive": true,
+    "explicitZeroObservedLive": false,
+    "apiErrorObservedLive": false,
+    "explicitZeroAndApiError": "Covered by isolated synthetic targeted tests; not labelled live PASS",
+    "actualBusinessMetricValuesRecordedHere": false
+  },
+  "preservation": {
+    "khoroolol": {
+      "externalPageId": "390502957490832",
+      "boardRows": 4,
+      "archivedRows": 1,
+      "laterExistingPreferencePreserved": true
+    },
+    "otherRegistryRowsCompared": 6,
+    "otherRegistryRowsUnchanged": true,
+    "authorizationSurfacesCompared": 9,
+    "authorizationSurfacesUnchanged": true,
+    "newPageGrants": 0
+  },
+  "backendMetadata": {
+    "status": "PASS_ROOT_REPORTED_INDEPENDENT_READBACK",
+    "function": "boost-dashboard",
+    "version": 9,
+    "lifecycleStatus": "ACTIVE",
+    "verifyJwt": true,
+    "moduleFiles": 3,
+    "bundleSha256": "07dbc8afe9946b1c52e1142dc4ab50ab202d4d02cea2be310cd48abb99485333",
+    "sameSourceAsHistoricalV4": true,
+    "rootAdditionalSourceRedeploy": false,
+    "versionIncrementCause": "Not independently established; no cause inferred from configuration updates"
+  },
+  "tokenDeadline": {
+    "utc": "2027-03-11T08:12:33Z",
+    "local": "2027-03-11 16:12:33 Asia/Ulaanbaatar",
+    "interpretation": "Existing authoritative effective/data-access deadline; not forever or an assumed fixed 60 days"
+  },
+  "latestReadOnlyVerification": {
+    "sourceCommit": "28fe222bfaff545dd22a0f86a0dda1752fa6b930",
+    "checkedAtUtc": "2026-12-11T19:46:13.796Z",
+    "receiptOutsideGit": "C:/Users/begii/.codex/releases/boost-readonly-verification-20261212-7a9ca943/verification-receipt.json",
+    "tests": {
+      "status": "PASS",
+      "command": "node --test --test-reporter=tap test/boost-model.test.mjs test/boost-service.test.mjs test/boost-meta-provider.test.mjs test/boost-backend.test.mjs test/boost-navigation.test.mjs",
+      "tests": 127,
+      "pass": 127,
+      "fail": 0,
+      "skipped": 0,
+      "environment": "Isolated synthetic local tests; no production credentials or Meta calls"
+    },
+    "build": {
+      "status": "PASS",
+      "publicFiles": 28,
+      "syntheticRuntimeOnly": true,
+      "artifactMustNotDeploy": true,
+      "originalWorkspaceBuildUntouched": true
+    },
+    "publicAssets": {
+      "status": "PASS",
+      "checkedFiles": 4,
+      "allHttp200": true,
+      "allHashesMatchSource": true
+    },
+    "edge": {
+      "unauthenticatedPostStatus": 401,
+      "optionsStatus": 204,
+      "allowOrigin": "https://erp.momoshop.mn"
+    },
+    "initialBuildAttempt": "PowerShell npm.ps1 launcher blocked by execution policy; build code did not execute. Direct installed Node/npm CLI retry PASS without source or policy changes.",
+    "latestKnownRemoteMain": {
+      "commit": "b53dd3ecc6b473383bc0dca2bfcc6f08b57b4092",
+      "title": "Add reversible employee deletion with guarded Trash restore",
+      "source": "Root-reported fresh origin/main; legitimate unrelated chat changes",
+      "boostAssets": "Four production Boost assets verified against test source; no whole public asset-set assertion for this remote commit",
+      "wholePublicAssetSetVerified": false,
+      "mergePerformedByEvidenceEditor": false
+    }
+  },
+  "remaining": {
+    "status": "FOUR_IDENTITIES_VERIFIED_ONE_ACTIVATION_PREFLIGHT_THREE_WITHOUT_ERP_MAPPING",
+    "adsNotBoundToErp": 14,
+    "pageCount": 4,
+    "pageIds": [
+      "591372227389215",
+      "574979225690328",
+      "519281584605540",
+      "469740319548682"
+    ],
+    "knownNames": [
+      {
+        "pageId": "591372227389215",
+        "name": "MOMO SHOP 11-р хороолол",
+        "identityStatus": "VERIFIED_PREVIOUS_META_ME_ACCOUNTS",
+        "registryMapping": "UNVERIFIED; do not infer ambiguous MOMO/Ebrand/MD row"
+      },
+      {
+        "pageId": "574979225690328",
+        "name": "Momy брэнд",
+        "identityStatus": "VERIFIED_PREVIOUS_META_ME_ACCOUNTS",
+        "registryMapping": "UNVERIFIED; do not infer ambiguous MOMO/Ebrand/MD row"
+      },
+      {
+        "pageId": "519281584605540",
+        "name": "19900 хүргэлт үнэгүй",
+        "canonicalUrl": "https://www.facebook.com/Hureltunegui/",
+        "identityStatus": "ROOT_VERIFIED_NATIVE_CHROME_NUMERIC_URL_REDIRECT_AND_MANAGE_PAGE_PROFILE_HEADING",
+        "existingErpRowIdPrefix": "505acfd7",
+        "registryMapping": "UNIQUE_EXACT_EXISTING_ERP_NAME_MATCH",
+        "activationStatus": "BACKUP_AND_ACTIVATION_PREFLIGHT_PENDING; NOT CLAIMED ACTIVE",
+        "ads": 1
+      },
+      {
+        "pageId": "469740319548682",
+        "name": "Timu",
+        "canonicalUrl": "https://www.facebook.com/timu.mongolia/",
+        "identityStatus": "ROOT_VERIFIED_NATIVE_CHROME_NUMERIC_URL_REDIRECT_AND_MANAGE_PAGE_PROFILE_HEADING",
+        "registryMapping": "NO_MATCH_AMONG_EXISTING_SEVEN_ERP_ROWS",
+        "activationStatus": "UNBOUND; NO NEW ERP ROW OR GRANT CREATED",
+        "ads": 2
+      }
+    ],
+    "unknownNameIds": [],
+    "unverifiedErpMappings": [
+      "591372227389215",
+      "574979225690328",
+      "469740319548682"
+    ],
+    "activationPreflightPendingPageId": "519281584605540",
+    "note": "All four remaining Page identities checked. One unique existing ERP candidate awaits root backup/activation. Three Pages remain without justified ERP mappings. No names are guessed."
+  },
+  "boundaries": {
+    "metaAdsPublished": 0,
+    "metaAdsStopped": 0,
+    "metaAdsDeleted": 0,
+    "paymentsCreated": 0,
+    "sourceCodeChangedByEvidenceEditor": false,
+    "productionCallsByEvidenceEditor": 0,
+    "credentialsReadOrWrittenByEvidenceEditor": 0,
+    "productionSchemaChanged": false,
+    "otherProjectsAccessed": false
+  },
+  "receipts": {
+    "mainMappingApplyAndBindingActivation": "Root-held receipts outside Git; no credential values copied into this evidence"
+  },
+  "historicalEvidence": "boost-live-khoroolol-browser-20261211.json"
+}

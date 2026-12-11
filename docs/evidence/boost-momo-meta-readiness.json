@@ -1,7 +1,7 @@
 {
-  "checkedDateLocal": "2026-12-11",
+  "checkedDateLocal": "2026-12-12",
   "scope": "MOMO ERP / erp.momoshop.mn only",
-  "status": "LIVE_KHOROOLOL_PASS_LATER_PREFERENCE_PRESERVED_MAIN_PAGE_MAPPING_PENDING",
+  "status": "LIVE_MAIN_AND_KHOROOLOL_PASS_OTHER_IDENTITIES_VERIFIED_BINDINGS_PENDING_OR_UNMAPPED",
   "productionFrontend": {
     "status": "READY",
     "commit": "358a751532fa8c26b87b4b134eced91d2b022bb3",
@@ -18,13 +18,56 @@
       "backendBundleSha256Unchanged": "07dbc8afe9946b1c52e1142dc4ab50ab202d4d02cea2be310cd48abb99485333",
       "evidenceSource": "Root-reported production read-only verification agent; no live calls by this evidence editor",
       "backendVersionAtThatCheck": 4,
-      "currentBackendMetadataSee": "productionBackend.currentMetadataAudit"
+      "currentBackendMetadataSee": "productionBackend.currentMetadataAudit",
+      "historical": true,
+      "verificationDateLocal": "2026-12-11"
+    },
+    "currentReadOnlyVerification": {
+      "sourceCommit": "28fe222bfaff545dd22a0f86a0dda1752fa6b930",
+      "checkedAtUtc": "2026-12-11T19:46:13.796Z",
+      "receiptOutsideGit": "C:/Users/begii/.codex/releases/boost-readonly-verification-20261212-7a9ca943/verification-receipt.json",
+      "tests": {
+        "status": "PASS",
+        "command": "node --test --test-reporter=tap test/boost-model.test.mjs test/boost-service.test.mjs test/boost-meta-provider.test.mjs test/boost-backend.test.mjs test/boost-navigation.test.mjs",
+        "tests": 127,
+        "pass": 127,
+        "fail": 0,
+        "skipped": 0,
+        "environment": "Isolated synthetic local tests; no production credentials or Meta calls"
+      },
+      "build": {
+        "status": "PASS",
+        "publicFiles": 28,
+        "syntheticRuntimeOnly": true,
+        "artifactMustNotDeploy": true,
+        "originalWorkspaceBuildUntouched": true
+      },
+      "publicAssets": {
+        "status": "PASS",
+        "checkedFiles": 4,
+        "allHttp200": true,
+        "allHashesMatchSource": true
+      },
+      "edge": {
+        "unauthenticatedPostStatus": 401,
+        "optionsStatus": 204,
+        "allowOrigin": "https://erp.momoshop.mn"
+      },
+      "initialBuildAttempt": "PowerShell npm.ps1 launcher blocked by execution policy; build code did not execute. Direct installed Node/npm CLI retry PASS without source or policy changes.",
+      "latestKnownRemoteMain": {
+        "commit": "b53dd3ecc6b473383bc0dca2bfcc6f08b57b4092",
+        "title": "Add reversible employee deletion with guarded Trash restore",
+        "source": "Root-reported fresh origin/main; legitimate unrelated chat changes",
+        "boostAssets": "Four production Boost assets verified against test source; no whole public asset-set assertion for this remote commit",
+        "wholePublicAssetSetVerified": false,
+        "mergePerformedByEvidenceEditor": false
+      }
     }
   },
   "productionBackend": {
     "projectRef": "lxjkkqypiwnnrjmnpick",
     "function": "boost-dashboard",
-    "version": 8,
+    "version": 9,
     "status": "ACTIVE",
     "verifyJwt": true,
     "bundleSha256": "07dbc8afe9946b1c52e1142dc4ab50ab202d4d02cea2be310cd48abb99485333",
@@ -42,26 +85,27 @@
       "unauthenticatedPostStatus": 401
     },
     "appCredentialsConfigured": true,
-    "activationScope": "Only existing authorized Khoroolol Page 390502957490832 / act_322535540444762",
+    "activationScope": "Existing user-confirmed main Momoshop.mn Page111230446983932 plus preserved Khoroolol Page390502957490832 / act_322535540444762",
     "bindingSecretName": "BOOST_META_BINDINGS_JSON",
     "secretNamesTotal": 20,
     "totalNewServerSecrets": 5,
-    "liveAcceptanceEvidence": "boost-live-khoroolol-browser-20261211.json",
+    "liveAcceptanceEvidence": "boost-live-main-browser-20261212.json",
     "currentMetadataAudit": {
-      "version": 8,
-      "status": "ACTIVE",
+      "status": "PASS_ROOT_REPORTED_INDEPENDENT_READBACK",
+      "function": "boost-dashboard",
+      "version": 9,
+      "lifecycleStatus": "ACTIVE",
       "verifyJwt": true,
+      "moduleFiles": 3,
       "bundleSha256": "07dbc8afe9946b1c52e1142dc4ab50ab202d4d02cea2be310cd48abb99485333",
       "sameSourceAsHistoricalV4": true,
-      "additionalCodeSourceRedeployPerformed": false,
-      "versionIncrementCause": "Not independently established; source is unchanged and no cause is inferred from credential updates",
-      "previousVerifiedVersionBeforeCredentialRefresh": 7,
-      "all20SecretNamesRetainedAfterTokenReplacement": true
+      "rootAdditionalSourceRedeploy": false,
+      "versionIncrementCause": "Not independently established; no cause inferred from configuration updates"
     },
     "historicalCodeRollout": {
       "targetVersion": 4,
       "status": "DEPLOYED_VERIFIED_KHOROOLOL_BINDING_ACTIVE",
-      "scope": "Historical source code rollout v4; current metadata version is 8 with the same source bundle",
+      "scope": "Historical source code rollout v4; current metadata version is9 with the same source bundle.",
       "activationRequires": [
         "verified MOMO USER or SYSTEM_USER ads_read token",
         "selected account API membership",
@@ -69,7 +113,7 @@
       ],
       "historicalSourceDeploymentVersion": 4
     },
-    "versionVerificationScope": "Final backend audit v8 ACTIVE/JWT true/same source SHA and post-token UI reload verified; UI4/1 matches later DB preference row",
+    "versionVerificationScope": "Root-reported independent get_edge_function readback: v9 ACTIVE, JWT true, three unchanged source modules; final main native Chrome refresh PASS.",
     "finalCredentialRefreshHttpChecks": {
       "status": "PASS",
       "assets": [
@@ -88,9 +132,9 @@
     }
   },
   "productionUiReadOnlyAcceptance": {
-    "status": "SUPERSEDED_BY_REAL_KHOROOLOL_NATIVE_UI_ACCEPTANCE",
+    "status": "SUPERSEDED_BY_REAL_MAIN_AND_KHOROOLOL_NATIVE_UI_ACCEPTANCE",
     "historicalUnknownStateRetained": true,
-    "currentEvidence": "boost-live-khoroolol-browser-20261211.json"
+    "currentEvidence": "boost-live-main-browser-20261212.json"
   },
   "existingMomoCredential": {
     "source": "Existing MOMO Messenger Render service memory; no token exported",
@@ -106,10 +150,12 @@
     ],
     "adsRead": false,
     "adAccountAccessVerified": false,
-    "usableForBoostMonitoring": false
+    "usableForBoostMonitoring": false,
+    "historical": true,
+    "scope": "Historical Messenger PAGE credential preflight; separate authorized USER credential is used by boost monitoring."
   },
   "browserAuthorization": {
-    "status": "LIVE_KHOROOLOL_VERIFIED_LONG_LIVED_RENEWAL_AND_MAIN_PAGE_MAPPING_PENDING",
+    "status": "LIVE_MAIN_AND_KHOROOLOL_VERIFIED_NO_AUTHENTICATION_HANDOFF_PENDING",
     "evidenceSource": "Root-agent actual native Meta UI observations and explicitly authorized use-case Save; evidence editor made no browser or external calls",
     "nativeChrome": {
       "correctMomoDeveloperAdminAvailable": true,
@@ -233,12 +279,12 @@
       "concurrentWindowInputsAvoided": true,
       "nextAction": "Coordinate shared-window input if needed; the historical password prompt is cancelled and no manual authentication handoff is pending"
     },
-    "reason": "MOMO USER token renewal, same-app server credentials, current v8/source integrity and Horo5 real-source read passed. Post-token UI4board/1archive matches fresh DB: a later preference INSERT after root cleanup is preserved; no restore bug or actor cause is claimed. Only separate main MOMO Page mapping remains a user clarification",
-    "required": "Obtain user clarification for the separate main MOMO Page 111230446983932 ERP mapping; keep the existing Khoroolol registry row and grants unchanged. No password or token handoff is pending",
+    "reason": "User-confirmed main mapping activated; main129/0 and preserved Khoroolol4/1 accepted in actual native browser. Source v9 unchanged and final main fresh Meta refresh PASS.",
+    "required": "No authentication or main mapping clarification pending. Remaining four Page identities are verified; Page519 has a unique existing ERP candidate with backup/activation preflight pending. MOMO11, Momy and Timu have no justified existing ERP bindings.",
     "tokenDestination": "MOMO Supabase server secrets only; never chat, frontend or Git"
   },
   "preparedProviderChange": {
-    "status": "LIVE_VERIFIED_KHOROOLOL_ONLY_MAIN_PAGE_PENDING",
+    "status": "LIVE_MAIN_AND_KHOROOLOL_VERIFIED",
     "bindingExpiryMode": "meta",
     "checks": [
       "issuing app",
@@ -260,36 +306,34 @@
       "skipped": 0
     },
     "releaseRegression": "PASS: integrated release, 615 pass / 0 fail / 2 skipped from 617 tests; isolated local Docker PostgreSQL15; no production calls",
-    "realMomoAdvertisingAcceptance": "PASS_KHOROOLOL_ONLY: 5 real source ads, current board4/archive1 DB-backed and all Meta PAUSED. One newer preference INSERT after root historical cleanup is preserved without actor/cause attribution. Earlier root own archive/restore, cancel and local trials acceptance passed; final local trials0. Long-lived OAuth PASS, finite effective data-access deadline 2027-03-11 16:12:33 local; only main MOMO Page129 ERP mapping requires clarification"
+    "realMomoAdvertisingAcceptance": "Root-reported main129board/0archive, archive/restore, cancel, local simulation delete/cancel, poor reasons and final fresh Meta refresh PASS. Khoroolol4board/1archive preserved. Explicit zero/API error covered synthetically, not observed live.",
+    "latestTargetedTests": {
+      "status": "PASS",
+      "command": "node --test --test-reporter=tap test/boost-model.test.mjs test/boost-service.test.mjs test/boost-meta-provider.test.mjs test/boost-backend.test.mjs test/boost-navigation.test.mjs",
+      "tests": 127,
+      "pass": 127,
+      "fail": 0,
+      "skipped": 0,
+      "environment": "Isolated synthetic local tests; no production credentials or Meta calls"
+    }
   },
   "mutations": {
+    "scope": "Current checkpoint: user-confirmed existing main Page registry mapping and binding merge, own main archive/restore test, and local-only simulations. Historical aggregate counts remain under historicalCheckpoints.2026-12-11.mutations.",
     "metaAds": 0,
     "payments": 0,
-    "messengerConfiguration": 0,
-    "marketingAnalyticsUseCasesAddedToExistingMomoAppByRoot": 1,
-    "adsManagementOrBusinessManagementTokenRequests": 0,
-    "newAdvertisingUserTokensIssued": 1,
-    "facebookLoginForBusinessConfigurationsCreated": 1,
-    "existingTokensRevoked": 0,
-    "newProductionSecrets": 5,
-    "productionEdgeCodeDeploymentsByRoot": 1,
-    "advertisingBindingWrites": 1,
-    "productionDatabase": 2,
-    "scope": "Root activated one new exact Khoroolol binding secret after complete 148-ad Page inventory and existing ERP authorization checks. Total five new server secrets; own preference archive INSERT and restore DELETE returned to baseline. No Meta ad writes, payments, Page registry or grant changes",
-    "productionDatabaseWriteScope": "Root own historical archive INSERT and restore DELETE only; later preference INSERT is independently observed and preserved, not attributed to root or undone",
-    "productionOwnArchivePreferenceInserts": 1,
-    "productionOwnArchivePreferenceDeletes": 1,
-    "pageRegistryWrites": 0,
     "pageGrantWrites": 0,
-    "secretSetOperationsByRoot": 4,
-    "existingServerTokenSecretReplacements": 1,
-    "longLivedTokenExchanges": 1,
-    "historicalOwnArchivePreferenceRowsAfterPreReplacementTest": 0,
-    "currentArchiveUiCount": 1,
-    "currentOwnPreferenceRowCount": "One later scoped row verified; actor/cause unverified",
-    "rootOwnArchiveTestFinalRowsAtCleanup": 0,
-    "currentScopedPreferenceRows": 1,
-    "observedLaterPreferenceInserts": 1
+    "productionSchemaChanges": 0,
+    "mainRegistryMappingApplied": true,
+    "mainBindingMerged": true,
+    "existingKhoroololBindingPreserved": true,
+    "otherSixRegistryRowsUnchanged": true,
+    "mainOwnArchiveTest": {
+      "inserts": 1,
+      "deletes": 1,
+      "finalRows": 0
+    },
+    "mainLocalTrialsFinalRows": 0,
+    "khoroololLaterPreferencePreserved": true
   },
   "timezone": "Asia/Ulaanbaatar",
   "adAccountSelection": {
@@ -375,15 +419,17 @@
       "freshRegistryActiveVerified": true
     },
     "candidateErpRegistryMapping": {
-      "status": "MAIN_MOMO_111_PAGE_MAPPING_STILL_AWAITING_USER_CLARIFICATION",
+      "status": "USER_CONFIRMED_APPLIED_AND_LIVE_ACCEPTED",
       "existingRowName": "Momoshop.mn",
       "existingRowIdPrefix": "2e655ee7",
-      "externalPageId": null,
+      "externalPageId": "111230446983932",
       "candidateAdvertisingPageId": "111230446983932",
-      "mappingConfirmed": false,
-      "registryWritePerformed": false,
+      "mappingConfirmed": true,
+      "registryWritePerformed": true,
       "existingKhoroololPageOverwritten": false,
-      "adCountForCandidatePage": 129
+      "adCountForCandidatePage": 129,
+      "confirmationSource": "Explicit user confirmation of main MOMO Shop to existing Momoshop.mn ERP row",
+      "liveEvidence": "boost-live-main-browser-20261212.json"
     },
     "erpRegistryPageIdentityMustBeVerified": true,
     "selectedDisplayNameIsNotAssumedToBePage": true,
@@ -400,9 +446,10 @@
         "469740319548682": 2
       },
       "uniqueAccountPageMapping": false,
-      "erpVisibleScope": "Only the 5 ads for existing authorized Khoroolol Page 390502957490832"
+      "erpVisibleScope": "Main Page129 plus Khoroolol5 source ads; other four Page IDs14ads remain unbound. Main129board/0archive; Khoroolol4board/1archive.",
+      "inventoryCheckedDateLocal": "2026-12-11"
     },
-    "creativePageRelationshipVerificationScope": "All five Khoroolol ads match actor and effective story prefix 390502957490832; account has six distinct Page IDs, no unique global mapping inferred"
+    "creativePageRelationshipVerificationScope": "Main and Khoroolol exact Page filtering independently accepted; one account still contains six Page IDs. No account-wide unique Page mapping is inferred."
   },
   "authorization": {
     "authorizedOnLocal": "2026-12-11",
@@ -431,7 +478,7 @@
     "allPriorSecretNamesPreserved": true,
     "receiptOutsideGit": "C:/Users/begii/.codex/releases/momo-boost-app-credential-transfer-20261211.json",
     "credentialValuesInFilesLogsOrGit": false,
-    "productionBindingActivationScope": "Only existing authorized Khoroolol Page 390502957490832",
+    "productionBindingActivationScope": "Existing user-confirmed main Momoshop.mn plus preserved existing Khoroolol Page; exact server bindings only.",
     "secretNamesAfterBindingActivation": 20
   },
   "releaseIntegration": {
@@ -523,7 +570,15 @@
     "latestDocumentationCommitPrefix": "59252d1",
     "latestReleaseBranchCommitPrefix": "e9b81d8",
     "releaseBranchPushPerformed": true,
-    "mainCodeChanged": false
+    "mainCodeChanged": false,
+    "latestKnownRemoteMain": {
+      "commit": "b53dd3ecc6b473383bc0dca2bfcc6f08b57b4092",
+      "title": "Add reversible employee deletion with guarded Trash restore",
+      "source": "Root-reported fresh origin/main; legitimate unrelated chat changes",
+      "boostAssets": "Four production Boost assets verified against test source; no whole public asset-set assertion for this remote commit",
+      "wholePublicAssetSetVerified": false,
+      "mergePerformedByEvidenceEditor": false
+    }
   },
   "historicalProductionUiUnknownState": {
     "status": "PASS_UI_UNKNOWN_STATE_ONLY",
@@ -541,72 +596,67 @@
     "archiveCrudPerformed": false,
     "evidenceEditorExternalCalls": 0,
     "historical": true,
-    "scope": "Before binding activation; superseded by current Khoroolol-only live acceptance"
+    "scope": "Historical pre-activation unknown-state check; superseded by Dec11 Khoroolol and Dec12 main live acceptance."
   },
   "productionUiAcceptance": {
-    "status": "PASS_WITH_LATER_PREFERENCE_INSERT_PRESERVED",
-    "method": "ROOT_MANUAL_NATIVE_UI; not agent-automated browser tests",
-    "liveAdsRows": 5,
-    "externalPageId": "390502957490832",
-    "allMetaStatuses": "PAUSED",
-    "allMetricsState": "MISSING",
-    "metricsNotInventedAsZero": true,
-    "archiveRestoreCancelSimulationDelete": "PASS",
-    "productionOwnPreferenceInserts": 1,
-    "productionOwnPreferenceDeletes": 1,
-    "finalArchive": 1,
-    "finalLocalTrials": 0,
-    "finalReload": "PASS_CURRENT_FOUR_BOARD_ONE_ARCHIVE_DB_BACKED",
-    "evidence": "boost-live-khoroolol-browser-20261211.json",
-    "historicalPreReplacementStatus": "PASS_REAL_KHOROOLOL_ONLY",
-    "postTokenReplacementUiCheck": {
-      "status": "PASS_WITH_LATER_PREFERENCE_INSERT_PRESERVED",
-      "inventoryAds": 5,
+    "status": "PASS_ROOT_REPORTED_MAIN_FINAL_FRESH_REFRESH",
+    "method": "Root-reported actual native Chrome UI in the existing authenticated ERP Admin session. Documentation editor did not perform these UI or production checks.",
+    "main": {
+      "actualRows": 129,
+      "boardRows": 129,
+      "archivedRows": 0,
+      "pageNameVisible": true,
+      "selectedPage": "Momoshop.mn"
+    },
+    "mainExternalPageId": "111230446983932",
+    "period": {
+      "since": "2026-12-05",
+      "until": "2026-12-11"
+    },
+    "khoroololPreserved": {
+      "externalPageId": "390502957490832",
       "boardRows": 4,
       "archivedRows": 1,
-      "allMetaStatuses": "PAUSED",
-      "databaseCheckedAtUtc": "2026-12-11T09:11:26Z",
-      "databaseCheckedAtLocal": "2026-12-11 17:11:26 Asia/Ulaanbaatar",
-      "currentScopedPreferenceRows": 1,
-      "preferenceAdId": "120242979637370682",
-      "preferenceCreatedAtUtc": "2026-12-11T09:00:47.684031Z",
-      "preferenceCreatedAtLocal": "2026-12-11 17:00:47.684031 Asia/Ulaanbaatar",
-      "rootOwnEarlierArchiveRestoreCleanupLocal": "2026-12-11 about 16:47 Asia/Ulaanbaatar",
-      "createdAfterRootCleanup": true,
-      "rowWasNewInsertNotUpdate": true,
-      "actorAttribution": "UNVERIFIED; no actor hash or personal identity recorded",
-      "cause": "UNDETERMINED",
-      "newerPreferencePreserved": true,
-      "furtherPreferenceMutationPlanned": false,
-      "rootWillNotRestoreOrUndoNewerPreference": true,
-      "expectedCurrentStateIsFourBoardOneArchive": true,
-      "serverTokenAndV8MetadataPassUnaffected": true
+      "laterExistingPreferencePreserved": true
     },
-    "finalBoard": 4,
-    "totalSourceAds": 5
+    "archiveRestoreCancelSimulationDelete": "PASS",
+    "poorReasonFilter": "PASS_WITH_SYNTHETIC_POLICY",
+    "metricsAcceptance": {
+      "missingObservedLive": true,
+      "nonzeroObservedLive": true,
+      "explicitZeroObservedLive": false,
+      "apiErrorObservedLive": false,
+      "explicitZeroAndApiError": "Covered by isolated synthetic targeted tests; not labelled live PASS",
+      "actualBusinessMetricValuesRecordedHere": false
+    },
+    "finalLocalTrials": 0,
+    "finalReload": "PASS_ROOT_REPORTED_MAIN129BOARD_ZEROARCHIVE_FRESH_META",
+    "evidence": "boost-live-main-browser-20261212.json",
+    "documentationEditorPerformedUiChecks": false
   },
   "mainPageMappingPreparation": {
+    "status": "USER_CONFIRMED_APPLIED_VERIFIED",
     "outsideGit": true,
     "localChecksPass": 17,
     "scopedBackupChecksPass": 11,
-    "productionMappingChanged": false
+    "productionMappingChanged": true,
+    "existingRowIdPrefix": "2e655ee7",
+    "externalPageId": "111230446983932",
+    "existingGrantsUsed": true,
+    "newPageGrants": 0,
+    "activationReceiptsOutsideGit": true
   },
   "productionIntegrityAudit": {
-    "pageRegistryWholeRowMd5": {
-      "rowsCompared": 7,
-      "allUnchanged": true
-    },
+    "status": "PASS_ROOT_REPORTED_POST_APPLY",
+    "changedRegistryRow": "Only user-confirmed existing main Momoshop.mn mapping",
+    "otherRegistryRowsCompared": 6,
+    "otherRegistryRowsUnchanged": true,
     "grantAclRlsSurfacesCompared": 9,
     "allAuthorizationSurfacesUnchanged": true,
-    "secretNamesTotal": 20,
-    "allFiveNewSecretNamesPresent": true,
-    "secretSetOperations": 4,
-    "secretSetOperationScopes": [
-      "initial token",
-      "same-app configuration keys",
-      "exact existing Khoroolol binding",
-      "only existing token key replaced after standard exchange"
-    ]
+    "existingKhoroololBindingPreserved": true,
+    "metaWrites": 0,
+    "payments": 0,
+    "sourceCodeChanged": false
   },
   "longLivedTokenExchange": {
     "status": "PASS_OFFICIAL_NORMAL_SERVER_OAUTH_EXCHANGE",
@@ -684,27 +734,19 @@
     ]
   },
   "productionArchiveResolution": {
-    "status": "PASS_WITH_LATER_PREFERENCE_INSERT_PRESERVED",
-    "inventoryAds": 5,
-    "boardRows": 4,
-    "archivedRows": 1,
-    "allMetaStatuses": "PAUSED",
-    "databaseCheckedAtUtc": "2026-12-11T09:11:26Z",
-    "databaseCheckedAtLocal": "2026-12-11 17:11:26 Asia/Ulaanbaatar",
-    "currentScopedPreferenceRows": 1,
-    "preferenceAdId": "120242979637370682",
-    "preferenceCreatedAtUtc": "2026-12-11T09:00:47.684031Z",
-    "preferenceCreatedAtLocal": "2026-12-11 17:00:47.684031 Asia/Ulaanbaatar",
-    "rootOwnEarlierArchiveRestoreCleanupLocal": "2026-12-11 about 16:47 Asia/Ulaanbaatar",
-    "createdAfterRootCleanup": true,
-    "rowWasNewInsertNotUpdate": true,
-    "actorAttribution": "UNVERIFIED; no actor hash or personal identity recorded",
-    "cause": "UNDETERMINED",
-    "newerPreferencePreserved": true,
-    "furtherPreferenceMutationPlanned": false,
-    "rootWillNotRestoreOrUndoNewerPreference": true,
-    "expectedCurrentStateIsFourBoardOneArchive": true,
-    "serverTokenAndV8MetadataPassUnaffected": true
+    "status": "PASS_MAIN_CLEANUP_AND_KHOROOLOL_LATER_PREFERENCE_PRESERVED",
+    "main": {
+      "boardRows": 129,
+      "archivedRows": 0,
+      "localTrials": 0
+    },
+    "khoroolol": {
+      "boardRows": 4,
+      "archivedRows": 1,
+      "laterPreferencePreserved": true,
+      "historicalEvidence": "boost-live-khoroolol-browser-20261211.json"
+    },
+    "source": "Root-reported native UI and prior independent database checks"
   },
   "archiveServiceReview": {
     "status": "PASS",
@@ -718,5 +760,312 @@
     "noPrecisionOrRaceBugFound": true,
     "filesChanged": false,
     "liveCallsPerformed": false
+  },
+  "historicalCheckpoints": {
+    "2026-12-11": {
+      "historical": true,
+      "note": "Historical Khoroolol-only checkpoint. Main mapping pending and v8 metadata below describe Dec11 only, superseded by the Dec12 current state.",
+      "status": "LIVE_KHOROOLOL_PASS_LATER_PREFERENCE_PRESERVED_MAIN_PAGE_MAPPING_PENDING",
+      "productionBackendMetadata": {
+        "version": 8,
+        "status": "ACTIVE",
+        "verifyJwt": true,
+        "bundleSha256": "07dbc8afe9946b1c52e1142dc4ab50ab202d4d02cea2be310cd48abb99485333",
+        "sameSourceAsHistoricalV4": true,
+        "additionalCodeSourceRedeployPerformed": false,
+        "versionIncrementCause": "Not independently established; source is unchanged and no cause is inferred from credential updates",
+        "previousVerifiedVersionBeforeCredentialRefresh": 7,
+        "all20SecretNamesRetainedAfterTokenReplacement": true
+      },
+      "productionUiAcceptance": {
+        "status": "PASS_WITH_LATER_PREFERENCE_INSERT_PRESERVED",
+        "method": "ROOT_MANUAL_NATIVE_UI; not agent-automated browser tests",
+        "liveAdsRows": 5,
+        "externalPageId": "390502957490832",
+        "allMetaStatuses": "PAUSED",
+        "allMetricsState": "MISSING",
+        "metricsNotInventedAsZero": true,
+        "archiveRestoreCancelSimulationDelete": "PASS",
+        "productionOwnPreferenceInserts": 1,
+        "productionOwnPreferenceDeletes": 1,
+        "finalArchive": 1,
+        "finalLocalTrials": 0,
+        "finalReload": "PASS_CURRENT_FOUR_BOARD_ONE_ARCHIVE_DB_BACKED",
+        "evidence": "boost-live-khoroolol-browser-20261211.json",
+        "historicalPreReplacementStatus": "PASS_REAL_KHOROOLOL_ONLY",
+        "postTokenReplacementUiCheck": {
+          "status": "PASS_WITH_LATER_PREFERENCE_INSERT_PRESERVED",
+          "inventoryAds": 5,
+          "boardRows": 4,
+          "archivedRows": 1,
+          "allMetaStatuses": "PAUSED",
+          "databaseCheckedAtUtc": "2026-12-11T09:11:26Z",
+          "databaseCheckedAtLocal": "2026-12-11 17:11:26 Asia/Ulaanbaatar",
+          "currentScopedPreferenceRows": 1,
+          "preferenceAdId": "120242979637370682",
+          "preferenceCreatedAtUtc": "2026-12-11T09:00:47.684031Z",
+          "preferenceCreatedAtLocal": "2026-12-11 17:00:47.684031 Asia/Ulaanbaatar",
+          "rootOwnEarlierArchiveRestoreCleanupLocal": "2026-12-11 about 16:47 Asia/Ulaanbaatar",
+          "createdAfterRootCleanup": true,
+          "rowWasNewInsertNotUpdate": true,
+          "actorAttribution": "UNVERIFIED; no actor hash or personal identity recorded",
+          "cause": "UNDETERMINED",
+          "newerPreferencePreserved": true,
+          "furtherPreferenceMutationPlanned": false,
+          "rootWillNotRestoreOrUndoNewerPreference": true,
+          "expectedCurrentStateIsFourBoardOneArchive": true,
+          "serverTokenAndV8MetadataPassUnaffected": true
+        },
+        "finalBoard": 4,
+        "totalSourceAds": 5
+      },
+      "mainPageMappingPreparation": {
+        "outsideGit": true,
+        "localChecksPass": 17,
+        "scopedBackupChecksPass": 11,
+        "productionMappingChanged": false
+      },
+      "productionIntegrityAudit": {
+        "pageRegistryWholeRowMd5": {
+          "rowsCompared": 7,
+          "allUnchanged": true
+        },
+        "grantAclRlsSurfacesCompared": 9,
+        "allAuthorizationSurfacesUnchanged": true,
+        "secretNamesTotal": 20,
+        "allFiveNewSecretNamesPresent": true,
+        "secretSetOperations": 4,
+        "secretSetOperationScopes": [
+          "initial token",
+          "same-app configuration keys",
+          "exact existing Khoroolol binding",
+          "only existing token key replaced after standard exchange"
+        ]
+      },
+      "mutations": {
+        "metaAds": 0,
+        "payments": 0,
+        "messengerConfiguration": 0,
+        "marketingAnalyticsUseCasesAddedToExistingMomoAppByRoot": 1,
+        "adsManagementOrBusinessManagementTokenRequests": 0,
+        "newAdvertisingUserTokensIssued": 1,
+        "facebookLoginForBusinessConfigurationsCreated": 1,
+        "existingTokensRevoked": 0,
+        "newProductionSecrets": 5,
+        "productionEdgeCodeDeploymentsByRoot": 1,
+        "advertisingBindingWrites": 1,
+        "productionDatabase": 2,
+        "scope": "Root activated one new exact Khoroolol binding secret after complete 148-ad Page inventory and existing ERP authorization checks. Total five new server secrets; own preference archive INSERT and restore DELETE returned to baseline. No Meta ad writes, payments, Page registry or grant changes",
+        "productionDatabaseWriteScope": "Root own historical archive INSERT and restore DELETE only; later preference INSERT is independently observed and preserved, not attributed to root or undone",
+        "productionOwnArchivePreferenceInserts": 1,
+        "productionOwnArchivePreferenceDeletes": 1,
+        "pageRegistryWrites": 0,
+        "pageGrantWrites": 0,
+        "secretSetOperationsByRoot": 4,
+        "existingServerTokenSecretReplacements": 1,
+        "longLivedTokenExchanges": 1,
+        "historicalOwnArchivePreferenceRowsAfterPreReplacementTest": 0,
+        "currentArchiveUiCount": 1,
+        "currentOwnPreferenceRowCount": "One later scoped row verified; actor/cause unverified",
+        "rootOwnArchiveTestFinalRowsAtCleanup": 0,
+        "currentScopedPreferenceRows": 1,
+        "observedLaterPreferenceInserts": 1
+      },
+      "browserAuthorization": {
+        "status": "LIVE_MAIN_AND_KHOROOLOL_VERIFIED_NO_AUTHENTICATION_HANDOFF_PENDING",
+        "evidenceSource": "Root-agent actual native Meta UI observations and explicitly authorized use-case Save; evidence editor made no browser or external calls",
+        "nativeChrome": {
+          "correctMomoDeveloperAdminAvailable": true,
+          "appId": "1629471241698666",
+          "appStatus": "Published",
+          "publishedStatePreservedAfterUseCaseSave": true,
+          "developerUrlBusinessId": "594919316567529",
+          "existingUseCase": "Messenger",
+          "messengerUseCasePreserved": true,
+          "marketingAnalyticsUseCase": {
+            "addedOnLocal": "2026-12-11",
+            "title": "Measure ad performance data with Marketing API",
+            "enum": "MARKETING_API_ADS_ANALYTICS",
+            "saveCompletedByRoot": true,
+            "adsReadPermissionTableState": "READY FOR TESTING",
+            "tier": "Limited Marketing API Tier",
+            "defaultPermissionNamesAlsoListed": [
+              "ads_management",
+              "business_management"
+            ],
+            "tokenRequestWithThoseAdditionalScopesPerformed": false,
+            "permissionTableIsNotTokenScopeAcceptance": true
+          },
+          "advertisingPermissionVerified": true,
+          "newAdvertisingUserTokenIssued": true,
+          "existingExplorerInputClearedUiOnly": true,
+          "existingTokenRevoked": false,
+          "automationRecovery": {
+            "status": "HISTORICAL_HELPER_BLOCKER_TOKEN_NOW_CREATED",
+            "observation": "Earlier native helper routing/request/cache failures did not issue a token. Root subsequently completed explicit MOMO consent and official debugger verification",
+            "newTokenObtained": true,
+            "currentBlocker": null,
+            "currentStatus": "Normal same-app server OAuth exchange passed; prior UI password prompt cancelled, no manual handoff pending"
+          },
+          "facebookLoginForBusinessConfiguration": {
+            "name": "MOMO ERP Boost Readonly",
+            "id": "1133807382812445",
+            "type": "General",
+            "tokenType": "User",
+            "productsSelected": [],
+            "requestedPermissions": [
+              "ads_read"
+            ],
+            "explicitConsentSaved": true,
+            "existingMomoAppId": "1629471241698666"
+          },
+          "newAdvertisingUserCredential": {
+            "officialDebuggerVerified": true,
+            "valid": true,
+            "type": "USER",
+            "appId": "1629471241698666",
+            "verifiedScopes": [
+              "ads_read",
+              "pages_show_list",
+              "pages_messaging",
+              "pages_manage_metadata",
+              "public_profile"
+            ],
+            "newlyRequestedPermission": "ads_read",
+            "otherScopesAreExistingGrants": true,
+            "expiresAtUnixSeconds": 0,
+            "dataAccessExpiresAtUnixSeconds": 1804752753,
+            "longLivedExchange": "PASS_OFFICIAL_NORMAL_SERVER_OAUTH_EXCHANGE",
+            "storage": "MOMO_SUPABASE_SERVER_SECRET",
+            "supabaseSecretStored": true,
+            "supabaseSecretName": "BOOST_META_ACCESS_TOKEN_MOMO",
+            "storageVerification": {
+              "projectRef": "lxjkkqypiwnnrjmnpick",
+              "authenticatedMomoProjectUiSave": true,
+              "customSecretNameVisibleAfterSave": true,
+              "formClearedAfterSave": true,
+              "independentNamesOnlyCliVerification": true,
+              "secretNamesCount": 16,
+              "newSecretNamePresent": true,
+              "secretValuesIncludedInEvidence": false,
+              "existingKeyReplacedWithExchangedCredential": true,
+              "allSecretNamesRetained": 20
+            },
+            "tokenValueIncludedInEvidence": false,
+            "expiresLocal": null,
+            "historicalShortToken": {
+              "expiresAtUnixSeconds": 1796983200,
+              "expiresLocal": "2026-12-11 18:00 Asia/Ulaanbaatar",
+              "supersededByVerifiedServerExchange": true
+            },
+            "expiresAtExplicitZero": true,
+            "effectiveDeadlineUnixSeconds": 1804752753,
+            "effectiveDeadlineLocal": "2027-03-11 16:12:33 Asia/Ulaanbaatar",
+            "expiryInterpretation": "Explicit Meta token expires_at 0 with finite data-access deadline; not forever and not an assumed 60 days"
+          },
+          "explorerAfterExchange": {
+            "sameKnownUser": true,
+            "validShortToken": true,
+            "inputMatchesPriorSecret": false,
+            "serverLongLivedSecretNotOverwrittenByExplorerRestore": true
+          }
+        },
+        "inAppBrowser": {
+          "canAccessVerifiedMomoApp": false,
+          "fullPageAccessObserved": true,
+          "externalPageId": "390502957490832",
+          "businessId": "4603759103181508",
+          "businessName": "momoshopmn",
+          "businessSettingsObservations": {
+            "adAccounts": "No ad accounts added",
+            "apps": "No apps added",
+            "pageConnectedAssets": "None shown",
+            "scopeLimit": "These observations apply only to the displayed business and browser identity; they do not establish that no MOMO ad account exists elsewhere"
+          },
+          "pageAdCenter": {
+            "state": "Ready to create your first ad",
+            "authoritativeAdvertisingInventory": false,
+            "realAdsCount": null,
+            "interpretation": "Identity-specific null state; do not infer that all real ads equal zero"
+          }
+        },
+        "sharedBrowserCoordination": {
+          "nativeChromeUsedByOtherActiveChat": true,
+          "otherChat": "Chat bot",
+          "otherWork": "Existing MOMO Messenger Graph Explorer review",
+          "concurrentWindowInputsAvoided": true,
+          "nextAction": "Coordinate shared-window input if needed; the historical password prompt is cancelled and no manual authentication handoff is pending"
+        },
+        "reason": "User-confirmed main mapping activated; main129/0 and preserved Khoroolol4/1 accepted in actual native browser. Source v9 unchanged and final main fresh Meta refresh PASS.",
+        "required": "No authentication or main mapping clarification pending. Four other Page identities/ERP UUID mappings remain unverified; no inferred bindings.",
+        "tokenDestination": "MOMO Supabase server secrets only; never chat, frontend or Git"
+      },
+      "preparedProviderAcceptance": "PASS_KHOROOLOL_ONLY: 5 real source ads, current board4/archive1 DB-backed and all Meta PAUSED. One newer preference INSERT after root historical cleanup is preserved without actor/cause attribution. Earlier root own archive/restore, cancel and local trials acceptance passed; final local trials0. Long-lived OAuth PASS, finite effective data-access deadline 2027-03-11 16:12:33 local; only main MOMO Page129 ERP mapping requires clarification",
+      "mainMappingCandidate": {
+        "status": "USER_CONFIRMED_APPLIED_AND_LIVE_ACCEPTED",
+        "existingRowName": "Momoshop.mn",
+        "existingRowIdPrefix": "2e655ee7",
+        "externalPageId": "111230446983932",
+        "candidateAdvertisingPageId": "111230446983932",
+        "mappingConfirmed": true,
+        "registryWritePerformed": true,
+        "existingKhoroololPageOverwritten": false,
+        "adCountForCandidatePage": 129,
+        "confirmationSource": "Explicit user confirmation of main MOMO Shop to existing Momoshop.mn ERP row",
+        "liveEvidence": "boost-live-main-browser-20261212.json"
+      }
+    }
+  },
+  "remainingPageMappings": {
+    "status": "FOUR_IDENTITIES_VERIFIED_ONE_ACTIVATION_PREFLIGHT_THREE_WITHOUT_ERP_MAPPING",
+    "adsNotBoundToErp": 14,
+    "pageCount": 4,
+    "pageIds": [
+      "591372227389215",
+      "574979225690328",
+      "519281584605540",
+      "469740319548682"
+    ],
+    "knownNames": [
+      {
+        "pageId": "591372227389215",
+        "name": "MOMO SHOP 11-р хороолол",
+        "identityStatus": "VERIFIED_PREVIOUS_META_ME_ACCOUNTS",
+        "registryMapping": "UNVERIFIED; do not infer ambiguous MOMO/Ebrand/MD row"
+      },
+      {
+        "pageId": "574979225690328",
+        "name": "Momy брэнд",
+        "identityStatus": "VERIFIED_PREVIOUS_META_ME_ACCOUNTS",
+        "registryMapping": "UNVERIFIED; do not infer ambiguous MOMO/Ebrand/MD row"
+      },
+      {
+        "pageId": "519281584605540",
+        "name": "19900 хүргэлт үнэгүй",
+        "canonicalUrl": "https://www.facebook.com/Hureltunegui/",
+        "identityStatus": "ROOT_VERIFIED_NATIVE_CHROME_NUMERIC_URL_REDIRECT_AND_MANAGE_PAGE_PROFILE_HEADING",
+        "existingErpRowIdPrefix": "505acfd7",
+        "registryMapping": "UNIQUE_EXACT_EXISTING_ERP_NAME_MATCH",
+        "activationStatus": "BACKUP_AND_ACTIVATION_PREFLIGHT_PENDING; NOT CLAIMED ACTIVE",
+        "ads": 1
+      },
+      {
+        "pageId": "469740319548682",
+        "name": "Timu",
+        "canonicalUrl": "https://www.facebook.com/timu.mongolia/",
+        "identityStatus": "ROOT_VERIFIED_NATIVE_CHROME_NUMERIC_URL_REDIRECT_AND_MANAGE_PAGE_PROFILE_HEADING",
+        "registryMapping": "NO_MATCH_AMONG_EXISTING_SEVEN_ERP_ROWS",
+        "activationStatus": "UNBOUND; NO NEW ERP ROW OR GRANT CREATED",
+        "ads": 2
+      }
+    ],
+    "unknownNameIds": [],
+    "unverifiedErpMappings": [
+      "591372227389215",
+      "574979225690328",
+      "469740319548682"
+    ],
+    "activationPreflightPendingPageId": "519281584605540",
+    "note": "All four remaining Page identities checked. One unique existing ERP candidate awaits root backup/activation. Three Pages remain without justified ERP mappings. No names are guessed."
   }
 }
