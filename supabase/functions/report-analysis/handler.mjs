@@ -182,16 +182,15 @@ export function createReportAnalysisHandler({ createClient, env = {}, fetchImpl 
         const { data: identity, error: authError } = await caller.auth.getUser(authorization.slice(7)); check();
         const actor = identity?.user;
         if (authError || !UUID.test(actor?.id ?? '') || actor.is_anonymous === true) fail(401, 'unauthorized', 'Нэвтрэх хугацаа дууссан байна. Дахин нэвтэрнэ үү.');
-        const [profileResult, viewResult, editResult, manageResult] = await Promise.all([
+        const [profileResult, accessResult] = await Promise.all([
           caller.from('profiles').select('organization_id,status').eq('id', actor.id).single(),
-          caller.rpc('has_permission', { required_permission: 'reports.view' }),
-          caller.rpc('has_permission', { required_permission: 'reports.edit' }),
-          caller.rpc('has_permission', { required_permission: 'reports.manage' }),
+          caller.rpc('report_access_capabilities'),
         ]); check();
-        const profile = profileResult?.data, manage = manageResult?.data === true;
-        if ([profileResult, viewResult, editResult, manageResult].some(result => result?.error) ||
+        const profile = profileResult?.data, access = accessResult?.data, manage = access?.can_manage === true;
+        if ([profileResult, accessResult].some(result => result?.error) ||
             profile?.status !== 'active' || !UUID.test(profile?.organization_id ?? '') ||
-            (!manage && !(viewResult?.data === true && editResult?.data === true))) {
+            !object(access) || access.can_view !== true || access.can_edit !== true ||
+            typeof access.can_manage !== 'boolean') {
           fail(403, 'permission_denied', 'Тайланд анализ хийх эрх хүрэлцэхгүй байна.');
         }
         const result = await caller.from('periodic_reports')

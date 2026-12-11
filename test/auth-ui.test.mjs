@@ -43,7 +43,12 @@ function fixture(options = {}) {
   };
   const session = () => options.session === undefined ? null : options.session;
   const client = {
-    async rpc(name) { calls.rpc.push(name); return options.ownerProof ? options.ownerProof() : { data: options.settingsOwner === true }; },
+    async rpc(name) {
+      calls.rpc.push(name);
+      if (name === 'is_settings_owner') return options.ownerProof ? options.ownerProof() : { data: options.settingsOwner === true };
+      if (name === 'report_access_capabilities') return options.reportProof ? options.reportProof() : { data: options.reportCapabilities ?? {can_view:false,can_edit:false,can_manage:false} };
+      throw new Error('Unexpected fixture RPC.');
+    },
     from(table) { const query = {
       select() { return query; }, eq() { return query; }, single() { return resultFor(table); }, maybeSingle() { return resultFor(table); },
       then(yes, no) { return resultFor(table).then(yes, no); },
@@ -87,7 +92,7 @@ test('protected settings and report administration require server owner proof ev
     assert.equal(f.window.nexerpAuth.settingsOwner, settingsOwner);
     assert.equal(f.window.nexerpAuth.can('reports.edit'), true);
     for (const code of ['users.manage', 'settings.manage', 'reports.manage']) assert.equal(f.window.nexerpAuth.can(code), settingsOwner);
-    assert.deepEqual(f.calls.rpc, ['is_settings_owner']);
+    assert.deepEqual(f.calls.rpc, ['is_settings_owner', 'report_access_capabilities']);
   }
 });
 
@@ -107,9 +112,45 @@ test('a delayed owner proof cannot reopen private state after logout', async () 
 });
 
 test('ordinary token renewal keeps the same authorization identity for open report drafts', async () => {
-  const f=fixture({session:SESSION,settingsOwner:true,permissions:['reports.view','settings.manage']});await flush();
+  const f=fixture({session:SESSION,settingsOwner:true,permissions:['reports.view','settings.manage'],reportCapabilities:{can_view:true,can_edit:true,can_manage:true}});await flush();
   const before=f.window.nexerpAuth;f.emitAuth('TOKEN_REFRESHED');await flush();
   assert.equal(f.window.nexerpAuth,before);assert.equal(f.calls.reload,0);assert.equal(f.document.body.children.length,1);
+});
+
+test('periodic report assignment proof grants scoped access to a role-less employee', async () => {
+  const f=fixture({session:SESSION,noRoles:true,reportCapabilities:{can_view:true,can_edit:true,can_manage:false}});await flush();
+  assert.equal(f.window.nexerpAuth.can('periodic_reports.view'),true);
+  assert.equal(f.window.nexerpAuth.can('periodic_reports.edit'),true);
+  for(const code of ['periodic_reports.manage','reports.view','reports.edit','reports.manage','settings.manage'])assert.equal(f.window.nexerpAuth.can(code),false);
+});
+
+test('raw legacy report grants cannot manufacture periodic report capabilities', async () => {
+  const f=fixture({session:SESSION,settingsOwner:true,permissions:['reports.view','reports.edit','reports.manage','periodic_reports.view','periodic_reports.edit','periodic_reports.manage']});await flush();
+  for(const level of ['view','edit','manage'])assert.equal(f.window.nexerpAuth.can(`periodic_reports.${level}`),false);
+  assert.equal(f.window.nexerpAuth.can('reports.view'),true);
+});
+
+test('invalid or failed periodic report proof denies only periodic access', async () => {
+  const invalid=[null,[],true,{can_view:'true',can_edit:false,can_manage:false},{can_view:false,can_edit:true,can_manage:false},{can_view:true,can_edit:true,can_manage:true},{can_view:true,can_edit:false}];
+  const proofs=[...invalid.map(data=>async()=>({data})),async()=>({data:{can_view:true,can_edit:true,can_manage:false},error:{code:'42501'}}),async()=>{throw new Error('private');}];
+  for(const reportProof of proofs){
+    const f=fixture({session:SESSION,permissions:['orders.read','reports.view'],reportProof});await flush();
+    assert.equal(f.node('#auth-gate').hidden,true);assert.equal(f.window.nexerpAuth.can('orders.read'),true);
+    assert.equal(f.window.nexerpAuth.can('reports.view'),true);
+    for(const level of ['view','edit','manage'])assert.equal(f.window.nexerpAuth.can(`periodic_reports.${level}`),false);
+  }
+});
+
+test('a delayed periodic proof cannot reopen state after logout', async () => {
+  const wait=deferred(),f=fixture({session:SESSION,reportProof:()=>wait.promise});await flush();
+  f.emitAuth('SIGNED_OUT',null);wait.resolve({data:{can_view:true,can_edit:true,can_manage:false}});await flush();
+  assert.equal(f.window.nexerpAuth,undefined);assert.equal(f.document.body.children.length,0);
+});
+
+test('periodic report access changes clear private authorization on renewal', async () => {
+  const f=fixture({session:SESSION,reportCapabilities:{can_view:true,can_edit:true,can_manage:false}});await flush();
+  f.options.reportCapabilities={can_view:false,can_edit:false,can_manage:false};
+  f.emitAuth('TOKEN_REFRESHED');await flush();assert.equal(f.window.nexerpAuth,undefined);assert.equal(f.calls.reload,1);
 });
 
 test('changed owner proof or permission grants on renewal clear private state', async () => {

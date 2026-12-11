@@ -29,14 +29,16 @@ test('full-mode rollback preserves legacy permissions and valid requested views'
 });
 
 test('report-only employees can open reports in the restricted release without other module grants',()=>{
-  for(const permission of ['reports.view','reports.manage']){
+  for(const permission of ['periodic_reports.view']){
     const p=create({mode:'ai-social',can:code=>code===permission});
     assert.equal(p.initial(),'reports');assert.equal(p.initial('reports'),'reports');
     assert.equal(p.allowed('reports'),true);assert.equal(p.allowed('settings'),false);
     assert.equal(p.allowed('ai-inbox'),false);assert.equal(p.allowed('orders'),false);
   }
-  const denied=create({mode:'ai-social',can:code=>code==='reports.edit'});
-  assert.equal(denied.allowed('reports'),false);assert.equal(denied.initial('reports'),null);
+  for(const permission of ['reports.view','reports.edit','reports.manage','periodic_reports.edit','periodic_reports.manage']){
+    const denied=create({mode:'ai-social',can:code=>code===permission});
+    assert.equal(denied.allowed('reports'),false);assert.equal(denied.initial('reports'),null);
+  }
   const local=create({mode:'ai-social',localMock:true,can:()=>false});
   assert.equal(local.allowed('reports'),false);assert.equal(local.allowed('ai-inbox'),true);
 });

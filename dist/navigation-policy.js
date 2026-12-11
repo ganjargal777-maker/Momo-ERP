@@ -1,5 +1,5 @@
 (() => {
-  const permissions = Object.freeze({dashboard:['dashboard.view'],leads:['leads.read'],orders:['orders.read'],delivery:['deliveries.read'],products:['products.read'],warehouse:['inventory.read'],finance:['finance.view'],reports:['reports.view','reports.manage'],boost:['social_inbox.read'],customers:['orders.read','leads.read'],settings:['settings.manage'],'ai-assistant':['ai_assistant.use'],'ai-inbox':['social_inbox.read']});
+  const permissions = Object.freeze({dashboard:['dashboard.view'],leads:['leads.read'],orders:['orders.read'],delivery:['deliveries.read'],products:['products.read'],warehouse:['inventory.read'],finance:['finance.view'],reports:['periodic_reports.view'],boost:['social_inbox.read'],customers:['orders.read','leads.read'],settings:['settings.manage'],'ai-assistant':['ai_assistant.use'],'ai-inbox':['social_inbox.read']});
   window.MomoNavigationPolicy = {
     create({mode='full',can=()=>false,localMock=false,employee=false}={}) {
       if(!['full','ai-social'].includes(mode))throw new Error('Unknown ERP UI mode.');

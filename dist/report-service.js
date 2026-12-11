@@ -2,6 +2,7 @@
 (function(global) {
   'use strict';
   const uuidPattern=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
+  const capabilities=Object.freeze({'reports.view':'periodic_reports.view','reports.edit':'periodic_reports.edit','reports.manage':'periodic_reports.manage'});
   const uuid=value=>{if(!uuidPattern.test(value??''))throw new Error('Бүртгэлийн дугаар буруу байна.');return value;};
   const friendly=error=>Object.assign(new Error(({PGRST202:'Тайлангийн backend шинэчлэлт хараахан нэвтрээгүй байна.',PGRST205:'Тайлангийн хүснэгт хараахан нэвтрээгүй байна.','42501':'Энэ тайланд хандах эсвэл засах эрх байхгүй.','40001':'Тайлан өөр хэрэглэгчээр шинэчлэгдсэн байна. Бичсэнээ хуулж аваад шинэ төлөв ачаална уу.','23505':'Энэ албаны ижил хугацааны тайлан аль хэдийн байна. Жагсаалтаа шинэчилнэ үү.','P0002':'Тайлан олдсонгүй эсвэл хандах эрхгүй байна.','23514':'Тайлангийн мэдээлэл шаардлага хангахгүй байна.'})[error?.code]??'Хүсэлт амжилтгүй. Холболтоо шалгаад дахин оролдоно уу.'),{code:error?.code??'request_failed'});
   class MomoReportService {
@@ -9,7 +10,7 @@
       if(!auth?.client) throw new Error('Нэвтэрсэн Supabase холболт шаардлагатай.');
       this.auth=auth;this.client=auth.client;this.organizationId=uuid(auth.profile?.organizationId??auth.profile?.organization_id);this.actorId=uuid(auth.profile?.id);
     }
-    can(code){return this.auth.can?.(code)===true;}
+    can(code){return Object.hasOwn(capabilities,code)&&this.auth.can?.(capabilities[code])===true;}
     ensure(code='reports.view') {
       if(!(this.can(code)||(code==='reports.view'&&this.can('reports.manage'))) || this.auth.profile?.id!==this.actorId || (this.auth.profile?.organizationId??this.auth.profile?.organization_id)!==this.organizationId || global.nexerpAuth!==this.auth) throw friendly({code:'42501'});
     }
@@ -38,8 +39,14 @@
       if(row.id){payload.id=uuid(row.id);if(!Number.isSafeInteger(row.version)||row.version<1)throw new Error('Тайлангийн хувилбар буруу. Шинэчилнэ үү.');payload.expected_version=row.version;}
       return this.rpc('report_save',{payload});
     }
-    async createDepartment(name,templateKey) {this.ensure('reports.manage');if(!Object.hasOwn(global.MomoReportModel.types,templateKey)||name!==global.MomoReportModel.types[templateKey])throw new Error('Зөвхөн удирлагын болон маркетингийн тайлангийн төрөл үүсгэнэ.');return this.rpc('report_create_department',{payload:{name,template_key:templateKey}});}
-    async setAssignment({department_id,user_id,can_edit=false,remove=false}) {this.ensure('reports.manage');return this.rpc('report_set_assignment',{payload:{department_id:uuid(department_id),user_id:uuid(user_id),can_edit:can_edit===true,remove:remove===true}});}
+    async setAccess({user_id,management,marketing,expected}) {
+      this.ensure('reports.manage');user_id=uuid(user_id);
+      if(user_id===this.actorId)throw friendly({code:'42501'});
+      const selected=global.MomoReportModel.access({management,marketing}),baseline=global.MomoReportModel.access(expected);
+      let result;try{result=await this.rpc('report_set_access',{payload:{user_id,...selected,expected:baseline}});}catch(error){if(error.code==='40001')throw Object.assign(new Error('Энэ ажилтны тайлангийн эрх өөр хэрэглэгчээр өөрчлөгдсөн байна. Одоогийн эрхийг уншаад сонголтоо дахин шалгана уу.'),{code:'40001'});throw error;}
+      if(result?.user_id!==user_id)throw friendly({code:'invalid_response'});
+      return {user_id,access:global.MomoReportModel.access(result.access)};
+    }
     async analyze(row) {
       this.ensure();if(!(this.can('reports.edit')||this.can('reports.manage'))||global.MomoReportModel.readOnly(row))throw friendly({code:'42501'});uuid(row?.id);if(!Number.isSafeInteger(row.version)||row.version<1)throw new Error('Тайлангийн хувилбар буруу.');
       let result;try{result=await this.client.functions.invoke('report-analysis',{body:{report_id:row.id,expected_version:row.version}});}catch{throw new Error('AI дүн шинжилгээ одоогоор боломжгүй. Тайлан хадгалагдсан хэвээр.');}

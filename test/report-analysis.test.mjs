@@ -22,7 +22,7 @@ function fixture(options = {}) {
     report_departments: { name: 'Синтетик маркетинг', template_key: 'marketing' },
     data: { metrics: [{ key: 'revenue', label: 'Борлуулалт', scope: 'Синтетик суваг', unit: '₮', actual: 120, previous: 100, target: null }],
       summary: '', completed: '', issues: '', next_plan: '', actions: [] }, ...options.report };
-  const permissions = options.permissions ?? ['reports.view', 'reports.edit'];
+  const capabilities = options.capabilities ?? { can_view: true, can_edit: true, can_manage: false };
   const createClient = (url, key, config) => {
     const privileged = key === SECRET; clients.push({ url, privileged, config });
     return {
@@ -46,7 +46,11 @@ function fixture(options = {}) {
       },
       rpc: async (name, payload) => {
         calls.push({ name, payload, privileged });
-        if (name === 'has_permission') return { data: permissions.includes(payload.required_permission), error: options.permissionError ? { message: SECRET } : null };
+        if (name === 'report_access_capabilities') {
+          assert.equal(privileged, false, 'Periodic access proof uses the caller JWT.');
+          assert.equal(payload, undefined, 'Access proof accepts no client-supplied subject or permission.');
+          return { data: capabilities, error: options.permissionError ? { message: SECRET } : null };
+        }
         assert.equal(privileged, true, 'Privileged RPCs use a backend-only client.');
         if (name === 'report_claim_ai') {
           if (options.claimError) return { error: { code: options.claimError, message: SECRET } };
@@ -122,11 +126,14 @@ test('invalid wildcard/path/plain-HTTP public Origin configuration fails closed'
   });
 });
 
-test('active Auth identity, role permissions, RLS tenant and edit assignment all gate paid provider work', async t => {
+test('active Auth identity, periodic access proof, RLS tenant and edit assignment all gate paid provider work', async t => {
   for (const [name, options, status] of [
     ['bad JWT', { badJwt: true }, 401], ['anonymous', { anonymous: true }, 401],
     ['disabled profile', { inactive: true }, 403], ['profile failure', { profileError: true }, 403],
-    ['view only', { permissions: ['reports.view'] }, 403], ['edit only', { permissions: ['reports.edit'] }, 403],
+    ['view only', { capabilities: { can_view: true, can_edit: false, can_manage: false } }, 403],
+    ['none', { capabilities: { can_view: false, can_edit: false, can_manage: false } }, 403],
+    ['invalid edit-only proof', { capabilities: { can_view: false, can_edit: true, can_manage: false } }, 403],
+    ['malformed access proof', { capabilities: { can_view: 'true', can_edit: true, can_manage: false } }, 403],
     ['permission read failure', { permissionError: true }, 403],
     ['missing report', { missingReport: true }, 404], ['RLS denial', { reportError: true }, 404],
     ['foreign tenant', { report: { organization_id: '22000000-0000-4000-8000-000000000001' } }, 404],
@@ -140,10 +147,17 @@ test('active Auth identity, role permissions, RLS tenant and edit assignment all
   });
 });
 
-test('manager can analyze all authorized tenant departments without a separate assignment', async () => {
-  const f = fixture({ permissions: ['reports.manage'], noAssignment: true });
+test('configured owner can analyze authorized tenant departments without a separate assignment', async () => {
+  const f = fixture({ capabilities: { can_view: true, can_edit: true, can_manage: true }, noAssignment: true });
   const response = await f.submit(); assert.equal(response.status, 200); await f.read(response);
   assert.equal(f.queries.some(query => query.table === 'report_assignments'), false);
+});
+
+test('assigned periodic editor needs no legacy analytics role grant and uses only the periodic access proof', async () => {
+  const f = fixture(), response = await f.submit(); assert.equal(response.status, 200); await f.read(response);
+  assert.equal(f.calls.filter(call => call.name === 'report_access_capabilities').length, 1);
+  assert.equal(f.calls.some(call => call.name === 'has_permission'), false);
+  assert.equal(f.providerCalls.length, 1, 'Provider is a synthetic injected test implementation.');
 });
 
 test('successful analysis uses fresh database data, strict Responses schema, server key, claim and versioned save', async () => {

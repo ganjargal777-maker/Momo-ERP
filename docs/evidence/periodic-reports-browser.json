@@ -1,5 +1,5 @@
 {
-  "checkedAtUtc": "2026-12-10T09:31:15.167Z",
+  "checkedAtUtc": "2026-12-11T16:06:55.824Z",
   "scope": "fresh-loopback-GoTrue-PostgREST-PG15-Chromium",
   "checks": [
     {
@@ -43,19 +43,19 @@
       "status": "PASS"
     },
     {
-      "name": "owner Settings loads safely and creates and assigns a report editor role",
+      "name": "Owner Settings directs periodic access to one employee matrix without duplicate edit controls",
       "status": "PASS"
     },
     {
-      "name": "owner assigns an employee to a report type with edit access",
+      "name": "single matrix grants View to a role-less employee while preserving the open report draft",
       "status": "PASS"
     },
     {
-      "name": "report layout fits a mobile viewport without page-level horizontal overflow",
+      "name": "matrix fits a mobile viewport with readable View and Edit selectors",
       "status": "PASS"
     },
     {
-      "name": "assigned employee can edit only their department and revoked edit rights become read-only",
+      "name": "role-less assigned employee receives View without Settings or legacy analytics grants",
       "status": "PASS"
     }
   ],
@@ -66,7 +66,7 @@
   "hostedProductionVerified": false,
   "aiProvider": "synthetic mock; actual auth/RLS/store handler",
   "iconMockOnly": true,
-  "appliedMigrations": 22,
+  "appliedMigrations": 27,
   "departmentCount": 2,
   "pageErrors": [],
   "aiProviderRequests": 2,

@@ -56,13 +56,9 @@ export async function runReportBrowserAcceptance({ dockerBin, chromiumPath } = {
     await database.query("INSERT INTO public.role_permissions(role_id,permission_code) SELECT $1,code FROM public.permissions WHERE code IN('reports.view','reports.edit','reports.manage','users.read','users.manage','settings.manage')",[role]);
     await database.query('INSERT INTO public.user_roles(user_id,role_id) VALUES($1,$2)',[user,role]);
     await database.query('INSERT INTO momo_reports_private.settings_owners(organization_id,user_id) VALUES($1,$2)',[org,user]);
-    let staffRole=randomUUID();
-    await database.query("INSERT INTO public.roles(id,organization_id,name) VALUES($1,$2,'Synthetic report editor')",[staffRole,org]);
-    await database.query("INSERT INTO public.role_permissions(role_id,permission_code) VALUES($1,'reports.view'),($1,'reports.edit')",[staffRole]);
     const staffResult=await admin.auth.admin.createUser({email:'reports-editor@example.invalid',password:userPassword,email_confirm:true,app_metadata:{organization_id:org},user_metadata:{first_name:'SYNTHETIC EDITOR'}});
     assert.equal(staffResult.error,null);const staff=staffResult.data.user.id;
     await database.query("UPDATE public.profiles SET organization_id=$1,status='active' WHERE id=$2",[org,staff]);
-    await database.query('INSERT INTO public.user_roles(user_id,role_id) VALUES($1,$2)',[staff,staffRole]);
     const actor=createClient(stack.apiUrl,stack.publicKey,{auth:{persistSession:false,autoRefreshToken:false}});
     const signed=await actor.auth.signInWithPassword({email:'reports-browser@example.invalid',password:userPassword});assert.equal(signed.error,null);
     const rpc=async(name,parameters={})=>{const result=await actor.rpc(name,parameters);if(result.error)throw Object.assign(new Error('Local RPC failed '+name),{code:result.error.code});return result.data;};
@@ -190,61 +186,65 @@ export async function runReportBrowserAcceptance({ dockerBin, chromiumPath } = {
       }
       const saved=(await database.query('SELECT data FROM public.periodic_reports WHERE id=$1',[current.id])).rows[0];assert.equal(saved.data.metrics[0].actual,200);
     });
-    await check('owner Settings loads safely and creates and assigns a report editor role',async()=>{
-      assert.equal(await page.locator('[data-view="settings"]').isVisible(),true);
-      await page.locator('[data-view="settings"]').click();await page.locator(`[data-settings-role="${staff}"]`).waitFor();
-      assert.equal(await page.locator(`[data-settings-role="${user}"]`).count(),0);
-      await page.locator('#add-role').click();await page.locator('#role-modal.open').waitFor();
-      assert.equal(await page.locator('#permission-grid input[value="settings.manage"]').count(),0);
-      await page.locator('#role-form [name=name]').fill('SYNTHETIC report editor <safe>');
-      await page.locator('#role-form input[value="reports.view"]').check();await page.locator('#role-form input[value="reports.edit"]').check();
-      await page.locator('#role-form button[type=submit]').click();await page.locator('#role-modal.open').waitFor({state:'detached'});
-      const stored=(await database.query("SELECT id FROM public.roles WHERE organization_id=$1 AND name='SYNTHETIC report editor <safe>'",[org])).rows[0];assert.ok(stored?.id);staffRole=stored.id;
-      await page.locator(`[data-settings-role="${staff}"]`).selectOption(staffRole);
-      await page.waitForFunction(({id,role})=>document.querySelector(`[data-settings-role="${id}"]`)?.value===role,{id:staff,role:staffRole});
-      for(let i=0;i<30;i++){if((await database.query('SELECT role_id FROM public.user_roles WHERE user_id=$1',[staff])).rows[0]?.role_id===staffRole)break;await pause(100);}
-      assert.equal((await database.query('SELECT role_id FROM public.user_roles WHERE user_id=$1',[staff])).rows[0].role_id,staffRole);
-      assert.equal(await page.locator('#users-table img,#role-grid safe').count(),0);
-      await page.screenshot({path:join(root,'docs/evidence/owner-settings-desktop.png'),fullPage:true});
-      await page.locator('[data-view="reports"]').click();await page.locator('#report-editor').waitFor();
+    const accessSelect=(target,type)=>target.locator('[data-report-access-type="'+type+'"][data-user="'+staff+'"]');
+    const saveAccess=async(target,managementLevel,marketingLevel)=>{
+      await accessSelect(target,'management').selectOption(managementLevel);await accessSelect(target,'marketing').selectOption(marketingLevel);
+      await target.locator('[data-report-access-save="'+staff+'"]').click();
+      const wanted={management:managementLevel,marketing:marketingLevel};let found=false;
+      for(let i=0;i<80;i++){
+        const rows=(await database.query('SELECT d.template_key,a.can_edit FROM public.report_assignments a JOIN public.report_departments d ON d.id=a.department_id WHERE a.user_id=$1',[staff])).rows;
+        const levels=Object.fromEntries(rows.map(row=>[row.template_key,row.can_edit?'edit':'view']));
+        if(['management','marketing'].every(type=>(levels[type]??'none')===wanted[type])){found=true;break;}await pause(50);
+      }
+      assert.equal(found,true,'matrix levels persisted');
+      await target.waitForFunction(id=>{const row=document.querySelector('[data-report-access-user="'+id+'"]');return row&&row.querySelector('[data-report-access-save]')?.disabled&&!row.textContent.includes('Хадгалж байна');},staff);
+    };
+    await check('Owner Settings directs periodic access to one employee matrix without duplicate edit controls',async()=>{
+      await page.locator('[data-view="settings"]').click();await page.locator('#add-role').waitFor();await page.locator('#add-role').click();await page.locator('#role-modal.open').waitFor();
+      assert.match(await page.locator('[data-sp-report-help]').textContent(),/Тайлан → Тайлангийн эрх/u);
+      assert.equal(await page.locator('#role-form input[value="reports.edit"]').count(),0);
+      assert.equal(await page.locator('#role-form input[value="reports.manage"]').count(),0);
+      await page.locator('[data-sp-close]').click();await page.locator('[data-view="reports"]').click();await page.locator('#report-editor').waitFor();
+      assert.equal(await page.locator('#report-management').isVisible(),true);
+      assert.match(await page.locator('#report-management').textContent(),/Тайлангийн эрх/u);
+      assert.equal(await page.locator('[data-report-access-user="'+user+'"] select').count(),0);
     });
-    await check('owner assigns an employee to a report type with edit access',async()=>{
-      await page.locator('#report-management summary').click();
-      await page.locator('#report-assignment-form [name=department_id]').selectOption(department.id);
-      await page.locator('#report-assignment-form [name=user_id]').selectOption(staff);
-      await page.locator('#report-assignment-form [name=can_edit]').check();
-      await page.locator('#report-assignment-form button[type=submit]').click();
-      await page.locator(`[data-report-remove-assignment="${department.id}"][data-user="${staff}"]`).waitFor({state:'attached'});
-      const assignment=(await database.query('SELECT can_edit FROM public.report_assignments WHERE department_id=$1 AND user_id=$2',[department.id,staff])).rows[0];assert.equal(assignment.can_edit,true);
+    await check('single matrix grants View to a role-less employee while preserving the open report draft',async()=>{
+      const input=metric(0,'actual');await input.fill('99');
+      await saveAccess(page,'none','view');assert.equal(await input.inputValue(),'99');
+      assert.equal((await database.query('SELECT count(*)::int n FROM public.user_roles WHERE user_id=$1',[staff])).rows[0].n,0);
+      await page.screenshot({path:join(root,'docs/evidence/unified-report-access-desktop.png'),fullPage:true});
+      await page.locator('[data-report-refresh]').click();await page.locator('[data-report-discard]').click();await page.locator('#report-editor').waitFor();
     });
-    await check('report layout fits a mobile viewport without page-level horizontal overflow',async()=>{
+    await check('matrix fits a mobile viewport with readable View and Edit selectors',async()=>{
       await page.setViewportSize({width:390,height:844});
-      await page.locator('#report-management summary').click();
+      await page.waitForFunction(()=>document.querySelector('#sidebar').getBoundingClientRect().right<=1);
       const width=await page.evaluate(()=>({page:document.documentElement.scrollWidth,viewport:innerWidth}));assert.ok(width.page<=width.viewport+2,JSON.stringify(width));
-      await page.evaluate(()=>window.scrollTo(0,0));
-      await page.screenshot({path:join(root,'docs/evidence/periodic-reports-mobile.png'),fullPage:true});
+      assert.equal(await accessSelect(page,'marketing').isVisible(),true);
+      await page.screenshot({path:join(root,'docs/evidence/unified-report-access-mobile.png'),fullPage:true});
+      await page.setViewportSize({width:1440,height:1100});
     });
-    await check('assigned employee can edit only their department and revoked edit rights become read-only',async()=>{
+    await check('role-less assigned employee receives View without Settings or legacy analytics grants',async()=>{
       const staffContext=await browser.newContext({viewport:{width:1440,height:1000}});await staffContext.route('**/*',routeLocally);
       const employeePage=await staffContext.newPage();employeePage.on('pageerror',error=>pageErrors.push(safe(error.message)));
-      await employeePage.goto(origin+'/#reports');
-      await employeePage.locator('#login-form [name=email]').fill('reports-editor@example.invalid');
-      await employeePage.locator('#login-form [name=password]').fill(userPassword);await employeePage.locator('#login-form button[type=submit]').click();
-      await employeePage.locator('#report-save').waitFor();
-      assert.equal(await employeePage.locator('#report-management').count(),0);
-      assert.equal(await employeePage.locator('#report-department-filter option').count(),1);
-      assert.equal(await employeePage.locator('#report-department-filter').inputValue(),department.id);
-      assert.equal(await employeePage.locator('[data-report-type="management"]').isDisabled(),true);
-      assert.equal(await employeePage.locator('[data-view="settings"]').isVisible(),false);
-      await employeePage.goto(origin+'/#settings');await employeePage.locator('#report-save').waitFor();
-      assert.equal(await employeePage.locator('#view-settings.active').count(),0);
-      assert.equal(await employeePage.locator('#users-table tr').count(),0);
+      await employeePage.goto(origin+'/#reports');await employeePage.locator('#login-form [name=email]').fill('reports-editor@example.invalid');await employeePage.locator('#login-form [name=password]').fill(userPassword);await employeePage.locator('#login-form button[type=submit]').click();await employeePage.locator('#report-editor').waitFor();
       const actual=employeePage.locator('[data-report-metric="0"][data-field="actual"]');
-      assert.equal(await actual.inputValue(),'200');await actual.fill('250');await employeePage.locator('#report-save').click();
-      await employeePage.locator('#report-ai-content').getByText('SYNTHETIC баталгаажуулсан анализ',{exact:true}).waitFor();assert.equal(aiRequests,2);
-      await database.query("DELETE FROM public.role_permissions WHERE role_id=$1 AND permission_code='reports.edit'",[staffRole]);
-      await employeePage.reload();await employeePage.locator('#report-editor').waitFor();
-      assert.equal(await actual.inputValue(),'250');assert.equal(await actual.isDisabled(),true);assert.equal(await employeePage.locator('[data-report-save]').count(),0);
+      assert.equal(await actual.inputValue(),'200');assert.equal(await actual.isDisabled(),true);
+      assert.equal(await employeePage.locator('#report-management').count(),0);assert.equal(await employeePage.locator('#report-save').count(),0);
+      assert.equal(await employeePage.locator('[data-report-type="management"]').isDisabled(),true);assert.equal(await employeePage.locator('[data-view="settings"]').isVisible(),false);
+      assert.deepEqual(await employeePage.evaluate(()=>['periodic_reports.view','periodic_reports.edit','reports.view','reports.edit','settings.manage'].map(code=>window.nexerpAuth.can(code))),[true,false,false,false,false]);
+      await employeePage.goto(origin+'/#settings');await employeePage.locator('#report-editor').waitFor();assert.equal(await employeePage.locator('#view-settings.active').count(),0);
+      const stalePage=await context.newPage();await stalePage.goto(origin+'/#reports');await stalePage.locator('#report-management').waitFor();
+      await saveAccess(page,'none','edit');
+      await accessSelect(stalePage,'management').selectOption('view');await stalePage.locator('[data-report-access-save="'+staff+'"]').click();await stalePage.locator('[data-report-access-reload="'+staff+'"]').waitFor();
+      assert.equal(await accessSelect(stalePage,'management').inputValue(),'view');assert.equal((await database.query('SELECT count(*)::int n FROM public.report_assignments WHERE user_id=$1 AND department_id=$2',[staff,management.id])).rows[0].n,0);
+      await stalePage.close();
+      await employeePage.goto(origin+'/#reports');await employeePage.reload();await employeePage.locator('#report-save').waitFor();
+      await actual.fill('250');await employeePage.locator('#report-save').click();await employeePage.locator('#report-ai-content').getByText('SYNTHETIC баталгаажуулсан анализ',{exact:true}).waitFor();assert.equal(aiRequests,2);
+      await saveAccess(page,'none','view');await employeePage.reload();await employeePage.locator('#report-editor').waitFor();assert.equal(await actual.inputValue(),'250');assert.equal(await actual.isDisabled(),true);assert.equal(await employeePage.locator('#report-save').count(),0);
+      await saveAccess(page,'none','none');await employeePage.reload();await employeePage.locator('#auth-gate').waitFor({state:'hidden'});await employeePage.waitForFunction(()=>window.nexerpAuth&&!document.querySelector('[data-view="reports"]')?.offsetParent);
+      assert.equal(await employeePage.locator('[data-view="reports"]').isVisible(),false);assert.equal(await employeePage.locator('#view-reports.active').count(),0);
+      const denied=await employeePage.evaluate(async()=>{const result=await window.nexerpAuth.client.rpc('report_context');return result.error?.code;});assert.equal(denied,'42501');
       await staffContext.close();
     });
     assert.deepEqual(pageErrors,[]);evidence.aiProviderRequests=aiRequests;evidence.status='PASS';

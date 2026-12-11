@@ -128,6 +128,20 @@
       settingsOwner = !proof.error && proof.data === true;
     } catch { /* owner controls fail closed */ }
     if (!current()) return;
+    // Scoped periodic reports use assignment proof, separate from the legacy
+    // organization-wide reports.view permission used by analytics and exports.
+    let reportCapabilities = [];
+    try {
+      const proof = await client.rpc('report_access_capabilities');
+      const value = proof.data;
+      if (!proof.error && value && !Array.isArray(value) &&
+          ['can_view', 'can_edit', 'can_manage'].every(key => typeof value[key] === 'boolean') &&
+          (!value.can_edit || value.can_view) && (!value.can_manage || (value.can_edit && settingsOwner))) {
+        reportCapabilities = ['view', 'edit', 'manage'].filter(level => value[`can_${level}`])
+          .map(level => `periodic_reports.${level}`);
+      }
+    } catch { /* periodic reports fail closed without blocking other modules */ }
+    if (!current()) return;
     const authenticatedProfile = {
       id: session.user.id, organizationId: profile.organization_id,
       organizationName: organization?.name || 'Momo ERP', firstName: profile.first_name?.trim() || '',
@@ -136,7 +150,9 @@
     };
     const permissions = [...new Set(assignments.flatMap(assignment =>
       (assignment.roles?.role_permissions || []).map(permission => permission.permission_code)
-    ))].filter(permission => settingsOwner || !['users.manage', 'settings.manage', 'reports.manage'].includes(permission));
+    ))].filter(permission => typeof permission === 'string' && !permission.startsWith('periodic_reports.') &&
+      (settingsOwner || !['users.manage', 'settings.manage', 'reports.manage'].includes(permission)));
+    permissions.push(...reportCapabilities);
     const employeeAccess = !assignments.some(assignment => assignment.roles?.name === 'Meta App Reviewer');
     const previousAuthorization = window.nexerpAuth;
     if (appLoaded && previousAuthorization && (

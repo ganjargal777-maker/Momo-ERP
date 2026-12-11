@@ -11,7 +11,7 @@ const ROOT = resolve(import.meta.dirname, '..');
 const ORIGIN = 'https://erp.momoshop.mn';
 const REF = 'lxjkkqypiwnnrjmnpick';
 const PUBLIC_FILES = ['index.html', 'about.html', 'styles.css', 'app.js', 'auth.js', 'navigation-policy.js',
-  'core-service.js', 'core-ui.js', 'settings-ui.js', 'social-service.js', 'social.js', 'report-model.js', 'report-service.js', 'report-ui.js', 'reports.css', 'boost-model.js', 'boost-service.js', 'boost-ui.js', 'boost.css', 'favicon.svg', 'runtime-config.js'];
+  'core-service.js', 'core-ui.js', 'settings-ui.js', 'social-service.js', 'social.js', 'report-model.js', 'report-service.js', 'report-ui.js', 'reports.css', 'employee-social-model.js', 'employee-social-service.js', 'employee-social-ui.js', 'employee-social.css', 'settings-permissions.js', 'settings-permissions.css', 'boost-model.js', 'boost-service.js', 'boost-ui.js', 'boost.css', 'favicon.svg', 'runtime-config.js'];
 const sha256 = value => createHash('sha256').update(value).digest('hex');
 const git = (...args) => execFileSync('git', args, { cwd: ROOT, windowsHide: true, maxBuffer: 8 * 1024 * 1024 });
 function expect(condition, code) { if (!condition) throw Object.assign(new Error(code), { safeCode: code }); }
@@ -95,8 +95,9 @@ export async function runProductionUiChecks({ execute = false, expectedCommit,
     expect(suspendedViews.every(view => policy.comingSoon(view) && !policy.allowed(view)), 'legacy_navigation_not_suspended');
     expect(policy.allowed('reports') && policy.initial('reports') === 'reports' && !policy.comingSoon('reports'), 'report_navigation_not_released');
     expect(policy.allowed('settings') && policy.initial('settings') === 'settings' && !policy.comingSoon('settings'), 'owner_settings_not_released');
-    const employeePolicy = policyWindow.MomoNavigationPolicy.create({ mode: config.uiMode, can: code => ['users.read','reports.view','reports.edit'].includes(code) });
+    const employeePolicy = policyWindow.MomoNavigationPolicy.create({ mode: config.uiMode, can: code => code === 'periodic_reports.view' });
     expect(employeePolicy.allowed('reports') && !employeePolicy.allowed('settings') && employeePolicy.initial('settings') === 'reports', 'employee_settings_route_not_denied');
+    expect(!policyWindow.MomoNavigationPolicy.create({ mode: config.uiMode, can: code => ['reports.view','reports.edit','reports.manage'].includes(code) }).allowed('reports'), 'raw_legacy_grants_open_periodic_reports');
     expect(policyWindow.MomoNavigationPolicy.create({ mode: config.uiMode, can: () => false }).initial() === null, 'navigation_grants_missing_permission');
     check('released_report_owner_settings_routes_and_auth_controls', { suspendedViews: suspendedViews.length, employeeSettingsDenied: true });
 

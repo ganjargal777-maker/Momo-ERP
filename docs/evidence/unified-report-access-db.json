@@ -1,0 +1,41 @@
+{
+  "status": "PASS",
+  "scope": "fresh-owned-local-synthetic-postgresql-only",
+  "migration": "20261211155116_unified_periodic_report_access.sql",
+  "migrationSha256": "2e8db4db9927ca2747c9dee124fe93665be631876079c891ec6a3c9d017a17bb",
+  "productionWrites": 0,
+  "realProviderRequests": 0,
+  "hostedBehaviorVerified": false,
+  "runs": [
+    {
+      "postgresMajor": 17,
+      "command": "$env:MOMO_LOCAL_DOCKER_BIN='C:/Users/begii/AppData/Local/Programs/DockerDesktop/resources/bin/docker.exe'; node --test test/unified-report-access-db.local.test.mjs",
+      "exitCode": 0,
+      "pass": 11,
+      "fail": 0,
+      "skipped": 0,
+      "durationMs": 7305.4379
+    },
+    {
+      "postgresMajor": 15,
+      "command": "$env:MOMO_LOCAL_DOCKER_BIN='C:/Users/begii/AppData/Local/Programs/DockerDesktop/resources/bin/docker.exe'; $env:MOMO_REPORT_ACCESS_PG_MAJOR='15'; node --test test/unified-report-access-db.local.test.mjs",
+      "exitCode": 0,
+      "pass": 11,
+      "fail": 0,
+      "skipped": 0,
+      "durationMs": 7773.1728
+    }
+  ],
+  "total": { "pass": 22, "fail": 0, "skipped": 0 },
+  "verified": [
+    "Migration rollback preserves report/archive inputs, grants and legacy permission function definitions.",
+    "The migration changes no stored business, assignment or shared role permission rows.",
+    "Role-less employees can view/edit only assigned periodic departments without a legacy organization analytics grant.",
+    "Read-only rollover writes nothing; editors create drafts only for editable assigned departments.",
+    "Only the configured owner can change both canonical levels; owner self, foreign and disabled targets are rejected.",
+    "Invalid/stale requests retain both assignment rows unchanged; concurrent requests produce one complete winner and one 40001 conflict.",
+    "Assignment revocation blocks reads, context and service-only AI claim/store immediately.",
+    "Expired/revoked sessions, disabled profiles, foreign tenants and anonymous calls fail closed.",
+    "Direct client assignment DML is denied; public.has_permission and private actor_permission remain unchanged."
+  ]
+}

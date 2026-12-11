@@ -10,12 +10,12 @@
   let active=null;
   function init() {
     const root=document.querySelector('#periodic-report-root'),auth=global.nexerpAuth;
-    if(!root||!auth||(!auth.can?.('reports.view')&&!auth.can?.('reports.manage')))return;
+    if(!root||!auth||(!auth.can?.('periodic_reports.view')&&!auth.can?.('periodic_reports.manage')))return;
     if(active?.auth===auth)return;
     active?.dispose?.();
     const service=new global.MomoReportService(auth);
     const controller=new AbortController();
-    const s={auth,root,service,type:null,kind:'weekly',departmentId:'',archived:false,page:0,pageSize:30,total:0,context:{departments:[],assignments:[],employees:[]},rows:[],editor:null,dirty:false,busy:false,loading:true,error:'',notice:'',aiError:'',aiBusy:false,pending:null,revision:0};
+    const s={auth,root,service,type:null,kind:'weekly',departmentId:'',archived:false,page:0,pageSize:30,total:0,context:{departments:[],assignments:[],employees:[]},access:new Map(),rows:[],editor:null,dirty:false,busy:false,loading:true,error:'',notice:'',aiError:'',aiBusy:false,pending:null,revision:0};
     active=s;
     const current=()=>active===s&&global.nexerpAuth===auth;
     const department=id=>s.context.departments.find(item=>item.id===id);
@@ -32,6 +32,73 @@
         const available=canManage()||typeDepartments(key).length>0;
         return `<button type="button" role="tab" data-report-type="${key}" aria-selected="${s.type===key}" class="report-type-card${s.type===key?' active':''}"${s.busy||s.loading||!available?' disabled':''}><span class="report-type-number">0${index+1}</span><span><strong>${h(label)}</strong><small>${h(!available?'Энэ төрөлд хуваарилагдаагүй':key==='management'?'Үр дүн, гүйцэтгэл, дараагийн төлөвлөгөө':'Бүүст, хандалт, захиалга, орлогын үзүүлэлт')}</small></span><span class="report-type-arrow" aria-hidden="true">→</span></button>`;
       }).join('')}</div>`;
+    }
+    const accessDirty=entry=>!M.sameAccess(entry.expected,entry.draft);
+    const accessDraftCount=()=>[...s.access.values()].filter(accessDirty).length;
+    const accessPending=()=>[...s.access.values()].some(entry=>entry.pending);
+    function contextRefreshAllowed() {
+      if(!accessPending())return true;
+      notice('Тайлангийн эрхийн хүсэлт дууссаны дараа шинэчилнэ үү.');return false;
+    }
+    function accessEmployees(context=s.context) {
+      const people=(context.employees??[]).filter(person=>person.status==='active'||person.status===undefined);
+      if(canManage()&&!people.some(person=>person.id===service.actorId))people.unshift({id:service.actorId,first_name:auth.profile.firstName,last_name:auth.profile.lastName,email:auth.profile.email,status:'active'});
+      return people.sort((left,right)=>left.id===service.actorId?-1:right.id===service.actorId?1:String(left.first_name||left.email||'').localeCompare(String(right.first_name||right.email||''),'mn'));
+    }
+    function syncAccess(context) {
+      if(!canManage()){s.access.clear();return;}
+      const people=accessEmployees(context),ids=new Set(people.map(person=>person.id));
+      for(const person of people){
+        if(person.id===service.actorId)continue;
+        const baseline=M.accessFor(context,person.id),existing=s.access.get(person.id);
+        if(existing&&(accessDirty(existing)||existing.pending||existing.conflict)){existing.person=person;existing.unavailable=false;existing.latest=baseline;}
+        else s.access.set(person.id,{person,expected:clone(baseline),draft:clone(baseline),latest:baseline,pending:false,conflict:false,error:'',message:existing?.message||'',unavailable:false});
+      }
+      for(const [id,entry]of s.access){if(!ids.has(id)){if(accessDirty(entry)||entry.pending||entry.conflict){entry.unavailable=true;entry.error='Энэ ажилтан идэвхтэй жагсаалтад алга. Хадгалаагүй сонголтоо буцаана уу.';}else s.access.delete(id);}}
+    }
+    function applyAccess(userId,levels) {
+      const departments=s.context.departments.filter(item=>item.active!==false&&Object.hasOwn(M.types,item.template_key)),ids=departments.map(item=>item.id);
+      s.context.assignments=s.context.assignments.filter(item=>item.user_id!==userId||!ids.includes(item.department_id));
+      for(const department of departments)if(levels[department.template_key]!=='none')s.context.assignments.push({department_id:department.id,user_id:userId,can_edit:levels[department.template_key]==='edit'});
+    }
+    function renderAccessPanel(focus) {
+      if(!current())return;const panel=root.querySelector('#report-management');if(panel)panel.outerHTML=managerHTML();
+      if(focus)root.querySelector(`[data-report-access-type="${focus.type}"][data-user="${focus.userId}"]`)?.focus();
+    }
+    async function saveAccessUser(userId) {
+      const entry=s.access.get(userId);if(!current()||s.busy||s.loading||!canManage()||!entry||entry.pending||entry.unavailable||!accessDirty(entry)||userId===service.actorId)return;
+      const desired=clone(entry.draft),expected=clone(entry.expected);entry.pending=true;entry.error='';entry.message='Хадгалж байна…';renderAccessPanel();
+      try{
+        const result=await service.setAccess({user_id:userId,...desired,expected});if(!current()||s.access.get(userId)!==entry)return;
+        entry.expected=clone(result.access);entry.draft=clone(result.access);entry.latest=clone(result.access);entry.conflict=false;entry.message='Хадгалагдсан';applyAccess(userId,result.access);
+      }catch(error){if(current()&&s.access.get(userId)===entry){entry.error=error.message;entry.message='';entry.conflict=error.code==='40001';}}
+      finally{if(current()&&s.access.get(userId)===entry){entry.pending=false;renderAccessPanel();}}
+    }
+    async function reloadAccessUser(userId,{discard=false}={}) {
+      const entry=s.access.get(userId);if(!current()||s.busy||s.loading||!canManage()||!entry||entry.pending)return;
+      if(entry.unavailable&&discard){s.access.delete(userId);renderAccessPanel();return;}
+      entry.pending=true;entry.error='';entry.message='Одоогийн эрхийг уншиж байна…';renderAccessPanel();
+      try{
+        const context=await service.context();if(!current()||s.access.get(userId)!==entry)return;
+        // A row reload may finish after another employee's successful save.
+        // Merge only its requested employee, keeping newer rows and report
+        // editor state outside this snapshot untouched.
+        const person=accessEmployees(context).find(person=>person.id===userId);
+        s.context.employees=s.context.employees.filter(person=>person.id!==userId);
+        if(person)s.context.employees.push(person);
+        s.context.assignments=s.context.assignments.filter(item=>item.user_id!==userId)
+          .concat(context.assignments.filter(item=>item.user_id===userId));
+        if(!person){entry.unavailable=true;entry.error='Энэ ажилтан идэвхтэй жагсаалтад алга. Хадгалаагүй сонголтоо буцаана уу.';entry.message='';return;}
+        entry.person=person;entry.unavailable=false;
+        entry.expected=M.accessFor(context,userId);entry.latest=clone(entry.expected);if(discard)entry.draft=clone(entry.expected);entry.conflict=false;
+        entry.message=discard?'Өөрчлөлтийг буцаалаа.':accessDirty(entry)?'Одоогийн хадгалсан эрхийг уншлаа. Таны сонголт хэвээр; шалгаад дахин хадгална уу.':'Одоогийн эрх таны сонголттой ижил байна.';
+      }catch(error){if(current()&&s.access.get(userId)===entry){entry.error=error.message;entry.message='';}}
+      finally{if(current()&&s.access.get(userId)===entry){entry.pending=false;renderAccessPanel();}}
+    }
+    function cancelAccessUser(userId) {
+      const entry=s.access.get(userId);if(!current()||!canManage()||!entry||entry.pending)return;
+      if(entry.conflict||entry.unavailable){reloadAccessUser(userId,{discard:true});return;}
+      entry.draft=clone(entry.expected);entry.error='';entry.message='Өөрчлөлтийг буцаалаа.';renderAccessPanel();
     }
     function guard(action) {if(!s.dirty){action();return;}s.pending=action;renderNotice();root.querySelector('[data-report-discard]')?.focus();}
     function notice(message,error=false){if(error)s.error=message;else s.notice=message;renderNotice();}
@@ -61,15 +128,20 @@
     }
     function editorHTML() {
       if(s.loading)return '<div class="report-loading" role="status">Сонгосон тайланг уншиж байна…</div>';
-      const row=s.editor;if(!row)return `<section class="report-empty"><span>▤</span><h3>${s.departmentId?(s.archived?'Архивын тайлан алга':'Тайлан хараахан үүсээгүй'):canManage()?'Тайлангийн төрөл тохируулаагүй':'Тайлан хуваарилагдаагүй'}</h3><p>${s.departmentId?'Сонгосон төрөл, хугацаанд тайлан алга. Шинэ хугацаанд тусдаа хоосон тайлан үүснэ.':canManage()?'Хэрэглэгчийн хуваарилалт хэсгээс удирлагын эсвэл маркетингийн тайлангийн төрлийг тохируулна уу.':'Энэ төрлийн тайланд танд хуваарилалт олгоогүй байна. Owner хэрэглэгчээр өөрийн тайлангийн төрлөө хуваарилуулна уу.'}</p></section>`;
+      const row=s.editor;if(!row)return `<section class="report-empty"><span>▤</span><h3>${s.departmentId?(s.archived?'Архивын тайлан алга':'Тайлан хараахан үүсээгүй'):canManage()?'Тайлангийн төрөл тохируулаагүй':'Тайлан хуваарилагдаагүй'}</h3><p>${s.departmentId?'Сонгосон төрөл, хугацаанд тайлан алга. Шинэ хугацаанд тусдаа хоосон тайлан үүснэ.':canManage()?'Хэрэглэгчийн хуваарилалт хэсгээс удирлагын эсвэл маркетингийн тайлангийн төрлийг тохируулна уу.':'Энэ төрлийн тайланд танд хуваарилалт олгоогүй байна. Эзэмшигч «Тайлангийн эрх» хэсгээс танд «Харах» эсвэл «Засах» эрх өгнө.'}</p></section>`;
       const disabled=editable()?'':' disabled',derived=M.derivedMetrics(row.data.metrics);row.data.metrics=derived.metrics;
-      return `<form id="report-editor" class="report-editor"><header class="report-editor-head"><div><span class="report-eyebrow">${h(department(row.department_id)?.name||'Алба')}</span><h3>${h(row.title)}</h3><p>${h(row.period_start)} — ${h(row.period_end)} <span class="report-state">${M.readOnly(row)?'Архив · зөвхөн унших':editable()?'Ноорог · засах боломжтой':'Зөвхөн унших'}</span></p></div><div class="report-buttons"><button type="button" class="btn secondary" data-report-slideshow>Слайд үзүүлэх</button>${editable()?'<button type="submit" class="btn primary" id="report-save" data-report-save>Хадгалах</button>':''}</div></header>${M.readOnly(row)?'<p class="report-readonly">Энэ хугацааны тайлан хадгалагдсан хэвээр. Одоогийн хугацааны тайланг «Одоогийн» хэсгээс нээнэ.</p>':!editable()?'<p class="report-readonly">Засахын тулд «Тайлан засах» эрх болон энэ албаны засах хуваарилалт шаардлагатай.</p>':''}<div class="report-meta"><label>Тайлангийн нэр<input id="report-title" data-report-field="title" maxlength="200" value="${h(row.title)}"${disabled}></label><label>Хугацаа<input value="${h(row.period_start)} — ${h(row.period_end)}" disabled aria-label="Тайлангийн хугацаа"></label><label>USD → MNT ханш <small>Лавлагаа, дүнг автоматаар хөрвүүлэхгүй</small><input type="number" min="0.0001" step="any" data-report-data="exchange_rate" value="${h(row.data.exchange_rate??'')}"${disabled}></label></div><section class="report-section"><div class="report-section-head"><div><h4>Тоон үзүүлэлт</h4><p>Өмнөх үе, гүйцэтгэл, зорилтыг бөглөнө. Хоосон утга 0-ээс ялгаатай. Жижиг дэлгэцэд хүснэгтийг хажуу тийш гүйлгэнэ үү.</p></div>${editable()?'<button type="button" class="btn secondary" data-report-add-metric>＋ Үзүүлэлт нэмэх</button>':''}</div><div class="report-table-wrap"><table class="report-metrics"><thead><tr><th>Үзүүлэлт</th><th>Баг / пэйж / салбар</th><th>Нэгж</th><th>Өмнөх үе</th><th>Гүйцэтгэл</th><th>Зорилт</th><th>Өөрчлөлт / биелэлт</th><th>Нэгтгэх арга</th><th></th></tr></thead><tbody>${row.data.metrics.map((metric,index)=>metricRow(metric,index,derived.computed.has(index))).join('')}</tbody></table></div><p class="report-muted">Хувийн үзүүлэлтийн өөрчлөлт пунктээр гарна. Суурь утга 0 бол өсөлтийн хувь бодохгүй. ＋ товчоор ижил үзүүлэлтэд баг, салбарын мөр нэмнэ.</p><div id="report-live-totals" class="report-totals" aria-live="polite">${totalsHTML()}</div></section><section class="report-narratives">${[['summary','Товч дүгнэлт','Гол үр дүн, өөрчлөлтөө тайлбарлана.'],['completed','Төлөвлөсөн ажлын гүйцэтгэл','Өмнөх хугацаанд төлөвлөсөн ажил, биелэлт, үр дүн.'],['issues','Асуудал, шийдэл','Тулгарсан асуудал, шалтгаан, санал болгох шийдэл.'],['next_plan','Дараагийн хугацааны төлөвлөгөө','Дараа хийх ажил болон зорилт.']].map(([key,label,placeholder])=>`<label>${label}<textarea data-report-data="${key}" maxlength="12000" rows="5" placeholder="${placeholder}"${disabled}>${h(row.data[key])}</textarea></label>`).join('')}</section><section class="report-section"><div class="report-section-head"><h4>Хариуцсан ажил, хугацаа</h4>${editable()?'<button type="button" class="btn secondary" data-report-add-action>＋ Ажил нэмэх</button>':''}</div><div id="report-actions">${row.data.actions.length?row.data.actions.map(actionRow).join(''):'<p class="report-muted">Хариуцах ажил хараахан оруулаагүй.</p>'}</div></section><section class="report-section report-ai"><div class="report-section-head"><div><span class="report-eyebrow">AI ДҮН ШИНЖИЛГЭЭ</span><h4>Энэ албаны тайлангийн зөвлөмж</h4></div>${row.id&&editable()?`<button type="button" class="btn secondary" data-report-analysis${s.aiBusy||s.dirty?' disabled':''}>${s.aiBusy?'Бэлтгэж байна…':'Дахин шинжлэх'}</button>`:''}</div><div id="report-ai-content" aria-live="polite">${aiHTML()}</div></section><footer class="report-editor-footer"><span id="report-dirty-label" class="report-muted">${s.dirty?'Хадгалаагүй өөрчлөлттэй':row.id?`Хадгалсан · ${h(row.version)}-р хувилбар`:'Шинэ ноорог'}</span>${editable()?'<button type="submit" class="btn primary" data-report-save>Тайлан хадгалах</button>':''}</footer></form>`;
+      return `<form id="report-editor" class="report-editor"><header class="report-editor-head"><div><span class="report-eyebrow">${h(department(row.department_id)?.name||'Алба')}</span><h3>${h(row.title)}</h3><p>${h(row.period_start)} — ${h(row.period_end)} <span class="report-state">${M.readOnly(row)?'Архив · зөвхөн унших':editable()?'Ноорог · засах боломжтой':'Зөвхөн унших'}</span></p></div><div class="report-buttons"><button type="button" class="btn secondary" data-report-slideshow>Слайд үзүүлэх</button>${editable()?'<button type="submit" class="btn primary" id="report-save" data-report-save>Хадгалах</button>':''}</div></header>${M.readOnly(row)?'<p class="report-readonly">Энэ хугацааны тайлан хадгалагдсан хэвээр. Одоогийн хугацааны тайланг «Одоогийн» хэсгээс нээнэ.</p>':!editable()?'<p class="report-readonly">Энэ тайланг харах эрхтэй байна. Засахын тулд эзэмшигч «Тайлангийн эрх» хэсгээс «Засах» гэж сонгоно.</p>':''}<div class="report-meta"><label>Тайлангийн нэр<input id="report-title" data-report-field="title" maxlength="200" value="${h(row.title)}"${disabled}></label><label>Хугацаа<input value="${h(row.period_start)} — ${h(row.period_end)}" disabled aria-label="Тайлангийн хугацаа"></label><label>USD → MNT ханш <small>Лавлагаа, дүнг автоматаар хөрвүүлэхгүй</small><input type="number" min="0.0001" step="any" data-report-data="exchange_rate" value="${h(row.data.exchange_rate??'')}"${disabled}></label></div><section class="report-section"><div class="report-section-head"><div><h4>Тоон үзүүлэлт</h4><p>Өмнөх үе, гүйцэтгэл, зорилтыг бөглөнө. Хоосон утга 0-ээс ялгаатай. Жижиг дэлгэцэд хүснэгтийг хажуу тийш гүйлгэнэ үү.</p></div>${editable()?'<button type="button" class="btn secondary" data-report-add-metric>＋ Үзүүлэлт нэмэх</button>':''}</div><div class="report-table-wrap"><table class="report-metrics"><thead><tr><th>Үзүүлэлт</th><th>Баг / пэйж / салбар</th><th>Нэгж</th><th>Өмнөх үе</th><th>Гүйцэтгэл</th><th>Зорилт</th><th>Өөрчлөлт / биелэлт</th><th>Нэгтгэх арга</th><th></th></tr></thead><tbody>${row.data.metrics.map((metric,index)=>metricRow(metric,index,derived.computed.has(index))).join('')}</tbody></table></div><p class="report-muted">Хувийн үзүүлэлтийн өөрчлөлт пунктээр гарна. Суурь утга 0 бол өсөлтийн хувь бодохгүй. ＋ товчоор ижил үзүүлэлтэд баг, салбарын мөр нэмнэ.</p><div id="report-live-totals" class="report-totals" aria-live="polite">${totalsHTML()}</div></section><section class="report-narratives">${[['summary','Товч дүгнэлт','Гол үр дүн, өөрчлөлтөө тайлбарлана.'],['completed','Төлөвлөсөн ажлын гүйцэтгэл','Өмнөх хугацаанд төлөвлөсөн ажил, биелэлт, үр дүн.'],['issues','Асуудал, шийдэл','Тулгарсан асуудал, шалтгаан, санал болгох шийдэл.'],['next_plan','Дараагийн хугацааны төлөвлөгөө','Дараа хийх ажил болон зорилт.']].map(([key,label,placeholder])=>`<label>${label}<textarea data-report-data="${key}" maxlength="12000" rows="5" placeholder="${placeholder}"${disabled}>${h(row.data[key])}</textarea></label>`).join('')}</section><section class="report-section"><div class="report-section-head"><h4>Хариуцсан ажил, хугацаа</h4>${editable()?'<button type="button" class="btn secondary" data-report-add-action>＋ Ажил нэмэх</button>':''}</div><div id="report-actions">${row.data.actions.length?row.data.actions.map(actionRow).join(''):'<p class="report-muted">Хариуцах ажил хараахан оруулаагүй.</p>'}</div></section><section class="report-section report-ai"><div class="report-section-head"><div><span class="report-eyebrow">AI ДҮН ШИНЖИЛГЭЭ</span><h4>Энэ албаны тайлангийн зөвлөмж</h4></div>${row.id&&editable()?`<button type="button" class="btn secondary" data-report-analysis${s.aiBusy||s.dirty?' disabled':''}>${s.aiBusy?'Бэлтгэж байна…':'Дахин шинжлэх'}</button>`:''}</div><div id="report-ai-content" aria-live="polite">${aiHTML()}</div></section><footer class="report-editor-footer"><span id="report-dirty-label" class="report-muted">${s.dirty?'Хадгалаагүй өөрчлөлттэй':row.id?`Хадгалсан · ${h(row.version)}-р хувилбар`:'Шинэ ноорог'}</span>${editable()?'<button type="submit" class="btn primary" data-report-save>Тайлан хадгалах</button>':''}</footer></form>`;
     }
     function managerHTML() {
       if(!canManage())return '';
-      const depts=s.context.departments.filter(item=>item.active!==false&&Object.hasOwn(M.types,item.template_key)),staff=s.context.employees.filter(person=>person.status!=='disabled');
-      const missing=Object.keys(M.types).filter(key=>!depts.some(dept=>dept.template_key===key));
-      return `<details class="report-management" id="report-management"><summary>Ажилтны тайлангийн хуваарилалт <span>Зөвхөн Owner</span></summary><p class="report-muted">Ажилтныг удирлагын эсвэл маркетингийн тайланд хуваарилна. Уншихад «Тайлан харах», засахад нэмээд «Тайлан засах» эрх болон доорх засах хуваарилалт шаардлагатай.</p>${missing.length?`<div class="report-presets">${missing.map(key=>`<button type="button" class="btn secondary" data-report-create-preset="${key}">＋ ${h(M.types[key])}</button>`).join('')}</div>`:''}<div class="report-management-grid report-canonical-management"><form id="report-assignment-form"><h4>Ажилтан хуваарилах</h4><label>Тайлангийн төрөл<select name="department_id" required><option value="">Төрөл сонгох</option>${depts.map(dept=>option(dept.id,M.types[dept.template_key],false)).join('')}</select></label><label>Ажилтан<select name="user_id" required><option value="">Ажилтан сонгох</option>${staff.map(person=>option(person.id,[person.last_name,person.first_name].filter(Boolean).join(' ')||person.email,false)).join('')}</select></label><label class="report-check"><input type="checkbox" name="can_edit"> Энэ тайланг засах</label><button class="btn secondary" type="submit"${s.busy||!depts.length||!staff.length?' disabled':''}>Хуваарилах</button>${!staff.length?'<p class="report-muted">Хуваарилах идэвхтэй ажилтан алга.</p>':''}</form></div><div class="report-assignment-list">${s.context.assignments.filter(item=>depts.some(dept=>dept.id===item.department_id)).map(item=>{const person=staff.find(person=>person.id===item.user_id);return `<div><span><strong>${h(M.types[department(item.department_id)?.template_key])}</strong> · ${h(person?[person.last_name,person.first_name].filter(Boolean).join(' ')||person.email:'Ажилтан')} <small>${item.can_edit?'Засах хуваарилалт':'Унших хуваарилалт'}</small></span><button type="button" class="btn secondary" data-report-remove-assignment="${h(item.department_id)}" data-user="${h(item.user_id)}"${s.busy?' disabled':''}>Хуваарилалт цуцлах</button></div>`;}).join('')}</div></details>`;
+      const people=accessEmployees(),retained=[...s.access.values()].filter(entry=>entry.unavailable).map(entry=>entry.person),count=accessDraftCount();
+      const levelSummary=levels=>Object.entries(M.types).map(([type,label])=>`${label}: ${M.accessLevels[levels[type]]}`).join(' · ');
+      return `<section class="report-management report-access-panel" id="report-management" aria-labelledby="report-access-title"><header class="report-access-head"><div><h3 id="report-access-title">Тайлангийн эрх</h3><p>Ажилтан бүрд тайлан харах, засах эрхийг эндээс шууд тохируулна. Өөр тохиргооны алхам шаардлагагүй.</p></div><span>${count?`${count} ажилтны өөрчлөлт хадгалаагүй`:'Эзэмшигчийн тохиргоо'}</span></header><div class="report-access-table-wrap"><table class="report-access-table"><thead><tr><th>Ажилтан</th>${Object.values(M.types).map(label=>`<th>${h(label)}</th>`).join('')}<th>Хадгалалт</th></tr></thead><tbody>${[...people,...retained].map(person=>{
+        const name=[person.last_name,person.first_name].filter(Boolean).join(' ')||person.email||'Ажилтан';
+        if(person.id===service.actorId)return `<tr data-report-access-user="${h(person.id)}" class="report-access-owner"><td><strong>${h(name)}</strong><small>${h(person.email||'')}</small></td><td colspan="3">Эзэмшигч · бүрэн эрхтэй</td></tr>`;
+        const entry=s.access.get(person.id);if(!entry)return '';const dirty=accessDirty(entry),disabled=entry.pending||entry.unavailable||s.loading||s.busy;
+        return `<tr data-report-access-user="${h(person.id)}" class="${entry.conflict?'report-access-conflict':dirty?'report-access-dirty':''}"><td><strong>${h(name)}</strong><small>${h(person.email||'')}</small><small class="report-access-baseline">${h(`Хадгалсан: ${levelSummary(entry.expected)}`)}</small></td>${Object.entries(M.types).map(([type,label])=>`<td><label class="report-access-mobile-label" for="report-access-${h(person.id)}-${type}">${h(label)}</label><select id="report-access-${h(person.id)}-${type}" data-report-access-type="${type}" data-user="${h(person.id)}" aria-label="${h(name)} · ${h(label)}"${disabled?' disabled':''}>${Object.entries(M.accessLevels).map(([value,label])=>option(value,label,entry.draft[type]===value)).join('')}</select></td>`).join('')}<td><div class="report-access-buttons"><button type="button" class="btn primary" data-report-access-save="${h(person.id)}"${disabled||!dirty||entry.conflict?' disabled':''}>${entry.pending?'Хүлээнэ үү…':'Хадгалах'}</button>${dirty||entry.conflict||entry.unavailable?`<button type="button" class="btn secondary" data-report-access-cancel="${h(person.id)}"${entry.pending?' disabled':''}>Буцаах</button>`:''}${entry.conflict?`<button type="button" class="btn secondary" data-report-access-reload="${h(person.id)}"${entry.pending?' disabled':''}>Одоогийн эрхийг унших</button>`:''}</div><div data-report-access-status="${h(person.id)}" class="report-access-status${entry.error?' error':''}" role="${entry.error?'alert':'status'}">${h(entry.error||entry.message||(dirty?'Хадгалаагүй өөрчлөлттэй':'Хадгалсан эрх'))}</div></td></tr>`;
+      }).join('')||'<tr><td colspan="4">Идэвхтэй ажилтан алга.</td></tr>'}</tbody></table></div></section>`;
     }
     function render() {
       if(!current())return;
@@ -77,9 +149,10 @@
       renderNotice();
     }
     async function load({context=true,keepId=s.editor?.id,rollover=true,forceRollover=false}={}) {
+      if(context&&!contextRefreshAllowed())return;
       const revision=++s.revision;s.loading=true;s.error='';render();
       try {
-        if(context){const value=await service.context();if(!current()||revision!==s.revision)return;s.context=value;}
+        if(context){const value=await service.context();if(!current()||revision!==s.revision)return;s.context=value;syncAccess(value);}
         if(!s.type)s.type=Object.keys(M.types).find(type=>typeDepartments(type).length>0)||'management';
         s.departmentId=typeDepartments()[0]?.id||'';
         if(!s.departmentId){s.rows=[];s.total=0;setEditor(null);return;}
@@ -122,12 +195,6 @@
       }catch(error){if(current())s.error=error.message;return false;}
       finally{if(current()){s.busy=false;render();}}
     }
-    async function management(action,after) {
-      if(s.busy)return;s.busy=true;s.error='';render();
-      try{await action();if(!current())return;s.notice='Тайлангийн тохиргоо хадгалагдлаа.';after?.();await load();}
-      catch(error){if(current())s.error=error.message;}
-      finally{if(current()){s.busy=false;render();}}
-    }
     root.addEventListener('input',event=>{
       const target=event.target;if(!current()||!editable())return;
       if(target.hasAttribute('data-report-field')){s.editor[target.dataset.reportField]=target.value;markDirty();}
@@ -136,18 +203,25 @@
       else if(target.hasAttribute('data-report-action')){const row=s.editor.data.actions[Number(target.dataset.reportAction)];if(row&&['title','owner','due_date','status','note'].includes(target.dataset.field)){row[target.dataset.field]=target.value;markDirty();}}
     },{signal:controller.signal});
     root.addEventListener('change',event=>{
-      const target=event.target;if(!current())return;if(s.busy||s.loading){render();return;}if(target.id==='report-department-filter'){render();return;}
+      const target=event.target;if(!current())return;
+      if(target.hasAttribute('data-report-access-type')){
+        const type=target.dataset.reportAccessType,userId=target.dataset.user,entry=s.access.get(userId);
+        if(!canManage()||s.busy||s.loading||!entry||entry.pending||entry.unavailable||!Object.hasOwn(M.types,type)||!Object.hasOwn(M.accessLevels,target.value))return;
+        entry.draft[type]=target.value;entry.message='';if(!entry.conflict)entry.error='';renderAccessPanel({userId,type});return;
+      }
+      if(s.busy||s.loading){render();return;}if(target.id==='report-department-filter'){render();return;}
       if(target.hasAttribute('data-report-metric')&&['scope','unit','aggregation'].includes(target.dataset.field)){if(editable()){const row=s.editor.data.metrics[Number(target.dataset.reportMetric)];if(row){row[target.dataset.field]=target.value;markDirty();render();}}}
     },{signal:controller.signal});
     root.addEventListener('submit',event=>{
-      const form=event.target;if(!current()||!['report-editor','report-assignment-form'].includes(form.id))return;event.preventDefault();if(s.busy||s.loading)return;
-      if(form.id==='report-editor'){save();return;}
-      const values=new FormData(form);
-      const assignment={department_id:values.get('department_id'),user_id:values.get('user_id'),can_edit:values.get('can_edit')==='on'};guard(()=>management(()=>service.setAssignment(assignment)));
+      const form=event.target;if(!current()||form.id!=='report-editor')return;event.preventDefault();if(s.busy||s.loading)return;save();
     },{signal:controller.signal});
     root.addEventListener('click',event=>{
       const button=event.target.closest('button');if(!current()||!button||button.disabled||!root.contains(button)||s.busy||s.loading)return;
       const d=button.dataset;
+      if(['reportType','reportKind','reportArchive','reportRefresh','reportDiscard','reportSavePending'].some(key=>Object.hasOwn(d,key))&&!contextRefreshAllowed())return;
+      if(Object.hasOwn(d,'reportAccessSave')){saveAccessUser(d.reportAccessSave);return;}
+      if(Object.hasOwn(d,'reportAccessCancel')){cancelAccessUser(d.reportAccessCancel);return;}
+      if(Object.hasOwn(d,'reportAccessReload')){reloadAccessUser(d.reportAccessReload);return;}
       if(Object.hasOwn(d,'reportDiscard')){const action=s.pending;s.pending=null;setEditor(s.rows.find(row=>row.id===s.editor?.id)||null);action?.();return;}
       if(Object.hasOwn(d,'reportCancel')){s.pending=null;render();return;}
       if(Object.hasOwn(d,'reportSavePending')){save({continuePending:true});return;}
@@ -157,8 +231,6 @@
       if(Object.hasOwn(d,'reportPage')){guard(()=>{s.page=Number(d.reportPage);load({context:false,keepId:null,rollover:false});});return;}
       if(Object.hasOwn(d,'reportRefresh')){guard(()=>load());return;}
       if(Object.hasOwn(d,'reportOpen')){guard(()=>{setEditor(s.rows.find(row=>row.id===d.reportOpen));render();});return;}
-      if(Object.hasOwn(d,'reportCreatePreset')){const key=d.reportCreatePreset;if(!canManage()||!Object.hasOwn(M.types,key))return;guard(()=>management(()=>service.createDepartment(M.types[key],key)));return;}
-      if(Object.hasOwn(d,'reportRemoveAssignment')){guard(()=>management(()=>service.setAssignment({department_id:d.reportRemoveAssignment,user_id:d.user,remove:true})));return;}
       if(Object.hasOwn(d,'reportSlideshow')){openSlides(s.editor,department(s.editor.department_id)?.name,button,s.dirty);return;}
       if(Object.hasOwn(d,'reportAnalysis')){if(!s.dirty)analyze(s.editor);return;}
       if(!editable())return;
@@ -168,7 +240,7 @@
       else if(Object.hasOwn(d,'reportAddAction')){if(s.editor.data.actions.length>=100)return;s.editor.data.actions.push({title:'',owner:'',due_date:'',status:'planned',note:''});markDirty();render();root.querySelector('.report-action-row:last-child input')?.focus();}
       else if(Object.hasOwn(d,'reportRemoveAction')){s.editor.data.actions.splice(Number(d.reportRemoveAction),1);markDirty();render();}
     },{signal:controller.signal});
-    const unload=event=>{if(current()&&s.dirty){event.preventDefault();event.returnValue='';}};
+    const unload=event=>{if(current()&&(s.dirty||accessDraftCount()>0||[...s.access.values()].some(entry=>entry.pending))){event.preventDefault();event.returnValue='';}};
     global.addEventListener('beforeunload',unload);
     // The timer only compares local calendar dates. Network reads occur once a
     // visible, clean editor reaches a new date; this never invokes the AI.
@@ -176,7 +248,7 @@
     const refreshCalendar=async()=>{
       if(!current()||document.visibilityState==='hidden'||calendarRefreshPending)return;
       const nextDate=M.today();
-      if(nextDate===calendarDate||s.busy||s.loading||s.aiBusy)return;
+      if(nextDate===calendarDate||s.busy||s.loading||s.aiBusy||accessPending())return;
       if(s.dirty){
         if(s.editor&&M.readOnly(s.editor,nextDate)&&calendarWarnedDate!==nextDate){calendarWarnedDate=nextDate;notice('Шинэ тайлангийн хугацаа эхэллээ. Өмнөх тайлангийн хадгалаагүй өөрчлөлтийг хадгалах боломжгүй. Бичсэн зүйлээ эхлээд хуулж аваад «Шинэчлэх» товчоор одоогийн шинэ тайланг нээнэ үү.');}
         return;
@@ -189,7 +261,7 @@
     document.addEventListener('visibilitychange',refreshCalendar,{signal:controller.signal});
     s.dispose=()=>{controller.abort();global.clearInterval(calendarTimer);global.removeEventListener('beforeunload',unload);s.revision++;root.replaceChildren();};
     render();load();
-    s.refresh=()=>guard(()=>load());
+    s.refresh=()=>{if(contextRefreshAllowed())guard(()=>load());};
   }
   function openSlides(row,departmentName,trigger,dirty=false) {
     if(!row)return;const report=clone(row);report.data=M.withDerived(report.data);

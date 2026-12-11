@@ -1,0 +1,103 @@
+{
+  "status": "PREPARED",
+  "checkedAtUtc": "2026-12-11T16:08:44.766Z",
+  "scope": "MOMO_ERP_PERIODIC_REPORT_ACCESS_ONLY",
+  "baseCommit": "160f9d2e81e89678201a3ee3662462a1804a93af",
+  "tests": {
+    "unit": {
+      "command": "node --test --test-concurrency=1 test/*.test.mjs",
+      "execution": "Windows owner context; sandbox ACL failure was rerun without weakening validator",
+      "total": 547,
+      "pass": 538,
+      "fail": 0,
+      "skipped": 9
+    },
+    "newDatabase": {
+      "pass": 22,
+      "fail": 0,
+      "skipped": 0,
+      "postgresMajors": [
+        15,
+        17
+      ],
+      "evidence": "unified-report-access-db.json"
+    },
+    "browser": {
+      "pass": 14,
+      "fail": 0,
+      "evidence": "periodic-reports-browser.json",
+      "realLocalAuthAndRls": true,
+      "provider": "synthetic mock",
+      "productionDataUsed": false
+    },
+    "build": {
+      "status": "PASS",
+      "publicFiles": 27,
+      "publicAssets": 1,
+      "uiMode": "ai-social",
+      "projectRef": "lxjkkqypiwnnrjmnpick",
+      "legacyCatalogPublished": false
+    }
+  },
+  "backupGate": "PENDING_FULL_RESTORE_AND_CODE_ROLLBACK",
+  "production": {
+    "mutationsThisRelease": 0,
+    "deployed": false,
+    "priorFrontendVercel": "https://vercel.com/momoshop1/momo-erp/Hjvhvd4aqiap89qy1ewV9JmXir6K",
+    "priorEdge": {
+      "version": 5,
+      "verify_jwt": true,
+      "ezbr_sha256": "c68e9664409eac604e50a345eee2396465e76a1e38f468594af7d80d84e132dc",
+      "files": [
+        "index.ts",
+        "handler.mjs"
+      ]
+    },
+    "edgeRollbackGitSourceVerified": {
+      "version": 5,
+      "verify_jwt": true,
+      "checks": [
+        {
+          "file": "index.ts",
+          "remoteSha256": "6f3c3c3972eb35849357042e598aac1109cd87727bd360a82f332e8a994fb6f9",
+          "rollbackGitSha256": "6f3c3c3972eb35849357042e598aac1109cd87727bd360a82f332e8a994fb6f9",
+          "match": true
+        },
+        {
+          "file": "handler.mjs",
+          "remoteSha256": "c8de5497fcaf808409a97aec7142c98ff9ad54a7ee5ac507ff8a23c387511b9c",
+          "rollbackGitSha256": "c8de5497fcaf808409a97aec7142c98ff9ad54a7ee5ac507ff8a23c387511b9c",
+          "match": true
+        }
+      ]
+    }
+  },
+  "ai": {
+    "projectName": "MOMO ERP",
+    "organizationName": "Personal",
+    "projectId": "proj_hawGBpIDkn9UTZg35Z7bQiaX",
+    "organizationId": "org-4vYQj0Jyo6jNm3iblwAPCtEH",
+    "keySetup": "PICKER_CONFIRMATION_PENDING",
+    "serverPresence": {
+      "checkedAtUtc": "2026-12-11T16:04:47.8872597Z",
+      "OPENAI_API_KEY": false,
+      "REPORT_AI_MODEL": false,
+      "valuesPrinted": false
+    },
+    "paidRequests": 0,
+    "billingChanges": 0,
+    "automaticPaidAnalysisEnabled": false
+  },
+  "intentionallyUntouched": [
+    "AutoboosT",
+    "sage",
+    "Meta/Messenger provider configuration",
+    "Render services",
+    "production report/assignment/role data"
+  ],
+  "limits": [
+    "9 opt-in database/environment tests skipped in the generic suite are not production PASS.",
+    "New database checks and browser acceptance ran only in isolated local environments.",
+    "No live paid OpenAI request will run without a new spending authorization."
+  ]
+}

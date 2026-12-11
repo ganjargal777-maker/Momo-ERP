@@ -3,6 +3,7 @@
   'use strict';
   const kinds = Object.freeze({ weekly: 'Долоо хоног', monthly: 'Сар', quarterly: 'Улирал' });
   const types = Object.freeze({ management: 'Удирлагын тайлан', marketing: 'Маркетингийн тайлан' });
+  const accessLevels = Object.freeze({ none: 'Эрхгүй', view: 'Харах', edit: 'Засах' });
   const units = Object.freeze(['₮', '$', 'тоо', '%', 'хоног']);
   const definitions = {
     management: ['Удирдлагын тайлан', [['revenue','Нийт орлого','₮'],['orders','Захиалга','тоо'],['delivered','Хүргэгдсэн захиалга','тоо'],['expenses','Нийт зардал','₮'],['target_progress','Зорилтын биелэлт','%']]],
@@ -18,6 +19,18 @@
     return (context?.departments??[]).filter(department=>department.active!==false&&department.template_key===type&&
       (manage||(context.assignments??[]).some(assignment=>assignment.department_id===department.id&&assignment.user_id===actorId)));
   }
+  function access(value) {
+    if(!value||typeof value!=='object'||Array.isArray(value)||Object.keys(types).some(type=>!Object.hasOwn(value,type)||!Object.hasOwn(accessLevels,value[type])))throw new Error('Тайлангийн эрхийг Эрхгүй, Харах эсвэл Засах гэж сонгоно уу.');
+    return {management:value.management,marketing:value.marketing};
+  }
+  function accessFor(context,userId) {
+    return Object.fromEntries(Object.keys(types).map(type=>{
+      const ids=(context?.departments??[]).filter(department=>department.active!==false&&department.template_key===type).map(department=>department.id);
+      const assignments=(context?.assignments??[]).filter(item=>item.user_id===userId&&ids.includes(item.department_id));
+      return [type,assignments.some(item=>item.can_edit===true)?'edit':assignments.length?'view':'none'];
+    }));
+  }
+  const sameAccess=(left,right)=>Object.keys(types).every(type=>left?.[type]===right?.[type]);
   function number(value) {
     if (value === '' || value === null || value === undefined || (typeof value === 'string' && !value.trim())) return null;
     if (!['string','number'].includes(typeof value)) throw new Error('Тоон талбарт зөв утга оруулна уу.');
@@ -119,5 +132,5 @@
     return {...row,...expected,title:row.title.trim(),data:result};
   }
   const format = (value, unit = '') => { if(value===null||value===undefined||value===''||typeof value==='string'&&!value.trim())return '—';const parsed=typeof value==='number'||typeof value==='string'?Number(value):NaN;return !Number.isFinite(parsed) ? '—' : `${new Intl.NumberFormat('mn-MN',{maximumFractionDigits:2}).format(parsed)}${unit ? ` ${unit}` : ''}`; };
-  global.MomoReportModel=Object.freeze({kinds,types,units,definitions,departmentsFor,text,number,today,date,period,nextPeriod,readOnly,aggregation,metric,data,template,comparison,achievement,derivedMetrics,withDerived,totals,validate,format});
+  global.MomoReportModel=Object.freeze({kinds,types,accessLevels,access,accessFor,sameAccess,units,definitions,departmentsFor,text,number,today,date,period,nextPeriod,readOnly,aggregation,metric,data,template,comparison,achievement,derivedMetrics,withDerived,totals,validate,format});
 })(window);

@@ -1,0 +1,83 @@
+{
+  "checkedAtUtc": "2026-12-11T16:02:07.031Z",
+  "projectRef": "lxjkkqypiwnnrjmnpick",
+  "scope": "READ_ONLY_PRODUCTION_PREFLIGHT",
+  "productionWrites": 0,
+  "before": {
+    "owner": {
+      "count": 1,
+      "matches_expected": true
+    },
+    "tables": [
+      {
+        "rls": true,
+        "name": "periodic_reports"
+      },
+      {
+        "rls": true,
+        "name": "profiles"
+      },
+      {
+        "rls": true,
+        "name": "report_assignments"
+      },
+      {
+        "rls": true,
+        "name": "report_departments"
+      },
+      {
+        "rls": true,
+        "name": "role_permission_scopes"
+      },
+      {
+        "rls": true,
+        "name": "role_permissions"
+      },
+      {
+        "rls": true,
+        "name": "roles"
+      }
+    ],
+    "reports": [
+      {
+        "rows": 2,
+        "table_name": "report_departments",
+        "fingerprint": "d585dd80969a84288b25d2ec4b223662"
+      },
+      {
+        "rows": 5,
+        "table_name": "report_assignments",
+        "fingerprint": "72c534eca7ad2bce6fe6bdfdef381a44"
+      },
+      {
+        "rows": 3,
+        "table_name": "periodic_reports",
+        "fingerprint": "31f799e976f30d2b42ecbc63b9dfaa05"
+      }
+    ],
+    "legacy_permissions": {
+      "actor_permission_md5": "0a72f82cc9ac5d3c8f88cedb14ca0f2a",
+      "public_has_permission_md5": "b3574f01b9c2bcc10e362424f08b63f9"
+    }
+  },
+  "advisors": [
+    {
+      "name": "rls_enabled_no_policy",
+      "level": "INFO",
+      "count": 35,
+      "remediation": "https://supabase.com/docs/guides/database/database-linter?lint=0008_rls_enabled_no_policy"
+    },
+    {
+      "name": "authenticated_security_definer_function_executable",
+      "level": "WARN",
+      "count": 14,
+      "remediation": "https://supabase.com/docs/guides/database/database-linter?lint=0029_authenticated_security_definer_function_executable"
+    },
+    {
+      "name": "auth_leaked_password_protection",
+      "level": "WARN",
+      "count": 1,
+      "remediation": "https://supabase.com/docs/guides/auth/password-security#password-strength-and-leaked-password-protection"
+    }
+  ]
+}
