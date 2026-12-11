@@ -5,11 +5,11 @@ import { buildRuntimeConfig } from './build-runtime-config.mjs';
 
 // dist/ is authored source and contains a legacy catalog export. Never publish
 // the whole directory: static cost/stock data cannot be protected by RLS.
-export const PUBLIC_FILES = Object.freeze(['index.html', 'styles.css', 'app.js', 'auth.js',
-  'core-service.js', 'core-ui.js', 'social-service.js', 'social.js', 'favicon.svg', 'runtime-config.js']);
+export const PUBLIC_FILES = Object.freeze(['index.html', 'about.html', 'styles.css', 'app.js', 'auth.js', 'navigation-policy.js',
+  'core-service.js', 'core-ui.js', 'settings-ui.js', 'social-service.js', 'social.js', 'report-model.js', 'report-service.js', 'report-ui.js', 'reports.css', 'employee-social-model.js', 'employee-social-service.js', 'employee-social-ui.js', 'employee-social.css', 'settings-permissions.js', 'settings-permissions.css', 'boost-model.js', 'boost-service.js', 'boost-ui.js', 'boost.css', 'workplace-service.js', 'workplace-ui.js', 'workplace.css', 'marketing-analysis.js', 'marketing-analysis.css', 'onboarding-help.js', 'onboarding-help.css', 'favicon.svg', 'runtime-config.js']);
 export function buildDeployment({ rootDirectory = resolve(import.meta.dirname, '..'), env = process.env } = {}) {
   const root = resolve(rootDirectory), output = join(root, 'build');
-  buildRuntimeConfig({ rootDirectory: root, env });
+  const runtime = buildRuntimeConfig({ rootDirectory: root, env });
   const stage = mkdtempSync(join(root, '.build-stage-'));
   try {
     for (const file of PUBLIC_FILES) cpSync(join(root, 'dist', file), join(stage, file), { errorOnExist: true });
@@ -18,8 +18,19 @@ export function buildDeployment({ rootDirectory = resolve(import.meta.dirname, '
     // catalog are preserved. Build never accesses a database or Auth endpoint.
     if (dirname(output) !== root) throw new Error('Build output escaped project.');
     if (existsSync(output)) rmSync(output, { recursive: true, force: true });
-    renameSync(stage, output);
-    return { outputDirectory: 'build', publicFiles: [...PUBLIC_FILES], legacyCatalogPublished: false };
+    try { renameSync(stage, output); }
+    catch (error) {
+      // Windows app-container temp paths can reject an otherwise valid
+      // same-volume directory rename with UNKNOWN/EPERM while individual file
+      // operations remain available. Vercel/Linux keeps the atomic rename;
+      // the bounded fallback still copies only the curated stage directory.
+      if (process.platform !== 'win32' || !['UNKNOWN', 'EPERM', 'EACCES', 'EBUSY'].includes(error?.code)) throw error;
+      mkdirSync(output);
+      cpSync(stage, output, { recursive: true, errorOnExist: true });
+      rmSync(stage, { recursive: true, force: true });
+    }
+    return { outputDirectory: 'build', publicFiles: [...PUBLIC_FILES], legacyCatalogPublished: false,
+      publicRuntime: { supabaseOrigin: runtime.url, uiMode: runtime.uiMode, phase9Review: runtime.phase9Messaging === true } };
   } finally {
     if (existsSync(stage)) rmSync(stage, { recursive: true, force: true });
   }

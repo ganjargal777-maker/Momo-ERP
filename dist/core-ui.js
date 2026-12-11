@@ -7,10 +7,19 @@
   const q = selector => document.querySelector(selector);
   const set = (selector, value) => { const element = q(selector); if (element) element.textContent = value ?? '—'; };
   window.addEventListener('momo:core-ready', () => {
+    // Temporarily suspended modules retain their code and data, but must not
+    // start background CRUD loads while the release exposes only AI/Inbox.
+    if(window.__NEXERP_CONFIG__?.uiMode==='ai-social') {
+      q('#core-data-status')?.closest('section')?.setAttribute('hidden','');
+      return;
+    }
     const service = new window.MomoCoreService(window.nexerpAuth);
     const format = window.MomoCoreFormat;
     let state = null, loading = false;
-    const rawOrder = id => state?.orders.find(item => item.id === id);
+    const coreActorId = window.nexerpAuth.profile.id;
+    let orderRows = [], orderPageNumber = 1, orderRequest = 0, orderSearchTimer;
+    const orderPageSize = 25;
+    const rawOrder = id => orderRows.find(item => item.id === id) ?? state?.orders.find(item => item.id === id);
     const rawLead = id => state?.leads.find(item => item.id === id);
     const activeWarehouses = () => (state?.warehouses ?? []).filter(item => item.is_active);
     const orderWarehouses = () => state?.orderOptions?.warehouses ?? activeWarehouses();
@@ -53,30 +62,31 @@
         discountPrice: Number(item.discount_price), cost: Number(item.cost_price), stock: stock[item.id] ?? null,
         category: category ?? 'Ангилалгүй' };
     }
+    function displayOrder(item) {
+      return { ...item, databaseId: item.id, displayId: `ORD-${item.order_number}`, customer: item.customer_name, phone: item.phone_normalized,
+        product: (item.order_items ?? []).map(line => `${line.products?.name ?? line.product_id} × ${line.quantity}`).join(', '), amount: Number(item.collect_amount),
+        productAmount: Number(item.product_total), statusLabel: format.orderLabels[item.status], address: item.delivery_address, date: labelDate(item.created_at),
+        dateKey: new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ulaanbaatar' }).format(new Date(item.created_at)) };
+    }
     function mapRows() {
       const categories = new Map(state.categories.map(item => [item.id, item.name]));
       const pages = new Map(state.pages.map(item => [item.id, item.name]));
       products = state.products.filter(item => item.is_active).map(item =>
         displayProduct(item, state.productStock, categories.get(item.category_id)));
-      orders = state.orders.map(item => ({ ...item, databaseId: item.id, displayId: `ORD-${item.order_number}`, customer: item.customer_name, phone: item.phone_normalized,
-        product: (item.order_items ?? []).map(line => `${line.products?.name ?? line.product_id} × ${line.quantity}`).join(', '), amount: Number(item.collect_amount),
-        productAmount: Number(item.product_total), statusLabel: format.orderLabels[item.status], address: item.delivery_address, date: labelDate(item.created_at),
-        dateKey: new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ulaanbaatar' }).format(new Date(item.created_at)) }));
+      orders = state.orders.map(displayOrder);
       leads = state.leads.map(item => ({ ...item, customer: item.customer_name, phone: item.phone_normalized, page: pages.get(item.facebook_page_id) ?? 'Гараар',
         product: item.product?.name ?? item.product_id ?? 'Сонгоогүй', productId: item.product_id,
         operator: users.find(user => user.id === item.assigned_operator_id)?.firstName ?? (item.assigned_operator_id ? 'Хуваарилагдсан ажилтан' : 'Хуваарилаагүй'),
         statusLabel: format.leadLabels[item.status], created: labelDate(item.created_at), attempts: item.call_attempts, lastCall: item.last_called_at,
       }));
     }
-    renderOrders = function (list = orders) {
-      const row = (item, full) => `<tr>${full ? '<td></td>' : ''}<td class="order-id">${h(item.displayId)}</td><td><strong>${h(item.customer)}</strong><small>${h(item.phone)}</small></td><td>${h(full ? item.address : item.product)}</td><td>${h(money(item.amount))}</td><td><span class="status ${h(item.status)}">${h(item.statusLabel)}</span></td><td>${h(item.date)}</td><td>${can('orders.update') || can('orders.cancel') ? `<button class="btn secondary" data-core-order="${h(item.id)}">Засах</button>` : ''}</td></tr>`;
-      q('#recent-orders').innerHTML = list.slice(0, 5).map(item => row(item, false)).join('') || empty(7, 'orders');
-      q('#orders-table').innerHTML = list.map(item => row(item, true)).join('') || empty(8, 'orders');
-      set('#all-count', state?.totals.orders ?? orders.length); set('#order-badge', state?.totals.orders ?? orders.length);
-      set('#result-count', `${list.length} харагдаж байна${state?.limited.orders ? ' · сүүлийн 500 бүртгэл' : ''}`);
-      q('#view-orders').querySelectorAll('[data-order-count]').forEach(node => { node.textContent = state?.summary?.statusCounts?.[node.dataset.orderCount] ?? orders.filter(item => item.status === node.dataset.orderCount).length; });
+    const orderRow = (item, full) => `<tr>${full ? '<td></td>' : ''}<td class="order-id">${h(item.displayId)}</td><td><strong>${h(item.customer)}</strong><small>${h(item.phone)}</small></td><td>${h(full ? item.address : item.product)}</td><td>${h(money(item.amount))}</td><td><span class="status ${h(item.status)}">${h(item.statusLabel)}</span></td><td>${h(item.date)}</td><td>${can('orders.update') || can('orders.cancel') ? `<button class="btn secondary" data-core-order="${h(item.id)}">Засах</button>` : ''}</td></tr>`;
+    const validOrderContext = context => window.nexerpAuth === context && context?.client === service.client &&
+      context.profile?.id === coreActorId && (context.profile?.organizationId ?? context.profile?.organization_id) === service.organizationId && context.can?.('orders.read') === true;
+    function bindOrderEdits() {
       document.querySelectorAll('[data-core-order]').forEach(button => { button.onclick = () => {
-        const item = rawOrder(button.dataset.coreOrder);
+        const context = window.nexerpAuth, item = rawOrder(button.dataset.coreOrder);
+        if (!item || !validOrderContext(context)) { showToast('Шинэ төлөв болон хандах эрхээ шалгана уу.', 'error'); return; }
         const terminal = ['delivered', 'cancelled'].includes(item.status);
         const statuses = Object.keys(format.orderLabels).filter(status => {
           if (terminal && status !== item.status) return false;
@@ -84,14 +94,62 @@
           return can('orders.update') && (status === item.status || !['in_transit', 'delivered'].includes(status) || can('deliveries.manage'));
         });
         if (!statuses.length) { showToast('Энэ эцсийн төлөвийг засах эрх байхгүй.', 'error'); return; }
-        openAction(`${item.order_number} — төлөв`, `<label class="full">Төлөв<select name="status">${statuses.map(status => option(status, format.orderLabels[status], status === item.status)).join('')}</select></label><label class="full">Тэмдэглэл<textarea name="note">${h(item.note)}</textarea></label>`, data => service.updateOrder(item, data.get('status'), data.get('note')));
+        openAction(`${item.order_number} — төлөв`, `<label class="full">Төлөв<select name="status">${statuses.map(status => option(status, format.orderLabels[status], status === item.status)).join('')}</select></label><label class="full">Тэмдэглэл<textarea name="note">${h(item.note)}</textarea></label>`, data => {
+          if (!validOrderContext(context)) throw new Error('Хандах эрх өөрчлөгдсөн. Мэдээллээ шинэчилнэ үү.');
+          return service.updateOrder(item, data.get('status'), data.get('note'));
+        });
       }; });
+    }
+    renderOrders = function () {
+      q('#recent-orders').innerHTML = orders.slice(0, 5).map(item => orderRow(item, false)).join('') || empty(7, 'orders');
+      set('#all-count', state?.totals.orders ?? orders.length); set('#order-badge', state?.totals.orders ?? orders.length);
+      q('#view-orders').querySelectorAll('[data-order-count]').forEach(node => { node.textContent = state?.summary?.statusCounts?.[node.dataset.orderCount] ?? (state?.limited.orders ? '—' : orders.filter(item => item.status === node.dataset.orderCount).length); });
+      bindOrderEdits();
+      renderOrderPage(orderPageNumber);
     };
+    function clearOrderPage(message) {
+      orderRows = [];
+      window.momoCoreUi.orderPage = null;
+      q('#orders-table').innerHTML = `<tr><td colspan="8">${h(message)}</td></tr>`;
+      set('#result-count', '—'); set('#order-page', '—');
+      q('#order-prev').disabled = q('#order-next').disabled = true;
+    }
+    async function renderOrderPage(page = 1) {
+      clearTimeout(orderSearchTimer);
+      const request = ++orderRequest, context = window.nexerpAuth;
+      orderPageNumber = page;
+      clearOrderPage('Захиалгын мэдээллийг уншиж байна…');
+      if (!validOrderContext(context) || !can('orders.read')) { clearOrderPage('Захиалга харах эрхгүй.'); return; }
+      const current = () => request === orderRequest && validOrderContext(context);
+      const search = q('#order-search').value, status = q('#status-filter').value;
+      let result;
+      try { result = await service.loadOrderPage({ page, pageSize: orderPageSize, search, status }); }
+      catch (error) {
+        if (!current()) return;
+        if (page > 1 && error.code === 'PGRST103') return renderOrderPage(1);
+        clearOrderPage(error.message || 'Захиалга уншихад алдаа гарлаа.'); return;
+      }
+      if (!current()) return;
+      const pages = Math.max(1, Math.ceil(result.total / orderPageSize));
+      if (page > pages) return renderOrderPage(pages);
+      orderRows = result.rows;
+      window.momoCoreUi.orderPage = { page, pages, total: result.total, search, status, rows: orderRows };
+      q('#orders-table').innerHTML = orderRows.map(displayOrder).map(item => orderRow(item, true)).join('') || '<tr><td colspan="8">Захиалга олдсонгүй.</td></tr>';
+      const first = result.total ? (page - 1) * orderPageSize + 1 : 0;
+      set('#result-count', `${result.total} үр дүн · ${first}–${first + Math.max(0, orderRows.length - 1)} харагдаж байна`);
+      set('#order-page', `${page} / ${pages}`);
+      q('#order-prev').disabled = page === 1; q('#order-next').disabled = page === pages;
+      bindOrderEdits();
+    }
     filter = function () {
-      const search = q('#order-search').value.toLocaleLowerCase('mn'), status = q('#status-filter').value;
-      renderOrders(orders.filter(item => (!status || item.statusLabel === status) && `${item.displayId} ${item.customer} ${item.phone} ${item.product} ${item.address}`.toLocaleLowerCase('mn').includes(search)));
+      ++orderRequest;
+      clearTimeout(orderSearchTimer);
+      clearOrderPage('Захиалгын мэдээллийг уншиж байна…');
+      orderSearchTimer = setTimeout(() => renderOrderPage(1), 200);
     };
-    q('#order-search').oninput = filter; q('#status-filter').onchange = filter;
+    q('#order-search').oninput = filter; q('#status-filter').onchange = () => renderOrderPage(1);
+    q('#order-prev').onclick = () => renderOrderPage(orderPageNumber - 1);
+    q('#order-next').onclick = () => renderOrderPage(orderPageNumber + 1);
     let catalogRows = [], catalogRequest = 0, editingProduct = null;
     renderProducts = async function (page = 1) {
       const request = ++catalogRequest;
@@ -365,8 +423,11 @@
     q('#core-add-warehouse').hidden = !can('inventory.manage'); q('#core-adjust-inventory').hidden = !can('inventory.manage'); q('#core-add-finance').hidden = !can('finance.manage'); q('#add-product').hidden = !can('products.manage'); q('#open-lead').hidden = !can('leads.create');
     // User/role management remains backed by its existing RPCs. Escape stored
     // profile/role labels before HTML interpolation, including option labels.
+    // The unified Settings module owns server-scoped management capabilities,
+    // confirmation and stale-session guards in current releases.
+    if (!window.MomoSettingsPermissions) {
     refreshRoleOptions = function () {
-      q('#new-user-role').innerHTML = roles.map(role => option(role.id, role.name)).join('');
+      q('#new-user-role').innerHTML = option('', 'Хандах эрх сонгох') + roles.map(role => option(role.id, role.name)).join('');
       q('#user-role-filter').innerHTML = option('', 'Бүх хандах эрх') + roles.map(role => option(role.name, role.name)).join('');
     };
     renderSettings = function () {
@@ -377,7 +438,7 @@
         return `<tr><td><strong>${h(user.lastName)} ${h(user.firstName)}</strong><small>${h(user.email)}</small></td><td>${h(user.phone)}</td><td>${h(user.department)}<small>${h(user.position)}</small></td><td>${manage && !own ? `<select data-safe-role="${h(user.id)}">${roles.map(role => option(role.id, role.name, role.id === user.roleId)).join('')}</select>` : h(user.role)}</td><td>${user.active ? 'Идэвхтэй' : 'Идэвхгүй'}</td><td>${manage && !own ? `<button data-safe-toggle="${h(user.id)}">Төлөв солих</button>` : ''}</td></tr>`;
       }).join('') || '<tr><td colspan="6">Хэрэглэгчийн мэдээлэл алга эсвэл уншигдаагүй.</td></tr>';
       set('#user-count', `${list.length} хэрэглэгч`);
-      q('#role-grid').innerHTML = roles.map(role => `<article class="role-card"><h3>${h(role.name)}</h3><p>${h(role.description)}</p><small>${h(role.permissions.length)} зөвшөөрөл</small>${manage && !role.locked ? `<button class="btn secondary" data-safe-edit-role="${h(role.id)}">Засах</button>` : ''}</article>`).join('');
+      q('#role-grid').innerHTML = roles.map(role => `<article class="role-card"><h3>${h(role.name)}</h3><p>${h(role.description)}</p><small>${h(role.permissions.length)} зөвшөөрөл</small>${manage ? `<button class="btn secondary" data-safe-edit-role="${h(role.id)}">${role.locked ? 'Харах, хуулах' : 'Засах'}</button>` : ''}</article>`).join('');
       document.querySelectorAll('[data-safe-role]').forEach(select => { select.onchange = async () => {
         const previous = users.find(user => user.id === select.dataset.safeRole)?.roleId; select.disabled = true;
         try { const { error } = await service.client.rpc('assign_user_role', { target_user_id: select.dataset.safeRole, target_role_id: select.value }); if (error) throw new Error('Хандах эрх хадгалагдсангүй.'); await loadUserManagementData(); showToast('Хандах эрх шинэчлэгдлээ.'); }
@@ -385,8 +446,10 @@
       }; });
       document.querySelectorAll('[data-safe-toggle]').forEach(button => { button.onclick = async () => { button.disabled = true; await toggleSupabaseUser(users.find(user => user.id === button.dataset.safeToggle)); button.disabled = false; }; });
       document.querySelectorAll('[data-safe-edit-role]').forEach(button => { button.onclick = () => openRoleModal(roles.find(role => role.id === button.dataset.safeEditRole)); });
+      window.MomoSettingsPermissions?.decorateUserRows();
     };
     refreshRoleOptions(); renderSettings();
+    }
     async function refresh() {
       if (loading) return;
       loading = true; set('#core-data-status', 'Supabase мэдээллийг уншиж байна…'); q('#core-refresh').disabled = true;
@@ -411,7 +474,7 @@
       } catch (error) { set('#core-data-status', error.message || 'Мэдээлэл уншиж чадсангүй.'); }
       finally { loading = false; q('#core-refresh').disabled = false; }
     }
-    window.momoCoreUi = { refresh, snapshot: null, service };
+    window.momoCoreUi = { refresh, snapshot: null, service, orderPage: null };
     q('#core-refresh').onclick = refresh;
     refresh();
   }, { once: true });
