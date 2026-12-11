@@ -6,14 +6,14 @@ const window={};runInNewContext(readFileSync(new URL('../dist/report-model.js',i
 const M=window.MomoReportModel,plain=value=>JSON.parse(JSON.stringify(value));
 const metric=(key,actual,scope='',unit='₮',extra={})=>({key,label:key,actual,scope,unit,...extra});
 
-test('exactly two public report choices select only active, assigned canonical departments',()=>{
-  assert.deepEqual(plain(M.types),{management:'Удирлагын тайлан',marketing:'Маркетингийн тайлан'});
+test('exactly five public report choices select only active, assigned canonical departments',()=>{
+  assert.deepEqual(plain(M.types),{marketing:'Маркетинг',online_sales:'Цахим борлуулалт',retail:'Шууд борлуулалт',purchasing:'Бүтээгдэхүүн хөгжүүлэлт',finance:'Санхүү'});
   const context={departments:[{id:'existing-management',name:'Existing title preserved',template_key:'management',active:true},{id:'marketing',template_key:'marketing',active:true},{id:'old-finance',template_key:'finance',active:true},{id:'inactive-marketing',template_key:'marketing',active:false}],assignments:[{department_id:'marketing',user_id:'employee',can_edit:true},{department_id:'existing-management',user_id:'another',can_edit:true},{department_id:'inactive-marketing',user_id:'employee',can_edit:true}]};
   const before=JSON.stringify(context);
   assert.deepEqual(plain(M.departmentsFor(context,'management',{actorId:'employee'})),[]);
   assert.deepEqual(plain(M.departmentsFor(context,'marketing',{actorId:'employee'})).map(row=>row.id),['marketing']);
-  assert.deepEqual(plain(M.departmentsFor(context,'management',{actorId:'owner',manage:true})).map(row=>row.id),['existing-management']);
-  assert.deepEqual(plain(M.departmentsFor(context,'finance',{actorId:'owner',manage:true})),[]);
+  assert.deepEqual(plain(M.departmentsFor(context,'management',{actorId:'owner',manage:true})).map(row=>row.id),[]);
+  assert.deepEqual(plain(M.departmentsFor(context,'finance',{actorId:'owner',manage:true})).map(row=>row.id),['old-finance']);
   assert.deepEqual(plain(M.departmentsFor(context,'constructor',{actorId:'owner',manage:true})),[]);
   assert.equal(JSON.stringify(context),before,'selection preserves existing IDs, names and assignments');
 });

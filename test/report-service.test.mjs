@@ -41,11 +41,11 @@ test('permission changes and session replacement invalidate in-flight responses'
 });
 test('management mutations are explicit and only managers can call them',async()=>{
   const f=fixture();await assert.rejects(()=>f.service.createDepartment('Synthetic','marketing'));await assert.rejects(()=>f.service.setAssignment({department_id:DEPT,user_id:USER}));assert.equal(f.calls.length,0);
-  const manager=fixture({permissions:['reports.manage']});await manager.service.createDepartment('Маркетингийн тайлан','marketing');await manager.service.setAssignment({department_id:DEPT,user_id:USER,can_edit:true});assert.equal(manager.calls[0].name,'report_create_department');assert.deepEqual(manager.calls[0].params.payload,{name:'Маркетингийн тайлан',template_key:'marketing'});assert.deepEqual(manager.calls[1].params.payload,{department_id:DEPT,user_id:USER,can_edit:true,remove:false});await assert.rejects(()=>manager.service.createDepartment('','marketing'));await assert.rejects(()=>manager.service.createDepartment('X','invalid'));await assert.rejects(()=>manager.service.createDepartment('Санхүүгийн алба','finance'));
+  const manager=fixture({permissions:['reports.manage']});await manager.service.createDepartment('Маркетинг','marketing');await manager.service.setAssignment({department_id:DEPT,user_id:USER,can_edit:true});assert.equal(manager.calls[0].name,'report_create_department');assert.deepEqual(manager.calls[0].params.payload,{name:'Маркетинг',template_key:'marketing'});assert.deepEqual(manager.calls[1].params.payload,{department_id:DEPT,user_id:USER,can_edit:true,remove:false});await assert.rejects(()=>manager.service.createDepartment('','marketing'));await assert.rejects(()=>manager.service.createDepartment('X','invalid'));await assert.rejects(()=>manager.service.createDepartment('Санхүүгийн алба','finance'));
 });
 test('no report query may omit a selected department, and legacy/inactive departments cannot edit',async()=>{
   const f=fixture();await assert.rejects(()=>f.service.list());assert.equal(f.queries.length,0);
-  assert.equal(f.service.canEdit(f.row,{...f.context,departments:[{id:DEPT,template_key:'finance',active:true}]}),false);
+  assert.equal(f.service.canEdit(f.row,{...f.context,departments:[{id:DEPT,template_key:'management',active:true}]}),false);
   assert.equal(f.service.canEdit(f.row,{...f.context,departments:[{id:DEPT,template_key:'marketing',active:false}]}),false);
   const owner=fixture({permissions:['reports.manage']});assert.equal(owner.service.canEdit(owner.row,{...owner.context,departments:[{id:DEPT,template_key:'marketing',active:false}]}),false);
 });
@@ -61,3 +61,5 @@ test('RPC error mapping exposes no raw database details and flags optimistic con
   const f=fixture({rpcError:{code:'40001',message:'secret SQL details'}});await assert.rejects(()=>f.service.save(f.row,f.context),error=>error.code==='40001'&&/шинэчлэгдсэн/u.test(error.message)&&!/secret/u.test(error.message));
   const missing=fixture({rpcError:{code:'PGRST202'}});await assert.rejects(()=>missing.service.context(),/backend/u);
 });
+
+test('server reporting capability false overrides raw grants and executive summary stays server-gated',async()=>{const f=fixture({permissions:['reports.manage','reports.view']});f.auth.reportingCapabilities={can_view:false,can_manage:false,can_view_executive:false};await assert.rejects(()=>f.service.context());assert.equal(f.calls.length,0);await assert.rejects(()=>f.service.executiveSummary());const e=fixture({permissions:[]});e.auth.reportingCapabilities={can_view:true,can_manage:true,can_view_executive:true};await e.service.executiveSummary('weekly');assert.deepEqual(e.calls[0],{name:'report_executive_summary',params:{period_kind:'weekly',period_anchor:null}});});

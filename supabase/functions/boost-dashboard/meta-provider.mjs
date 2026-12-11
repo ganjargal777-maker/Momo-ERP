@@ -10,6 +10,7 @@
  * tokenSecretName matches BOOST_META_ACCESS_TOKEN_[A-Z0-9_]+. Tokens and common
  * META_APP_SECRET stay in server secrets. Several accounts for one Page require
  * explicit adAccountId; no account/owner is guessed. */
+import { calendarPeriods } from './weekly-analysis.mjs';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
 const ID = /^[1-9]\d{0,31}$/u;
 const ACCOUNT = /^act_[1-9]\d{0,31}$/u;
@@ -40,6 +41,8 @@ export function safeBoostMetaProviderError(error) {
   const code = error instanceof BoostMetaProviderError && Object.hasOwn(MESSAGES, error.code) ? error.code : 'provider_unavailable';
   return { status: MESSAGES[code][0], code, message: MESSAGES[code][1] };
 }
+// Shared only by the optional read-only content adapter, never by a request URL.
+export { combineSignals, boundedJson, redact };
 const fail = code => { throw new BoostMetaProviderError(code); };
 const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 const string = (value, max) => typeof value === 'string' && value.length <= max;
@@ -144,7 +147,8 @@ async function boundedJson(response, signal) {
   } finally { signal.removeEventListener('abort', abort); reader.releaseLock(); }
 }
 
-function periodFor(timezone, now) {
+function periodFor(timezone, now, weekOffset = 0) {
+  if (![0, 1].includes(weekOffset)) fail('invalid_provider_response');
   if (typeof timezone !== 'string' || timezone.length > 100 || !timezone) fail('invalid_provider_response');
   let today;
   try {
@@ -153,8 +157,8 @@ function periodFor(timezone, now) {
     today = `${get('year')}-${get('month')}-${get('day')}`;
   } catch { fail('invalid_provider_response'); }
   if (!date(today)) fail('invalid_provider_response');
-  const midnight = Date.parse(today + 'T00:00:00.000Z');
-  return { since: new Date(midnight - 7 * 86400000).toISOString().slice(0, 10), until: new Date(midnight - 86400000).toISOString().slice(0, 10), label: `Сүүлийн 7 бүтэн өдөр · ${timezone}` };
+  const midnight = Date.parse(today + 'T00:00:00.000Z') - weekOffset * 7 * 86400000;
+  return { since: new Date(midnight - 7 * 86400000).toISOString().slice(0, 10), until: new Date(midnight - 86400000).toISOString().slice(0, 10), label: `${weekOffset === 1 ? 'Өмнөх' : 'Сүүлийн'} 7 бүтэн өдөр · ${timezone}` };
 }
 
 function creativePage(creative) {
@@ -221,7 +225,7 @@ function validInsight(row) {
 }
 
 export function createMetaDashboardProvider({ env, fetchImpl = fetch, now = () => Date.now(), signal: providerSignal, timeoutMs = 12000, perCallTimeoutMs = 5000 } = {}) {
-  return async function readMetaDashboard({ page, adAccountId, signal: requestSignal } = {}) {
+  return async function readMetaDashboard({ page, adAccountId, signal: requestSignal, weekOffset = 0, calendarWeek = false, weekStart } = {}) {
     const controller = new AbortController();
     const joined = combineSignals([providerSignal, requestSignal, controller.signal]);
     const totalMs = Number.isFinite(timeoutMs) ? Math.min(Math.max(timeoutMs, 1), 12000) : 12000;
@@ -236,6 +240,7 @@ export function createMetaDashboardProvider({ env, fetchImpl = fetch, now = () =
     try {
       const operation = async () => {
         if (joined.signal.aborted) fail('provider_timeout');
+        if (![0, 1].includes(weekOffset)) fail('invalid_provider_response');
         if (typeof env !== 'function' || typeof now !== 'function') fail('connection_unavailable');
         const timestamp = now(); if (!Number.isFinite(timestamp)) fail('connection_unavailable');
         const config = configuration(env, page, adAccountId, timestamp);
@@ -305,7 +310,9 @@ export function createMetaDashboardProvider({ env, fetchImpl = fetch, now = () =
         if (!accounts.some(account => account.id === config.adAccountId)) fail('account_forbidden');
         const account = await get(config.adAccountId, { fields: 'id,name,account_status,currency,timezone_name' });
         if (account.id !== config.adAccountId || !/^[A-Z]{3}$/u.test(account.currency ?? '') || !Number.isSafeInteger(account.account_status)) fail('invalid_provider_response');
-        const period = periodFor(account.timezone_name, timestamp);
+        const calendar=calendarWeek?calendarPeriods(account.timezone_name,timestamp,weekStart):null;
+        if(calendar?.status==='pending')return {pending:true,adAccountId:config.adAccountId,currency:account.currency,timezone:account.timezone_name,period:calendar.current,ads:[],complete:false,nextCursor:null};
+        const period = calendar ? (weekOffset===1?calendar.previous:calendar.current) : periodFor(account.timezone_name, timestamp, weekOffset);
         const inventory = await list(config.adAccountId + '/ads', { fields: 'id,name,effective_status,creative{actor_id,object_story_id,effective_object_story_id,body,object_story_spec},adset{daily_budget,lifetime_budget,start_time,end_time}' }, validAd);
         const ads = inventory.filter(ad => creativePage(ad.creative) === page.external_page_id);
         if (ads.length > 5000 || new Set(ads.map(ad => ad.id)).size !== ads.length) fail('inventory_incomplete');
@@ -314,7 +321,7 @@ export function createMetaDashboardProvider({ env, fetchImpl = fetch, now = () =
         catch (error) { if (joined.signal.aborted) fail('provider_timeout'); metricsFailed = true; }
         if (joined.signal.aborted) fail('provider_timeout');
         if (tokenDeadline !== null && tokenDeadline <= now()) fail(config.expiryMode === 'meta' ? 'provider_permission_denied' : 'connection_unavailable');
-        return redact({ adAccountId: config.adAccountId, currency: account.currency, period,
+        return redact({ adAccountId: config.adAccountId, currency: account.currency, timezone: account.timezone_name, period,
           ads: ads.map(ad => normalizeAd(ad, page, account.currency, metrics, metricsFailed, period)), nextCursor: null, complete: true }, [config.token, config.appAccessToken, config.appSecret, proof].filter(value => typeof value === 'string' && value.length > 0));
       };
       return await Promise.race([operation(), deadline]);

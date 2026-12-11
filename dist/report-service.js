@@ -11,7 +11,9 @@
     }
     can(code){return this.auth.can?.(code)===true;}
     ensure(code='reports.view') {
-      if(!(this.can(code)||(code==='reports.view'&&this.can('reports.manage'))) || this.auth.profile?.id!==this.actorId || (this.auth.profile?.organizationId??this.auth.profile?.organization_id)!==this.organizationId || global.nexerpAuth!==this.auth) throw friendly({code:'42501'});
+      const caps=this.auth.reportingCapabilities;
+      const allowed=caps?(code==='reports.manage'?caps.can_manage===true:code==='reports.edit'?caps.can_edit===true:caps.can_view===true):(this.can(code)||(code==='reports.view'&&this.can('reports.manage')));
+      if(!allowed || this.auth.profile?.id!==this.actorId || (this.auth.profile?.organizationId??this.auth.profile?.organization_id)!==this.organizationId || global.nexerpAuth!==this.auth) throw friendly({code:'42501'});
     }
     async rpc(name,parameters) {
       this.ensure();let result;
@@ -21,6 +23,7 @@
       return result.data;
     }
     async context(){const value=await this.rpc('report_context',{});if(!value||!Array.isArray(value.departments)||!Array.isArray(value.assignments)||!Array.isArray(value.employees))throw friendly({code:'invalid_response'});return value;}
+    async executiveSummary(kind='weekly',anchor=null) {this.ensure();if(this.auth.reportingCapabilities?.can_view_executive!==true)throw friendly({code:'42501'});return this.rpc('report_executive_summary',{period_kind:kind,period_anchor:anchor});}
     async rollover(kind){if(!Object.hasOwn(global.MomoReportModel.kinds,kind))throw new Error('Тайлангийн давтамж буруу.');return this.rpc('report_rollover',{period_kind:kind});}
     async list({kind='weekly',departmentId='',archived=false,page=0,pageSize=30}={}) {
       this.ensure();if(!Object.hasOwn(global.MomoReportModel.kinds,kind)||!Number.isSafeInteger(page)||page<0||!Number.isSafeInteger(pageSize)||pageSize<1||pageSize>100)throw new Error('Тайлангийн шүүлт буруу.');
@@ -31,14 +34,14 @@
       this.ensure();if(error)throw friendly(error);if(!Array.isArray(data))throw friendly({code:'invalid_response'});
       return {rows:data,total:Number.isSafeInteger(count)?count:null};
     }
-    canEdit(row,context) {const department=context?.departments?.find(item=>item.id===row?.department_id);return department?.active!==false&&Object.hasOwn(global.MomoReportModel.types,department?.template_key??'')&&!global.MomoReportModel.readOnly(row)&&(this.can('reports.manage')||this.can('reports.edit')&&context?.assignments?.some(item=>item.department_id===row.department_id&&item.user_id===this.actorId&&item.can_edit===true));}
+    canEdit(row,context) {if(this.auth.reportingCapabilities&&this.auth.reportingCapabilities.can_edit!==true)return false;const department=context?.departments?.find(item=>item.id===row?.department_id);return department?.active!==false&&Object.hasOwn(global.MomoReportModel.types,department?.template_key??'')&&!global.MomoReportModel.readOnly(row)&&(this.can('reports.manage')||this.can('reports.edit')&&context?.assignments?.some(item=>item.department_id===row.department_id&&item.user_id===this.actorId&&item.can_edit===true));}
     async save(row,context) {
       this.ensure();if(!this.canEdit(row,context))throw friendly({code:'42501'});
       const checked=global.MomoReportModel.validate(row),payload={department_id:uuid(checked.department_id),period_type:checked.period_type,period_start:checked.period_start,period_end:checked.period_end,title:checked.title,data:checked.data};
       if(row.id){payload.id=uuid(row.id);if(!Number.isSafeInteger(row.version)||row.version<1)throw new Error('Тайлангийн хувилбар буруу. Шинэчилнэ үү.');payload.expected_version=row.version;}
       return this.rpc('report_save',{payload});
     }
-    async createDepartment(name,templateKey) {this.ensure('reports.manage');if(!Object.hasOwn(global.MomoReportModel.types,templateKey)||name!==global.MomoReportModel.types[templateKey])throw new Error('Зөвхөн удирлагын болон маркетингийн тайлангийн төрөл үүсгэнэ.');return this.rpc('report_create_department',{payload:{name,template_key:templateKey}});}
+    async createDepartment(name,templateKey) {this.ensure('reports.manage');if(!Object.hasOwn(global.MomoReportModel.types,templateKey)||name!==global.MomoReportModel.types[templateKey])throw new Error('Зөвхөн баталгаажсан таван албаны тайлангийн төрөл үүсгэнэ.');return this.rpc('report_create_department',{payload:{name,template_key:templateKey}});}
     async setAssignment({department_id,user_id,can_edit=false,remove=false}) {this.ensure('reports.manage');return this.rpc('report_set_assignment',{payload:{department_id:uuid(department_id),user_id:uuid(user_id),can_edit:can_edit===true,remove:remove===true}});}
     async analyze(row) {
       this.ensure();if(!(this.can('reports.edit')||this.can('reports.manage'))||global.MomoReportModel.readOnly(row))throw friendly({code:'42501'});uuid(row?.id);if(!Number.isSafeInteger(row.version)||row.version<1)throw new Error('Тайлангийн хувилбар буруу.');

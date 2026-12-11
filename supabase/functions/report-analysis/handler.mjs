@@ -201,11 +201,6 @@ export function createReportAnalysisHandler({ createClient, env = {}, fetchImpl 
         if (result?.error || !report || report.id !== body.report_id || report.organization_id !== profile.organization_id || !UUID.test(report.department_id ?? '')) {
           fail(404, 'report_not_found', 'Тайлан олдсонгүй эсвэл хандах эрхгүй байна.');
         }
-        if (!manage) {
-          const assignment = await caller.from('report_assignments').select('can_edit')
-            .eq('organization_id', profile.organization_id).eq('department_id', report.department_id).eq('user_id', actor.id).maybeSingle(); check();
-          if (assignment?.error || assignment?.data?.can_edit !== true) fail(403, 'permission_denied', 'Энэ хэлтсийн тайланг засах эрх олгогдоогүй байна.');
-        }
         if (report.version !== body.expected_version) fail(409, 'report_changed', 'Тайлан өөрчлөгдсөн байна. Шинэчилж дахин шалгана уу.');
         if (report.archived_at || typeof report.period_end !== 'string' || !/^\d{4}-\d{2}-\d{2}$/u.test(report.period_end) || report.period_end < localDate(now())) {
           fail(409, 'report_archived', 'Архивын тайланд шинээр AI анализ хийхгүй.');
@@ -218,6 +213,9 @@ export function createReportAnalysisHandler({ createClient, env = {}, fetchImpl 
         if (typeof apiKey !== 'string' || !apiKey.trim() || typeof model !== 'string' || !/^[a-zA-Z0-9._:-]{1,100}$/u.test(model)) {
           fail(503, 'analysis_unavailable', 'AI анализын серверийн түлхүүр эсвэл загвар тохируулагдаагүй байна. Тайлан хадгалагдсан хэвээр.');
         }
+        const editAuthority = await caller.rpc('report_can_edit', { target_report: body.report_id, expected_version: body.expected_version }); check();
+        if (editAuthority?.error) rpcFailure(editAuthority.error);
+        if (editAuthority?.data !== true) fail(403, 'permission_denied', 'Энэ тайланг засах эрх хүчингүй байна.');
         const evidence = reportEvidence(report);
         service = createClient(url, serviceKey, { global: { fetch: clientOptions.global.fetch }, auth: clientOptions.auth });
         const claimed = await service.rpc('report_claim_ai', { report_id: body.report_id, expected_version: body.expected_version, actor_id: actor.id }); check();
@@ -260,6 +258,9 @@ export function createReportAnalysisHandler({ createClient, env = {}, fetchImpl 
         let parsed;
         try { parsed = JSON.parse(outputText); } catch { fail(502, 'invalid_analysis', 'AI анализын хариу бүрэн бус байна.'); }
         const analysis = validateAnalysis(parsed); check();
+        const currentAuthority = await caller.rpc('report_can_edit', { target_report: body.report_id, expected_version: body.expected_version }); check();
+        if (currentAuthority?.error) rpcFailure(currentAuthority.error);
+        if (currentAuthority?.data !== true) fail(403, 'permission_denied', 'Тайлангийн эрх, хугацаа эсвэл хувилбар өөрчлөгдсөн байна.');
         storeStarted = true;
         const saved = await service.rpc('report_store_ai', { ...claim, analysis }); check();
         if (saved?.error) rpcFailure(saved.error);

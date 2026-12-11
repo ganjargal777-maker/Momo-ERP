@@ -47,6 +47,7 @@ function fixture(options = {}) {
       rpc: async (name, payload) => {
         calls.push({ name, payload, privileged });
         if (name === 'has_permission') return { data: permissions.includes(payload.required_permission), error: options.permissionError ? { message: SECRET } : null };
+        if (name === 'report_can_edit') { assert.equal(privileged,false);return {data:(permissions.includes('reports.manage')||(options.noAssignment!==true&&options.readOnly!==true))&&!(options.revokeBeforeStore&&calls.filter(c=>c.name==='report_can_edit').length>1)}; }
         assert.equal(privileged, true, 'Privileged RPCs use a backend-only client.');
         if (name === 'report_claim_ai') {
           if (options.claimError) return { error: { code: options.claimError, message: SECRET } };
@@ -140,7 +141,7 @@ test('active Auth identity, role permissions, RLS tenant and edit assignment all
   });
 });
 
-test('manager can analyze all authorized tenant departments without a separate assignment', async () => {
+test('executive server permission can analyze authorized departments without a physical assignment', async () => {
   const f = fixture({ permissions: ['reports.manage'], noAssignment: true });
   const response = await f.submit(); assert.equal(response.status, 200); await f.read(response);
   assert.equal(f.queries.some(query => query.table === 'report_assignments'), false);
@@ -269,3 +270,5 @@ test('AI evidence preserves all server-accepted narrative/action text and signed
   const rows = Array.from({ length: 150 }, (_, index) => ({ key: String(index), label: 'Үзүүлэлт', actual: 1 }));
   assert.equal(reportEvidence({ data: { metrics: rows, actions: [] } }).metrics.length, 150);
 });
+
+test('fresh report edit proof is rechecked after generation before any service write',async()=>{const f=fixture({revokeBeforeStore:true});const r=await f.submit();assert.equal(r.status,403);assert.equal(f.calls.filter(x=>x.name==='report_can_edit').length,2);assert.equal(f.calls.some(x=>x.name==='report_store_ai'),false);assert.equal(f.providerCalls.length,1);});

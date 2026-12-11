@@ -2,7 +2,7 @@
 (function (global) {
   'use strict';
   const kinds = Object.freeze({ weekly: 'Долоо хоног', monthly: 'Сар', quarterly: 'Улирал' });
-  const types = Object.freeze({ management: 'Удирлагын тайлан', marketing: 'Маркетингийн тайлан' });
+  const types = Object.freeze({ marketing: 'Маркетинг', online_sales: 'Цахим борлуулалт', retail: 'Шууд борлуулалт', purchasing: 'Бүтээгдэхүүн хөгжүүлэлт', finance: 'Санхүү' });
   const units = Object.freeze(['₮', '$', 'тоо', '%', 'хоног']);
   const definitions = {
     management: ['Удирдлагын тайлан', [['revenue','Нийт орлого','₮'],['orders','Захиалга','тоо'],['delivered','Хүргэгдсэн захиалга','тоо'],['expenses','Нийт зардал','₮'],['target_progress','Зорилтын биелэлт','%']]],
@@ -10,7 +10,7 @@
     online_sales: ['Цахим борлуулалтын алба', [['leads','Нийт дугаар','тоо'],['orders','Нийт захиалга','тоо'],['delivered','Хүргэгдсэн захиалга','тоо'],['cancelled','Цуцалсан захиалга','тоо'],['missed_calls','Алдсан дуудлага','тоо'],['conversion','Дугаараас захиалга болсон хувь','%'],['delivery_rate','Амжилттай хүргэлтийн хувь','%'],['website_revenue','Сайтын орлого','₮']]],
     retail: ['Шууд борлуулалтын алба', [['revenue','Борлуулалтын орлого','₮'],['transactions','Худалдан авалтын тоо','тоо'],['items_sold','Борлуулсан бараа','тоо'],['basket_average','Сагсны дундаж','₮'],['target_progress','Зорилтын биелэлт','%']]],
     finance: ['Санхүүгийн алба', [['revenue','Нийт орлого','₮'],['delivery_revenue','Хүргэлтийн орлого','₮'],['retail_revenue','Дэлгүүрийн орлого','₮'],['cost','Барааны өртөг','₮'],['expenses','Нийт зардал','₮'],['net_result','Орлого − өртөг − зардал','₮'],['purchases','Бараа захиалгын төлбөр','₮'],['planned_expenses','Дараагийн үеийн зардлын төлөвлөгөө','₮'],['payables','Өглөг','₮']]],
-    purchasing: ['Бүтээгдэхүүн, захиалга', [['stock_quantity','Агуулахын үлдэгдэл','тоо'],['stock_value','Үлдэгдлийн өртөг','₮'],['items_sold','Борлуулсан бараа','тоо'],['received','Ирсэн бараа','тоо'],['ordered','Захиалсан бараа','тоо'],['stock_days','Нөөц хүрэлцэх хоног','хоног']]]
+    purchasing: ['Бүтээгдэхүүн хөгжүүлэлт', [['stock_quantity','Агуулахын үлдэгдэл','тоо'],['stock_value','Үлдэгдлийн өртөг','₮'],['items_sold','Борлуулсан бараа','тоо'],['received','Ирсэн бараа','тоо'],['ordered','Захиалсан бараа','тоо'],['stock_days','Нөөц хүрэлцэх хоног','хоног']]]
   };
   const text = (value, limit = 1000) => String(value ?? '').trim().slice(0, limit);
   function departmentsFor(context,type,{actorId,manage=false}={}) {

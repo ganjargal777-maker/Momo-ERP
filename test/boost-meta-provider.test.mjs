@@ -149,6 +149,18 @@ test('account timezone is required and determines real complete calendar dates',
   assert.deepEqual((await valid.read()).period.since, '2026-12-03', 'Account local date already Dec10');
 });
 
+test('previous weekly interval uses the same authorized provider and exact account calendar without arbitrary offsets',async()=>{
+  const f=fixture({fetchImpl:async url=>{if(!url.pathname.endsWith('/insights'))return;const interval=JSON.parse(url.searchParams.get('time_range'));return Response.json({data:[insight('11','10','2',{date_start:interval.since,date_stop:interval.until})]});}});
+  const data=await f.read({weekOffset:1});assert.equal(data.period.since,'2026-11-26');assert.equal(data.period.until,'2026-12-02');assert.equal(data.ads[0].spend,10);assert.equal(data.ads[0].metricsState,'ok');
+  for(const weekOffset of [-1,2,'1',null]){const denied=fixture();await assert.rejects(()=>denied.read({weekOffset}),error=>error.code==='invalid_provider_response');assert.equal(denied.calls.length,0);}
+});
+
+test('calendar-week paid reads use completed WTD days, equal prior days and selected full week; ordinary dashboard stays rolling',async()=>{
+  const make=()=>fixture({fetchImpl:async url=>{if(!url.pathname.endsWith('/insights'))return;const p=JSON.parse(url.searchParams.get('time_range'));return Response.json({data:[insight('11','10','2',{date_start:p.since,date_stop:p.until})]});}});
+  const current=await make().read({calendarWeek:true});assert.deepEqual([current.period.since,current.period.until],['2026-12-07','2026-12-09']);const prior=await make().read({calendarWeek:true,weekOffset:1});assert.deepEqual([prior.period.since,prior.period.until],['2026-11-30','2026-12-02']);const selected=await make().read({calendarWeek:true,weekStart:'2026-11-30'});assert.deepEqual([selected.period.since,selected.period.until],['2026-11-30','2026-12-06']);assert.equal((await make().read()).period.since,'2026-12-03');
+  const monday=fixture({now:()=>Date.parse('2026-12-07T04:00:00Z')});const pending=await monday.read({calendarWeek:true});assert.equal(pending.pending,true);assert.equal(pending.period.until,null);assert.ok(!monday.calls.some(call=>call.url.pathname.endsWith('/ads')||call.url.pathname.endsWith('/insights')));
+});
+
 test('overall deadline cancels hanging network/body, stops further reads and surfaces safe code', async () => {
   let aborted = false;
   const hanging = fixture({ timeoutMs: 20, fetchImpl: async (_url, init) => { init.signal.addEventListener('abort', () => { aborted = true; }); return new Promise(() => {}); } });

@@ -69,3 +69,23 @@ test('delegated management adds only Settings navigation and requires strict ser
  for(const mode of ['full','ai-social']){const p=create({mode,management:true,can:()=>false});assert.equal(p.allowed('settings'),true);assert.equal(p.initial('settings'),'settings');for(const v of ['finance','reports','orders','ai-inbox'])assert.equal(p.allowed(v),false);}
  for(const management of [false,'true',1,null])assert.equal(create({mode:'ai-social',management,can:()=>false}).allowed('settings'),false);
 });
+
+
+test('requested workplace and help routes are active-employee only in both release modes',()=>{
+ for(const mode of ['full','ai-social'])for(const route of ['workplace-notifications','workplace-feedback','workplace-polls','help']){
+  const employee=create({mode,employee:true,can:()=>false});assert.equal(employee.allowed(route),true);assert.equal(employee.comingSoon(route),false);assert.equal(employee.initial(route),route);
+  for(const value of [false,'true',1,null])assert.equal(create({mode,employee:value,can:()=>true}).allowed(route),false);
+ }
+});
+test('new marketing analysis preserves inbox permission and never grants a business module',()=>{
+ const p=create({mode:'ai-social',can:c=>c==='social_inbox.read'});assert.equal(p.allowed('marketing-analysis'),true);assert.equal(p.initial('marketing-analysis'),'marketing-analysis');
+ for(const route of ['finance','reports','settings','orders'])assert.equal(p.allowed(route),false);
+ assert.equal(create({mode:'ai-social',employee:true,can:()=>false}).allowed('marketing-analysis'),false);
+});
+test('explicit bound report proof wins over stale raw report permissions',()=>{
+ for(const mode of ['full','ai-social']){
+  assert.equal(create({mode,reporting:true,can:()=>false}).allowed('reports'),true);
+  for(const reporting of [false,'true',1,null])assert.equal(create({mode,reporting,can:()=>true}).allowed('reports'),false);
+  const p=create({mode,reporting:true,can:()=>false});for(const route of ['finance','orders','settings','ai-inbox'])assert.equal(p.allowed(route),false);
+ }
+});

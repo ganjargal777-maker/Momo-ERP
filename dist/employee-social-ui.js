@@ -27,7 +27,7 @@
     active?.dispose?.();
     const root=view.querySelector('#employee-social-root')??view;
     const controller=new AbortController(),authenticatedId=auth.profile.id;
-    const s={root,view,auth,service:null,tab:'feed',context:null,rows:{},loading:true,busy:false,error:'',notice:'',revision:0,search:'',department:'',drafts:{},month:dateKey(new Date()).slice(0,7),backendReady:false,clock:clockState()};
+    const s={root,view,auth,service:null,tab:'feed',context:null,rows:{},loading:true,busy:false,error:'',notice:'',revision:0,search:'',department:'',drafts:{},taskRequest:null,month:dateKey(new Date()).slice(0,7),backendReady:false,clock:clockState()};
     active=s;
     const current=()=>active===s&&global.nexerpAuth===auth&&auth.employeeAccess===true&&auth.profile?.id===authenticatedId;
     const can=code=>s.context?.capabilities?.includes(code)===true;
@@ -169,6 +169,13 @@
       }catch(error){if(!current()||revision!==s.revision)return;clearClock();s.error=errorText(error);s.backendReady=false;s.context=null;s.rows={};if(error?.code==='42501')s.drafts={};else for(const kind of ['payroll','schedule','access','task'])delete s.drafts[kind];}
       finally{if(current()&&revision===s.revision){s.loading=false;render();if(s.backendReady&&s.tab==='attendance')await loadClock();}}
     }
+    async function saveRecord(kind,payload) {
+      if(kind!=='task')return s.service.save(kind,payload);
+      const fingerprint=JSON.stringify(Object.fromEntries(Object.entries(payload).sort(([a],[b])=>a.localeCompare(b))));
+      if(!s.taskRequest||s.taskRequest.fingerprint!==fingerprint)s.taskRequest={fingerprint,id:global.crypto.randomUUID()};
+      const pending=s.taskRequest,value=await s.service.save('task',payload,{requestId:pending.id});
+      if(current()&&s.taskRequest===pending)s.taskRequest=null;return value;
+    }
     async function write(action,success,{clearKind=''}={}) {
       if(!current()||!enabled())return;
       saveDrafts();s.busy=true;s.error='';s.notice='';render();
@@ -197,7 +204,7 @@
       const values=Object.fromEntries(new FormData(formNode));
       if(event.submitter?.name)values[event.submitter.name]=event.submitter.value;
       const kind=formNode.dataset.esForm??formNode.dataset.esStatusKind;
-      if(formNode.dataset.esStatusKind){const row=records(kind).find(item=>item.id===formNode.dataset.esId);if(!row)return;write(()=>s.service.save(kind,{id:row.id,status:values.status,version:Number(values.version)}),'Төлөв шинэчлэгдлээ.');return;}
+      if(formNode.dataset.esStatusKind){const row=records(kind).find(item=>item.id===formNode.dataset.esId);if(!row)return;write(()=>saveRecord(kind,{id:row.id,status:values.status,version:Number(values.version)}),'Төлөв шинэчлэгдлээ.');return;}
       if(kind==='access')return;
       const payload={...values};
       if(payload.version)payload.version=Number(payload.version);
@@ -205,9 +212,9 @@
       if(kind==='leave')payload.status='pending';
       if(kind==='payroll'){payload.status='draft';for(const key of ['base_amount','additions','deductions'])payload[key]=Number(payload[key]||0);}
       if(['event','schedule'].includes(kind)){try{for(const key of ['starts_at','ends_at'])if(payload[key])payload[key]=new Date(payload[key]+(payload[key].length===16?':00':'')+'+08:00').toISOString();}catch{s.error='Огноо болон цагийг зөв оруулна уу.';saveDrafts();render();return;}}
-      write(()=>s.service.save(kind,payload),kind==='post'?'Нийтлэл нэмэгдлээ.':kind==='leave'?'Чөлөөний хүсэлт илгээгдлээ.':'Бүртгэл хадгалагдлаа.',{clearKind:kind});
+      write(()=>saveRecord(kind,payload),kind==='post'?'Нийтлэл нэмэгдлээ.':kind==='leave'?'Чөлөөний хүсэлт илгээгдлээ.':'Бүртгэл хадгалагдлаа.',{clearKind:kind});
     },{signal:controller.signal});
-    s.dispose=()=>{controller.abort();clearClock();s.revision++;s.rows={};s.context=null;s.drafts={};root.replaceChildren();};
+    s.dispose=()=>{controller.abort();clearClock();s.revision++;s.rows={};s.context=null;s.drafts={};s.taskRequest=null;root.replaceChildren();};
     load({context:true});
   }
   global.MomoEmployeeSocialUI={init,dispose(){active?.dispose?.();active=null;}};
