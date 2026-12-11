@@ -11,7 +11,9 @@ import { fileURLToPath } from 'node:url';
 import { LOCAL_PG17_IMAGE_TAG, startDockerPostgres15 } from './local-social-docker.mjs';
 import { APPLICATION_BACKUP_SCHEMAS, inspectApplicationBackup, copyRowCounts } from './audit-backup-coverage.mjs';
 import { retentionLayout, retentionSql, digestRetentionRows, compareRetentionRows } from './backup-row-retention.mjs';
-import { validateCombinedBackupRestore } from './combined-backup-restore.mjs';
+import { validateCombinedBackupRestore, revalidateForeignKeysSql } from './combined-backup-restore.mjs';
+import { selectPendingRestoreMigrations, prepareLocalDataRestoreSql } from './backup-restore-compatibility.mjs';
+import { extractCapturedSchemaAcls, schemaAclSqlFor } from './canonical-schema-acl.mjs';
 
 const root = resolve(join(dirname(fileURLToPath(import.meta.url)), '..'));
 const backupDir = resolve(process.env.MOMO_PRODUCTION_BACKUP_DIR || '');
@@ -101,9 +103,15 @@ const temp = mkdtempSync(join(tmpdir(), 'momo-production-restore-'));
 const sanitized = {};
 const retentionKey = randomBytes(32); // never printed, persisted or passed to psql
 try {
+  // Native schema-filtered projections omit namespace ACLs. Restore those
+  // permissions from the unchanged canonical archive, never guessed GRANTs.
+  const canonicalCapture = existsSync(join(backupDir,'capture.dump')) || existsSync(join(backupDir,'capture-manifest.json'));
+  const schemaAcls = canonicalCapture ? extractCapturedSchemaAcls({backupDirectory:backupDir,tempDirectory:temp,
+    pgRestoreBin:process.env.MOMO_CAPTURE_PG_RESTORE_BIN}) : null;
   for (const name of requiredFiles) {
     const target = join(temp, name);
-    const content = readFileSync(files[name], 'utf8').replace(/^SET transaction_timeout = 0;\r?\n/gmu, '');
+    let content = readFileSync(files[name], 'utf8').replace(/^SET transaction_timeout = 0;\r?\n/gmu, '');
+    if(name.endsWith('_data.sql')) content=prepareLocalDataRestoreSql(content);
     writeFileSync(target, content, { encoding: 'utf8', mode: 0o600 });
     sanitized[name] = target;
   }
@@ -111,23 +119,7 @@ try {
   const candidates = migrationDirs.flatMap(directory => readdirSync(directory)
     .filter(name => /^\d{12,14}_.+\.sql$/u.test(name))
     .map(name => ({ name, path: join(directory, name), version: name.slice(0, name.indexOf('_')) })));
-  assert.equal(new Set(candidates.map(item => item.version)).size, candidates.length, 'migration version collision across reviewed sources');
-  const requestedNames = pendingMigrationNamesValue
-    ? pendingMigrationNamesValue.split(',').map(name => name.trim()).filter(Boolean)
-    : null;
-  if (requestedNames) {
-    assert.equal(new Set(requestedNames).size, requestedNames.length, 'explicit pending migration list contains duplicates');
-    for (const name of requestedNames) assert.match(name, /^\d{12,14}_[a-zA-Z0-9_\-]+\.sql$/u, 'invalid explicit migration name');
-  }
-  const migrations = (requestedNames
-    ? requestedNames.map(name => {
-        const matches = candidates.filter(item => item.name === name);
-        assert.equal(matches.length, 1, 'explicit pending migration must resolve exactly once: ' + name);
-        return matches[0];
-      })
-    : candidates.filter(item => !historyVersions.has(item.version)))
-    .sort((left, right) => left.name.localeCompare(right.name));
-  assert.ok(migrations.length > 0, 'expected at least one reviewed pending migration');
+  const migrations = selectPendingRestoreMigrations(candidates,historyVersions,pendingMigrationNamesValue);
   const socialBootstrapPending = migrations.some(item => item.name === '202612010002_bootstrap_khoroolol_social.sql');
   const additiveBootstrapTables = new Set(socialBootstrapPending ? [
     'facebook_pages', 'social_teams', 'social_team_members', 'social_page_teams', 'social_page_user_access',
@@ -137,9 +129,17 @@ try {
   const rollbackSql = join(temp, 'pending-rollback.sql');
   writeFileSync(rollbackSql, 'BEGIN;\n' + migrations.map(item => readFileSync(item.path, 'utf8')).join('\n\n') + '\nROLLBACK;\n', { encoding: 'utf8', mode: 0o600 });
 
-  const pg = await startDockerPostgres15({ dockerBin, imageTag: LOCAL_PG17_IMAGE_TAG, expectedMajor: 17 });
+  const foreignKeysSql=join(temp,'revalidate-restored-foreign-keys.sql');
+  writeFileSync(foreignKeysSql,revalidateForeignKeysSql,{mode:0o600,flag:'wx'});
+  const pg = await startDockerPostgres15({ dockerBin, imageTag: LOCAL_PG17_IMAGE_TAG, expectedMajor: 17, execOnly:true });
   const psql = (database, sql) => pg.execInContainer(['psql', '-h', '/tmp', '-U', 'momo_local', '-d', database, '-v', 'ON_ERROR_STOP=1', '-At', '-c', sql.replace(/\s+/gu, ' ').trim()]);
   const psqlFile = (database, file, ...extra) => pg.execSqlFileInContainer(file, ['psql', '-h', '/tmp', '-U', 'momo_local', '-d', database, '-v', 'ON_ERROR_STOP=1', ...extra]);
+  const restoreSchemaAcls = (database,schemas) => {
+    if(!schemaAcls)return;
+    const path=join(temp,'schema-acl-'+database+'.sql');
+    writeFileSync(path,schemaAclSqlFor(schemaAcls,schemas),{mode:0o600,flag:'wx'});
+    psqlFile(database,path,'-q');
+  };
   const countSchema = (database, schema, table) => Number(psql(database,
     'select count(*) from "' + schema + '"."' + table + '"'));
   const count = (database, table) => countSchema(database, 'public', table);
@@ -230,6 +230,8 @@ try {
     psqlFile('postgres', sanitized['public_data.sql']);
     psqlFile('postgres', sanitized['history_schema.sql']);
     psqlFile('postgres', sanitized['history_data.sql']);
+    restoreSchemaAcls('postgres',[...APPLICATION_BACKUP_SCHEMAS,'auth','supabase_migrations']);
+    psqlFile('postgres', foreignKeysSql,'-q');
 
     for (const [table, expected] of parsed.counts) assert.equal(count('postgres', table), expected, 'restored row count mismatch for ' + table);
     assertApplicationRows('postgres');
@@ -252,6 +254,8 @@ try {
         returns trigger language plpgsql as $$ begin return new; end $$`);
       psqlFile('auth_restore', sanitized['auth_schema.sql']);
       psqlFile('auth_restore', sanitized['auth_data.sql']);
+      restoreSchemaAcls('auth_restore',['public','auth']);
+      psqlFile('auth_restore', foreignKeysSql,'-q');
       for (const [table, expected] of parsedAuth.counts) {
         assert.equal(countSchema('auth_restore', 'auth', table), expected, 'restored Auth row count mismatch for ' + table);
         restoredAuthRows += expected;
@@ -331,6 +335,7 @@ try {
     }
 
     const combinedAuthApplication = validateCombinedAuth ? validateCombinedBackupRestore({ pg,temp,psql,psqlFile,rowSnapshot,sanitized,
+      restoreSchemaAcls,
       applicationSql:readFileSync(files['schema.sql'],'utf8'),authSql:readFileSync(files['auth_schema.sql'],'utf8'),
       applicationBefore:fullRowsBefore,authBefore:authRowsBefore,applicationTables,authTables,rollbackSql,migrations,
       expectedMigrationRows:expectedRowsAfterMigration,migrationPolicy,allowedAdditions })
@@ -363,6 +368,11 @@ try {
       authMigrationHistoryDataIncluded,
       singleConsistentSnapshotVerified: false, storageObjectsRestored: false,
       pendingMigrationsRollbackRehearsed: migrations.length, pendingMigrationsApplied: migrations.length,
+      migrationRehearsal: migrations.length ? 'reviewed_pending_migrations' : 'no_selected_pending_migrations; restore_integrity_and_archive_recovery_only',
+      dataRestore: {localTransactionScopedReplica:true,foreignKeysRevalidated:true,originRestoredBeforeProbes:true},
+      localRestoreIsolation: {network:'none',publishedPorts:0,verified:pg.networkIsolationVerified===true},
+      canonicalNamespacePermissions: schemaAcls ? {...schemaAcls.metadata,restored:true,originalSchemaOwnershipRestored:false}
+        : {status:'SKIPPED',reason:'no_canonical_capture_archive',originalSchemaOwnershipRestored:false},
       preservedBusinessTables: preservedBusinessTables.length,
       rollbackDatabaseRestored: true,
       backupHashes: Object.fromEntries(requiredFiles.map(name => [name, sha256(files[name])])),

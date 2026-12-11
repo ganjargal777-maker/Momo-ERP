@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import {resolve} from 'node:path';
 import {tmpdir} from 'node:os';
 import {createDockerCaptureTools} from '../scripts/consistent-capture-docker.mjs';
-import {CAPTURE_PROJECT_REF,CAPTURE_SCHEMAS,CaptureFailure} from '../scripts/consistent-capture-contract.mjs';
+import {CAPTURE_PROJECT_REF,CAPTURE_SCHEMAS,CaptureFailure,CLI_TEMPORARY_CAPTURE_PROFILE,
+  CLI_TEMPORARY_LOGIN_ROLE,CLI_TEMPORARY_DUMP_ROLE,validateCaptureTarget} from '../scripts/consistent-capture-contract.mjs';
 
 const password='SYNTHETIC-DOCKER-secret-not-an-argument';
 const source={host:`db.${CAPTURE_PROJECT_REF}.supabase.co`,port:5432,database:'postgres',user:'postgres',password,
@@ -40,6 +41,46 @@ function mockedEngine(){
   }};
 }
 function fails(code){return error=>error instanceof CaptureFailure&&error.code===code&&!error.message.includes(password);}
+function temporaryOptions(){
+  const issued=Date.now();
+  return {...options,profile:CLI_TEMPORARY_CAPTURE_PROFILE,source:{...source,user:CLI_TEMPORARY_LOGIN_ROLE},
+    cliRoleProof:{schemaVersion:1,projectRef:CAPTURE_PROJECT_REF,requestedReadOnly:true,role:CLI_TEMPORARY_LOGIN_ROLE,password,
+      ttlSeconds:300,issuedAt:new Date(issued).toISOString(),expiresAt:new Date(issued+300000).toISOString(),
+      issuer:`https://api.supabase.com/v1/projects/${CAPTURE_PROJECT_REF}/cli/login-role`,
+      source:'documented existing Supabase CLI account credential'}};
+}
+
+test('temporary CLI capture accepts only the exact read-only API proof and keeps legacy profiles separate',()=>{
+  const temporary=temporaryOptions(),target=validateCaptureTarget(temporary,temporary.source);
+  assert.equal(target.dumpRole,CLI_TEMPORARY_DUMP_ROLE);
+  assert.ok(!JSON.stringify(target).includes(password));
+  assert.equal(validateCaptureTarget(options,source).dumpRole,undefined);
+  const pooler={...temporary.source,host:'aws-0-example.pooler.supabase.com',user:CLI_TEMPORARY_LOGIN_ROLE+'.'+CAPTURE_PROJECT_REF};
+  assert.equal(validateCaptureTarget({...temporary,expectedHost:pooler.host},pooler).dumpRole,CLI_TEMPORARY_DUMP_ROLE);
+  for(const role of ['postgres','cli_login_postgres','cli_login_other','supabase_read_only_user'])
+    assert.throws(()=>validateCaptureTarget(temporary,{...temporary.source,user:role}),fails('production_endpoint_not_approved'));
+  assert.throws(()=>validateCaptureTarget({...temporary,profile:'production'},temporary.source),fails('production_endpoint_not_approved'));
+  assert.throws(()=>validateCaptureTarget({...options,cliRoleProof:temporary.cliRoleProof},source),fails('cli_role_proof_requires_temporary_profile'));
+  for(const change of [undefined,{...temporary.cliRoleProof,extra:true}])
+    assert.throws(()=>validateCaptureTarget({...temporary,cliRoleProof:change},temporary.source),fails('cli_role_proof_required'));
+  for(const change of [{schemaVersion:2},{requestedReadOnly:false},{projectRef:'another-project'},{role:'cli_login_postgres'},
+    {issuer:'https://untrusted.example/cli/login-role'},{source:'unverified credential'}])
+    assert.throws(()=>validateCaptureTarget({...temporary,cliRoleProof:{...temporary.cliRoleProof,...change}},temporary.source),fails('cli_role_proof_binding_mismatch'));
+  assert.throws(()=>validateCaptureTarget({...temporary,cliRoleProof:{...temporary.cliRoleProof,password:'another-synthetic-secret'}},temporary.source),
+    fails('cli_role_credential_mismatch'));
+});
+
+test('temporary CLI proof rejects expired, extended, future-issued and malformed lifetimes',()=>{
+  const temporary=temporaryOptions(),now=Date.now();
+  for(const change of [{ttlSeconds:301},{ttlSeconds:0},{ttlSeconds:1.5},{expiresAt:new Date(now+600000).toISOString()},
+    {issuedAt:'not-a-date'},{issuedAt:0},
+    {issuedAt:new Date(now+10000).toISOString(),expiresAt:new Date(now+310000).toISOString()}])
+    assert.throws(()=>validateCaptureTarget({...temporary,cliRoleProof:{...temporary.cliRoleProof,...change}},temporary.source),fails('cli_role_lifetime_invalid'));
+  for(const remaining of [-1000,10000]){
+    const proof={...temporary.cliRoleProof,issuedAt:new Date(now+remaining-300000).toISOString(),expiresAt:new Date(now+remaining).toISOString()};
+    assert.throws(()=>validateCaptureTarget({...temporary,cliRoleProof:proof},temporary.source),fails('cli_role_expired_or_insufficient_lifetime'));
+  }
+});
 
 test('Docker backend requires explicit opt-in, exact target and local engine before any commands',async()=>{
   let calls=0;const runner=()=>{calls++;throw Error(password);};
@@ -100,4 +141,45 @@ test('production Docker backend cannot select a synthetic source network',async(
   await assert.rejects(()=>createDockerCaptureTools({...options,syntheticSource:{containerId:'c'.repeat(64),ownerId:'00000000-0000-0000-0000-000000000000'}},
     {runner:engine.runner}),fails('synthetic_network_forbidden_for_production'));
   assert.equal(engine.calls.filter(call=>call.args[2]==='run').length,0);
+});
+
+test('temporary CLI Docker dump enforces exact role, TLS and one archive without credential-bearing arguments',async()=>{
+  const temporary=temporaryOptions(),engine=mockedEngine(),tools=await createDockerCaptureTools(temporary,{runner:engine.runner});
+  const roleArgs=[...dumpArgs,'--role='+CLI_TEMPORARY_DUMP_ROLE],temporaryEnv={...env,PGUSER:CLI_TEMPORARY_LOGIN_ROLE};
+  try{
+    assert.equal(tools.metadata.network,'bridge');
+    assert.throws(()=>tools.runTool({tool:'pg_dump',args:dumpArgs,env:temporaryEnv}),fails('unsupported_pg_dump_arguments'));
+    assert.throws(()=>tools.runTool({tool:'pg_dump',args:[...dumpArgs,'--role=postgres'],env:temporaryEnv}),fails('unsupported_pg_dump_arguments'));
+    assert.throws(()=>tools.runTool({tool:'pg_dump',args:roleArgs,env:{...temporaryEnv,PGSSLMODE:'disable'}}),fails('docker_source_environment_mismatch'));
+    assert.ok(Buffer.isBuffer(tools.runTool({tool:'pg_dump',args:roleArgs,env:temporaryEnv})));
+    const dump=engine.calls.find(call=>call.args.includes('pg_dump'));
+    assert.ok(dump.args.includes('--role='+CLI_TEMPORARY_DUMP_ROLE));
+    assert.equal(dump.configuration.env.PGSSLMODE,'verify-full');
+    assert.equal(dump.configuration.env.PGUSER,CLI_TEMPORARY_LOGIN_ROLE);
+    assert.equal(dump.configuration.env.PGSSLROOTCERT,'/tmp/momo-capture-ca.crt');
+    assert.ok(engine.calls.every(call=>!call.args.join(' ').includes(password)));
+    assert.ok(!JSON.stringify(tools.metadata).includes(password));
+    // Offline extraction is intentionally independent of a credential's later expiry.
+    temporary.cliRoleProof.issuedAt=new Date(Date.now()-301000).toISOString();
+    temporary.cliRoleProof.expiresAt=new Date(Date.parse(temporary.cliRoleProof.issuedAt)+300000).toISOString();
+    assert.ok(Buffer.isBuffer(tools.runTool({tool:'pg_restore',args:['--data-only','--no-owner','--schema=auth',
+      '--file='+resolve(tmpdir(),'auth_data.sql'),archive],env:{}})));
+    assert.deepEqual(tools.counts(),{pgDump:1,sqlExtractions:1});
+  }finally{await tools.stop();}
+});
+
+test('temporary CLI proof is checked again before the live dump and forbids synthetic networks',async()=>{
+  const temporary=temporaryOptions(),engine=mockedEngine(),tools=await createDockerCaptureTools(temporary,{runner:engine.runner});
+  try{
+    temporary.cliRoleProof.issuedAt=new Date(Date.now()-301000).toISOString();
+    temporary.cliRoleProof.expiresAt=new Date(Date.parse(temporary.cliRoleProof.issuedAt)+300000).toISOString();
+    assert.throws(()=>tools.runTool({tool:'pg_dump',args:[...dumpArgs,'--role='+CLI_TEMPORARY_DUMP_ROLE],
+      env:{...env,PGUSER:CLI_TEMPORARY_LOGIN_ROLE}}),fails('cli_role_expired_or_insufficient_lifetime'));
+    assert.equal(engine.calls.filter(call=>call.args.includes('pg_dump')).length,0);
+  }finally{await tools.stop();}
+  const networkOptions=temporaryOptions(),networkEngine=mockedEngine();
+  await assert.rejects(()=>createDockerCaptureTools({...networkOptions,
+    syntheticSource:{containerId:'c'.repeat(64),ownerId:'00000000-0000-0000-0000-000000000000'}},
+    {runner:networkEngine.runner}),fails('synthetic_network_forbidden_for_production'));
+  assert.equal(networkEngine.calls.filter(call=>call.args[2]==='run').length,0);
 });

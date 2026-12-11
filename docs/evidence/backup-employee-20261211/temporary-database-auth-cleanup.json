@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "scope": "exact_project_temporary_backup_auth_readonly_metadata_recheck",
+  "projectRef": "lxjkkqypiwnnrjmnpick",
+  "checkedAt": "2026-12-11T05:44:30.017948Z",
+  "temporaryRoleExpired": true,
+  "activeTemporaryRoleConnections": 0,
+  "passwordReset": false,
+  "customPermissionGrant": false,
+  "applicationWrites": 0
+}

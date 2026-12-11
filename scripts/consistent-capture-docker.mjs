@@ -21,6 +21,7 @@ function localDockerEnv(){
 export async function createDockerCaptureTools(options={},{runner=spawnSync}={}){
   ensure(options.enabled===true,'explicit_docker_opt_in_required');
   const target=validateCaptureTarget(options,options.source);
+  const production=target.profile!=='local-synthetic';
   const source=options.source,bin=options.dockerBin;
   ensure(typeof bin==='string'&&isAbsolute(bin)&&existsSync(bin)&&statSync(bin).isFile(),'absolute_local_docker_required');
   const host=options.dockerHost??'npipe:////./pipe/dockerDesktopLinuxEngine';
@@ -64,7 +65,7 @@ export async function createDockerCaptureTools(options={},{runner=spawnSync}={})
   try{
     imageId=command(['image','inspect','--format','{{.Id}}',LOCAL_PG17_IMAGE_TAG]);ensure(IMAGE.test(imageId),'cached_pg17_image_required');
     let network=options.preflight===true?'none':'bridge';
-    if(target.profile==='production')ensure(!options.syntheticSource,'synthetic_network_forbidden_for_production');
+    if(production)ensure(!options.syntheticSource,'synthetic_network_forbidden_for_production');
     else{
       const local=options.syntheticSource;
       ensure(local&&ID.test(local.containerId??'')&&UUID.test(local.ownerId??''),'owned_synthetic_source_required');
@@ -77,7 +78,7 @@ export async function createDockerCaptureTools(options={},{runner=spawnSync}={})
       '--network',network,'--user','postgres','--read-only','--cap-drop','ALL','--security-opt','no-new-privileges=true',
       '--tmpfs','/tmp:rw,nosuid,nodev,mode=1777','--entrypoint','/bin/sh',imageId,'-c','exec sleep 1800']);
     ensure(ID.test(containerId),'capture_tool_container_invalid');assertOwned();
-    Object.assign(metadata,{imageId,containerId,network:options.preflight===true?'none':target.profile==='production'?'bridge':'owned_synthetic_source'});
+    Object.assign(metadata,{imageId,containerId,network:options.preflight===true?'none':production?'bridge':'owned_synthetic_source'});
     let caReady=false;
     const runTool=({tool,args,env,timeoutMs=120000})=>{
       ensure(['pg_dump','pg_restore'].includes(tool)&&Array.isArray(args)&&args.every(arg=>typeof arg==='string'&&!/[\u0000\r\n]/u.test(arg)),
@@ -87,16 +88,22 @@ export async function createDockerCaptureTools(options={},{runner=spawnSync}={})
       ensure(options.preflight!==true,'preflight_capture_forbidden');
       const output=args.find(arg=>arg.startsWith('--file='))?.slice(7);
       if(tool==='pg_dump'){
-        ensure(dumpInvocations===0&&args.length===CAPTURE_SCHEMAS.length+7&&
+        // A temporary password may expire while inventory counts are running.
+        // Revalidate its exact protected proof immediately before the live dump;
+        // offline archive extraction remains possible after credential expiry.
+        if(target.dumpRole)validateCaptureTarget(options,source);
+        const roleArguments=target.dumpRole?['--role='+target.dumpRole]:[];
+        ensure(dumpInvocations===0&&args.length===CAPTURE_SCHEMAS.length+7+roleArguments.length&&
           ['--format=custom','--quote-all-identifiers','--strict-names','--no-password','--lock-wait-timeout=5000'].every(flag=>args.includes(flag))&&
+          roleArguments.every(flag=>args.includes(flag))&&
           CAPTURE_SCHEMAS.every(schema=>args.includes('--schema='+schema))&&
           args.filter(arg=>/^--snapshot=[0-9A-Fa-f]{8}-[0-9A-Fa-f]{8}-[0-9]+$/u.test(arg)).length===1&&
           output&&isAbsolute(output)&&basename(output)==='capture.dump','unsupported_pg_dump_arguments');
         ensure(env?.PGHOST===source.host&&env.PGPORT===String(source.port)&&env.PGDATABASE==='postgres'&&env.PGUSER===source.user&&
           env.PGPASSWORD===source.password&&env.PGOPTIONS==='-c default_transaction_read_only=on -c row_security=off'&&
-          env.PGSSLMODE===(target.profile==='production'?'verify-full':'disable'),'docker_source_environment_mismatch');
+          env.PGSSLMODE===(production?'verify-full':'disable'),'docker_source_environment_mismatch');
         const pgEnv=Object.fromEntries(PG_KEYS.filter(key=>Object.hasOwn(env,key)).map(key=>[key,env[key]]));
-        if(target.profile==='production'){
+        if(production){
           ensure(env.PGSSLROOTCERT===source.sslRootCert&&Buffer.isBuffer(options.caCertificate)&&options.caCertificate.length>0&&options.caCertificate.length<=1024*1024,
             'verified_tls_certificate_required');
           if(!caReady){exec(['/bin/sh','-c','umask 077; cat > /tmp/momo-capture-ca.crt'],{input:options.caCertificate});caReady=true;}

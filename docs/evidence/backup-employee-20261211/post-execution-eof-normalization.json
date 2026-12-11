@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "scope": "post_execution_nonfunctional_EOF_cleanup_for_staged_diff_check",
+  "changes": [
+    {
+      "file": "scripts/backup-restore-compatibility.mjs",
+      "executionSha256": "3cc4949fc78c4e4ec17a8e0ca7e5945b7348d415fbd6521e90c108f7cec0bd2a",
+      "commitWorkingSha256": "6beec6d6aa336b5b30e7d7bae10f49f6a438451015de2575eb44b08671017ffe",
+      "trailingEofWhitespaceOnly": true
+    },
+    {
+      "file": "scripts/canonical-schema-acl.mjs",
+      "executionSha256": "a7c2c07dd3e851d909c73b835c76c35f2fe6cbeefc8f3f8e961c8182aa1d4c03",
+      "commitWorkingSha256": "04c581cab114dd0458803dc4020d2e9cde85584a797f8706e8a059ae85824cf4",
+      "trailingEofWhitespaceOnly": true
+    },
+    {
+      "file": "test/canonical-schema-acl.test.mjs",
+      "executionSha256": "61a0e6d2baa5bddc8cfe422fd49790a6c0c774691ab4fc483b1e9004129c9816",
+      "commitWorkingSha256": "3a5b9c468f085737c2979b311b3e8b0e8cdb6fd7f8f2dcf06f73cfa62cbf6002",
+      "trailingEofWhitespaceOnly": true
+    }
+  ],
+  "executionEvidenceHashesPreserved": true,
+  "focusedPostNormalizationTests": {
+    "pass": 13,
+    "fail": 0,
+    "skipped": 2,
+    "skippedPreviouslyExecutedInTargeted66": true
+  }
+}

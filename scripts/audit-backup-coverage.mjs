@@ -5,7 +5,7 @@ import { isAbsolute, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 export const APPLICATION_BACKUP_SCHEMAS = Object.freeze([
-  'public', 'momo_bot_private', 'momo_core_private', 'momo_messaging', 'momo_social_private',
+  'public', 'momo_bot_private', 'momo_core_private', 'momo_employee_private', 'momo_messaging', 'momo_reports_private', 'momo_social_private',
 ]);
 const IDENTIFIER = '[a-zA-Z_][a-zA-Z0-9_]*';
 const QUALIFIED = `"?(${IDENTIFIER})"?\\."?(${IDENTIFIER})"?`;

@@ -11,7 +11,7 @@ import { userInfo } from 'node:os';
 import { pathToFileURL } from 'node:url';
 import pg from 'pg';
 import { APPLICATION_BACKUP_SCHEMAS, auditBackupDirectory, copyRowCounts } from './audit-backup-coverage.mjs';
-import {CAPTURE_PROJECT_REF,CAPTURE_SCHEMAS,CaptureFailure,requireCapture as ensure,validateCaptureTarget} from './consistent-capture-contract.mjs';
+import {CAPTURE_PROJECT_REF,CAPTURE_SCHEMAS,CaptureFailure,requireCapture as ensure,validateCaptureTarget,validateCaptureSchemas} from './consistent-capture-contract.mjs';
 import {createDockerCaptureTools} from './consistent-capture-docker.mjs';
 export {CAPTURE_PROJECT_REF,CAPTURE_SCHEMAS,CaptureFailure,validateCaptureTarget};
 
@@ -23,6 +23,17 @@ const FILES = Object.freeze({schema:'schema.sql', application:'public_data.sql',
 const quote = value => { ensure(typeof value === 'string' && IDENTIFIER.test(value), 'unsupported_identifier'); return '"' + value + '"'; };
 const hash = value => createHash('sha256').update(value).digest('hex');
 const safeCode = error => error instanceof CaptureFailure ? error.code : 'capture_failed';
+const SAFE_SQLSTATES = new Set(['28P01','28000','42501','3D000','42P01','57014','53300','53400',
+  '57P01','57P02','57P03','08000','08001','08003','08004','08006','08007','08P01','25006']);
+
+// Keep enough classification to avoid a second authentication-only connection.
+// Never copy PostgreSQL message/detail/context, network exceptions or arbitrary
+// error codes: those fields can contain credentials, queries or private rows.
+export function captureErrorSummary(stage, error) {
+  const result = {stage, code:safeCode(error)};
+  if (typeof error?.code === 'string' && SAFE_SQLSTATES.has(error.code)) result.sqlstate = error.code;
+  return result;
+}
 
 function outsideGit(path) {
   ensure(typeof path === 'string' && isAbsolute(path), 'absolute_private_path_required');
@@ -82,7 +93,7 @@ function childEnvironment(source, profile) {
   Object.assign(env, {PGHOST:source.host, PGPORT:String(source.port), PGDATABASE:source.database,
     PGUSER:source.user, PGPASSWORD:source.password, PGCONNECT_TIMEOUT:'15', PGAPPNAME:'momo-consistent-backup',
     PGOPTIONS:'-c default_transaction_read_only=on -c row_security=off',
-    PGSSLMODE:profile === 'production' ? 'verify-full' : 'disable'});
+    PGSSLMODE:profile === 'local-synthetic' ? 'disable' : 'verify-full'});
   if (source.sslRootCert) env.PGSSLROOTCERT = source.sslRootCert;
   return env;
 }
@@ -91,7 +102,7 @@ export async function captureConsistentBackup(options = {}, dependencies = {}) {
   if (options.execute !== true && options.preflight !== true) return {status:'SKIPPED', reason:'explicit_execution_required', networkRequests:0, filesWritten:0, productionWrites:0};
   const {createClient=config=>new pg.Client(config),onSnapshot}=dependencies;
   let runTool=dependencies.runTool??defaultRunTool,dockerTools;
-  let client, transaction = false, captureDirectory, source, stage = 'preflight';
+  let client, transaction = false, captureDirectory, source, cliRoleProof, stage = 'preflight';
   const runId = randomUUID(), report = {schemaVersion:1, scope:'consistent_required_schema_capture',
     restoreVerified:false, fullDatabaseBackup:false, storageObjectsIncluded:false, providerConfigurationIncluded:false,
     roleGlobalsIncluded:false, largeObjectsIncluded:false, productionWrites:0, rawRowsPrinted:false, credentialsPrinted:false,
@@ -104,7 +115,14 @@ export async function captureConsistentBackup(options = {}, dependencies = {}) {
     assertPrivatePath(connectionFile); assertPrivatePath(destinationParent, {directory:true});
     ensure(statSync(connectionFile).size<=64*1024,'connection_configuration_too_large');
     source = JSON.parse(readFileSync(connectionFile, 'utf8'));
-    const target = validateCaptureTarget(options, source); Object.assign(report, target, {syntheticOnly:target.profile === 'local-synthetic'});
+    ensure(!Object.hasOwn(options,'cliRoleProof'),'inline_cli_proof_forbidden');
+    const targetOptions={...options};
+    if(options.profile==='production-cli-temporary') {
+      const proofPath=outsideGit(options.cliRoleProofFile);assertPrivatePath(proofPath);
+      ensure(statSync(proofPath).size<=64*1024,'cli_proof_configuration_too_large');
+      cliRoleProof=JSON.parse(readFileSync(proofPath,'utf8'));targetOptions.cliRoleProof=cliRoleProof;
+    } else ensure(!options.cliRoleProofFile,'unexpected_cli_role_proof');
+    const target = validateCaptureTarget(targetOptions, source); Object.assign(report, target, {syntheticOnly:target.profile === 'local-synthetic'});
     ensure(!onSnapshot || target.profile === 'local-synthetic', 'synthetic_hook_forbidden');
     const timeoutMs = options.timeoutMs ?? 120000;
     ensure(Number.isInteger(timeoutMs) && timeoutMs >= 1000 && timeoutMs <= 600000, 'invalid_timeout');
@@ -112,12 +130,12 @@ export async function captureConsistentBackup(options = {}, dependencies = {}) {
       ensure(typeof bin === 'string' && isAbsolute(bin) && existsSync(bin) && statSync(bin).isFile() &&
         basename(bin).toLowerCase() === tool + (process.platform === 'win32' ? '.exe' : ''), 'explicit_pg17_binary_required');
     }
-    if (target.profile === 'production') ensure(existsSync(source.sslRootCert) && statSync(source.sslRootCert).isFile() &&
+    if (target.profile !== 'local-synthetic') ensure(existsSync(source.sslRootCert) && statSync(source.sslRootCert).isFile() &&
       statSync(source.sslRootCert).size>0 && statSync(source.sslRootCert).size<=1024*1024, 'verified_tls_certificate_required');
     const env = childEnvironment(source, target.profile);
     if(options.dockerBin){
       ensure(!options.pgDumpBin&&!options.pgRestoreBin&&!dependencies.runTool,'conflicting_tool_backend');
-      dockerTools=await createDockerCaptureTools({...options,enabled:true,source,syntheticSource:options.dockerSyntheticSource,
+      dockerTools=await createDockerCaptureTools({...targetOptions,enabled:true,source,syntheticSource:options.dockerSyntheticSource,
         caCertificate:source.sslRootCert?readFileSync(source.sslRootCert):undefined});
       runTool=dockerTools.runTool;report.toolBackend={...dockerTools.metadata};
     }else{
@@ -143,18 +161,24 @@ export async function captureConsistentBackup(options = {}, dependencies = {}) {
       return report;
     }
     client = createClient({host:source.host, port:source.port, database:source.database, user:source.user, password:source.password,
-      ssl:target.profile === 'production' ? {ca:readFileSync(source.sslRootCert,'utf8'),rejectUnauthorized:true,servername:source.host} : false,
-      application_name:'momo-consistent-backup', connectionTimeoutMillis:15000, query_timeout:30000});
+      ssl:target.profile !== 'local-synthetic' ? {ca:readFileSync(source.sslRootCert,'utf8'),rejectUnauthorized:true,servername:source.host} : false,
+      application_name:'momo-consistent-backup', connectionTimeoutMillis:15000, query_timeout:30000,
+      options:'-c default_transaction_read_only=on -c row_security=off'});
     stage = 'source_snapshot'; await client.connect();
+    if(target.dumpRole)await client.query('SET ROLE '+quote(target.dumpRole));
     await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY'); transaction = true;
     await client.query('SET LOCAL row_security=off');
     await client.query("SET LOCAL idle_in_transaction_session_timeout='630000ms'");
-    const identity = (await client.query("SELECT current_database() database,current_setting('server_version_num')::integer version,pg_is_in_recovery() recovery,pg_export_snapshot() snapshot")).rows[0];
+    const identity = (await client.query("SELECT current_database() database,current_setting('server_version_num')::integer version,pg_is_in_recovery() recovery,pg_export_snapshot() snapshot,current_user capture_user,session_user capture_session,current_setting('transaction_read_only') read_only")).rows[0];
     ensure(identity?.database === 'postgres' && identity.version >= 170000 && identity.version < 180000 && identity.recovery === false &&
       /^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{8}-[0-9]+$/u.test(identity.snapshot), 'source_identity_or_snapshot_mismatch');
+    ensure(identity.read_only==='on'&&(!target.dumpRole||(identity.capture_user===target.dumpRole&&identity.capture_session===source.user.split('.')[0])),
+      'source_readonly_role_mismatch');
     report.serverVersionNumber = identity.version;
-    const schemas = (await client.query('SELECT nspname FROM pg_namespace WHERE nspname=ANY($1::text[]) ORDER BY nspname',[CAPTURE_SCHEMAS])).rows.map(row=>row.nspname);
-    ensure(JSON.stringify(schemas) === JSON.stringify([...CAPTURE_SCHEMAS].sort()), 'required_schema_missing');
+    // Also discover every application namespace: a newly deployed private
+    // schema must stop capture rather than silently produce a partial backup.
+    const schemas = (await client.query("SELECT nspname FROM pg_namespace WHERE nspname=ANY($1::text[]) OR nspname ~ '^momo_' ORDER BY nspname",[CAPTURE_SCHEMAS])).rows.map(row=>row.nspname);
+    validateCaptureSchemas(schemas);
     const inventory = (await client.query("SELECT n.nspname schema,c.relname name,c.relkind kind FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname=ANY($1::text[]) AND c.relkind IN ('r','p','f','m') ORDER BY n.nspname,c.relname",[CAPTURE_SCHEMAS])).rows;
     ensure(inventory.length > 0 && inventory.length <= 512 && inventory.every(row=>IDENTIFIER.test(row.schema) && IDENTIFIER.test(row.name) && row.kind === 'r'), 'unsupported_table_layout');
     const requiredAuth = ['users','identities','sessions','refresh_tokens','schema_migrations'];
@@ -171,8 +195,9 @@ export async function captureConsistentBackup(options = {}, dependencies = {}) {
     const archive = join(captureDirectory,'capture.dump');
     if (onSnapshot) await onSnapshot({snapshotSha256, sourceCounts:{...sourceCounts}});
     stage = 'canonical_pg_dump';
+    validateCaptureTarget(targetOptions,source); // Temporary login must still be valid before pg_dump authenticates.
     const args = ['--format=custom','--quote-all-identifiers','--strict-names','--no-password','--lock-wait-timeout=5000',
-      '--snapshot='+identity.snapshot,...CAPTURE_SCHEMAS.map(schema=>'--schema='+schema),'--file='+archive];
+      '--snapshot='+identity.snapshot,...(target.dumpRole?['--role='+target.dumpRole]:[]),...CAPTURE_SCHEMAS.map(schema=>'--schema='+schema),'--file='+archive];
     tool('pg_dump',args); report.originalPgDumpInvocations = 1;
     ensure(existsSync(archive) && statSync(archive).size > 0 && statSync(archive).size <= MAX_BYTES, 'archive_size_invalid');
     // Windows FlushFileBuffers requires a writable handle; no bytes are changed.
@@ -220,7 +245,7 @@ export async function captureConsistentBackup(options = {}, dependencies = {}) {
       singleConsistentSnapshotVerified:true,sourceSnapshotTransactionReadOnly:true,allSqlDerivedOfflineFromSameArchive:true,
       archiveSchemaTocVerified:true,normalizedSchemaDeclarations,
       sourceRowCounts:sourceCounts,schemas:CAPTURE_SCHEMAS,files,audit:{...audit,singleConsistentSnapshotVerified:true,
-        projectBindingVerified:target.profile==='production'},restoreVerified:false,fullDatabaseBackup:false,
+        projectBindingVerified:target.profile!=='local-synthetic'},restoreVerified:false,fullDatabaseBackup:false,
       storageObjectsIncluded:false,providerConfigurationIncluded:false,roleGlobalsIncluded:false,largeObjectsIncluded:false};
     manifest.toolBackend={...report.toolBackend};
     writeFileSync(join(captureDirectory,'capture-manifest.json'),JSON.stringify(manifest,null,2)+'\n',{flag:'wx',mode:0o600});
@@ -229,7 +254,7 @@ export async function captureConsistentBackup(options = {}, dependencies = {}) {
     report.sourceTableCountsVerified=true; report.schemas=[...CAPTURE_SCHEMAS]; report.tables=counts.size;
     report.archiveSha256=archiveHash; report.manifestSha256=hash(readFileSync(join(captureDirectory,'capture-manifest.json')));
     report.authDataCaptured=true; report.audit=audit;
-  } catch (error) {report.error={stage,code:safeCode(error)};}
+  } catch (error) {report.error=captureErrorSummary(stage,error);}
   finally {
     if (client) {if(transaction)await client.query('ROLLBACK').catch(()=>{});await client.end().catch(()=>{});}
     if(dockerTools){
@@ -238,6 +263,7 @@ export async function captureConsistentBackup(options = {}, dependencies = {}) {
       catch{report.status='FAIL';report.error={stage:'docker_cleanup',code:'owned_tool_cleanup_failed'};}
     }
     if (source && typeof source==='object') source.password=undefined;
+    if (cliRoleProof && typeof cliRoleProof==='object') cliRoleProof.password=undefined;
     report.finishedAt=new Date().toISOString();
     if(captureDirectory) {
       try {
@@ -253,7 +279,8 @@ export async function captureConsistentBackup(options = {}, dependencies = {}) {
 function parseArguments(args) {
   const options={execute:false}, names={'--profile':'profile','--expected-project-ref':'expectedProjectRef','--expected-host':'expectedHost',
     '--connection-file':'connectionFile','--destination-parent':'destinationParent','--pg-dump':'pgDumpBin','--pg-restore':'pgRestoreBin',
-    '--docker-bin':'dockerBin','--docker-synthetic-container':'dockerSyntheticContainer','--docker-synthetic-owner':'dockerSyntheticOwner'};
+    '--docker-bin':'dockerBin','--docker-synthetic-container':'dockerSyntheticContainer','--docker-synthetic-owner':'dockerSyntheticOwner',
+    '--cli-role-proof':'cliRoleProofFile'};
   const seen=new Set();
   for(let i=0;i<args.length;i++) {
     const flag=args[i]; ensure(!seen.has(flag),'duplicate_argument');seen.add(flag);

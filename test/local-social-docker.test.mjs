@@ -4,9 +4,10 @@ import { writeFileSync, unlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
 import { randomUUID } from 'node:crypto';
+import { inspect } from 'node:util';
 import { startDockerPostgres15, LOCAL_PG_IMAGE_TAG, LOCAL_PG17_IMAGE_TAG } from '../scripts/local-social-docker.mjs';
 const CID='a'.repeat(64),NID='b'.repeat(64),IID='sha256:'+'c'.repeat(64);
-function fake({version='postgres (PostgreSQL) 15.20',port='127.0.0.1:49155',gateway='172.19.0.1',notReady=1}={}) {
+function fake({version='postgres (PostgreSQL) 15.20',port='127.0.0.1:49155',gateway='172.19.0.1',notReady=1,isolation='none|{}'}={}) {
   const state={calls:[],runId:null,foreign:false,created:false,removed:false,networkRemoved:false,readyCalls:0,fixturePassword:null,fixtureGateway:null};
   state.runner=(bin,all,options)=>{
     assert.equal(all[0],'--host');assert.equal(all[1],'npipe:////./pipe/dockerDesktopLinuxEngine');
@@ -15,7 +16,7 @@ function fake({version='postgres (PostgreSQL) 15.20',port='127.0.0.1:49155',gate
     const output=(stdout='',status=0)=>({stdout,status,stderr:''});
     if(a[0]==='image'){assert.ok([LOCAL_PG_IMAGE_TAG,LOCAL_PG17_IMAGE_TAG].includes(a.at(-1)));return output(IID);}
     if(a[0]==='network'&&a[1]==='create'){state.runId=a[a.indexOf('--label')+1].split('=')[1];return output(NID);}
-    if(a[0]==='run'){state.created=true;state.fixturePassword=options.env.MOMO_LOCAL_DB_PASSWORD;state.fixtureGateway=options.env.MOMO_LOCAL_DB_GATEWAY_CIDR;return output(CID);}
+    if(a[0]==='run'){state.runId=a[a.indexOf('--label')+1].split('=')[1];state.created=true;state.fixturePassword=options.env.MOMO_LOCAL_DB_PASSWORD;state.fixtureGateway=options.env.MOMO_LOCAL_DB_GATEWAY_CIDR;return output(CID);}
     if(a[0]==='port')return output(port);
     if(a[0]==='exec'){
       const at=a.indexOf(CID);assert.ok(at>0);
@@ -24,7 +25,7 @@ function fake({version='postgres (PostgreSQL) 15.20',port='127.0.0.1:49155',gate
       if(utility==='pg_isready')return ++state.readyCalls<=notReady?output('',1):output('accepting connections');
       return output('fixture-tool-ok');
     }
-    if(a[0]==='container'&&a[1]==='inspect')return !state.created||state.removed?output('',1):output(CID+'|'+(state.foreign?'foreign-run':state.runId));
+    if(a[0]==='container'&&a[1]==='inspect')return !state.created||state.removed?output('',1):output(a.includes('{{.HostConfig.NetworkMode}}|{{json .HostConfig.PortBindings}}')?isolation:CID+'|'+(state.foreign?'foreign-run':state.runId));
     if(a[0]==='container'&&a[1]==='ls')return output('');
     if(a[0]==='container'&&a[1]==='rm'){assert.equal(a.at(-1),CID);state.removed=true;return output(CID);}
     if(a[0]==='network'&&a[1]==='inspect')return output(a.includes('{{(index .IPAM.Config 0).Gateway}}')?gateway:state.runId);
@@ -83,6 +84,67 @@ test('pinned PostgreSQL 17 is accepted only with its matching expected major',as
   const state=fake({version:'postgres (PostgreSQL) 17.6'}),pg=await startDockerPostgres15({...options(state),imageTag:LOCAL_PG17_IMAGE_TAG,expectedMajor:17});
   assert.equal(pg.imageTag,LOCAL_PG17_IMAGE_TAG);await pg.stop();
   await assert.rejects(()=>startDockerPostgres15({...options(fake()),imageTag:LOCAL_PG17_IMAGE_TAG,expectedMajor:15}),/pinned local PostgreSQL/);
+});
+test('exec-only restore has no network, published port or TCP listener and uses socket utilities',async()=>{
+  const state=fake({version:'postgres (PostgreSQL) 17.6'});
+  const pg=await startDockerPostgres15({...options(state),imageTag:LOCAL_PG17_IMAGE_TAG,expectedMajor:17,execOnly:true});
+  const run=state.calls.find(a=>a[0]==='run');
+  assert.equal(run[run.indexOf('--network')+1],'none');
+  assert.ok(!run.includes('--publish'));assert.ok(!run.includes('MOMO_LOCAL_DB_GATEWAY_CIDR'));
+  assert.ok(run.at(-1).includes("-h '' -p 5432"));assert.ok(!run.at(-1).includes('host all momo_local'));
+  assert.ok(!state.calls.some(a=>a[0]==='network'||a[0]==='port'));
+  assert.equal(pg.port,null);assert.equal(pg.gateway,undefined);assert.equal(pg.networkIsolationVerified,true);
+  assert.ok(state.calls.filter(a=>a[0]==='exec'&&a.includes('pg_isready')).every(a=>a[a.indexOf('-h')+1]==='/tmp'));
+  assert.equal(pg.execInContainer(['psql','-h','/tmp','-U','momo_local','-d','postgres','-At','-c','select 1']),'fixture-tool-ok');
+  await pg.stop();assert.equal(state.removed,true);assert.equal(state.networkRemoved,false);
+});
+test('exec-only isolation mismatch fails closed before readiness and cleans only its owned container',async()=>{
+  for(const isolation of ['bridge|{}','none|{"5432/tcp":[{"HostIp":"127.0.0.1","HostPort":"49155"}]}','none|bad-json']) {
+    const state=fake({isolation});
+    await assert.rejects(()=>startDockerPostgres15({...options(state),execOnly:true}),/isolation|no network/);
+    assert.equal(state.readyCalls,0);assert.equal(state.removed,true);assert.equal(state.networkRemoved,false);
+  }
+});
+test('exec-only mode requires a boolean before accessing Docker',async()=>{
+  const state=fake();
+  await assert.rejects(()=>startDockerPostgres15({...options(state),execOnly:'true'}),/Invalid Docker/);
+  assert.equal(state.calls.length,0);
+});
+
+test('SQL restore failures expose only static stage, code and bounded exit status',async()=>{
+  const privateValues = ['double-quoted-private-value', 'unquoted-private-value', 'fk-private-value', 'stdout-private-value', 'spawn-private-value'];
+  const stderr = 'ERROR: invalid input syntax for type numeric: "' + privateValues[0] + '"\n' +
+    'ERROR: ' + privateValues[1] + '\nDETAIL: Key (employee_id)=(' + privateValues[2] + ') is not present\n';
+  const fixture=resolve(tmpdir(),'momo-error-privacy-'+randomUUID()+'.sql');
+  try {
+    writeFileSync(fixture,'select 1;\n',{mode:0o600});
+    for(const failureKind of ['status','spawn-error','thrown','invalid-status']) {
+      const state=fake(),runner=state.runner;
+      state.runner=(bin,args,opts)=>{
+        if(args.includes('psql')) {
+          if(failureKind==='thrown') throw new Error(privateValues[4],{cause:privateValues[1]});
+          return { status:failureKind==='invalid-status'?privateValues[1]:3,
+            stdout:privateValues[3],stderr,
+            ...(failureKind==='spawn-error'?{error:new Error(privateValues[4])}:{}) };
+        }
+        return runner(bin,args,opts);
+      };
+      const pg=await startDockerPostgres15({...options(state),execOnly:true});
+      try {
+        assert.throws(()=>pg.execSqlFileInContainer(fixture,['psql','-h','/tmp','-d','postgres','-v','ON_ERROR_STOP=1']),error=>{
+          assert.equal(error.stage,'container_exec');
+          assert.equal(error.code,failureKind==='thrown'?'LOCAL_DOCKER_EXECUTION_FAILED':'LOCAL_DOCKER_COMMAND_FAILED');
+          assert.equal(error.exitCode,['thrown','invalid-status'].includes(failureKind)?null:3);
+          assert.equal(error.cause,undefined);
+          const surfaced=[String(error),error.message,error.stack,JSON.stringify(error),inspect(error,{showHidden:true})].join('\n');
+          for(const value of [...privateValues,state.fixturePassword,stderr]) assert.ok(!surfaced.includes(value));
+          assert.deepEqual(Object.keys(error).sort(),['code','exitCode','stage']);
+          return true;
+        });
+      } finally { await pg.stop(); }
+      assert.equal(state.removed,true);
+    }
+  } finally { unlinkSync(fixture); }
 });
 test('non-loopback published port fails and cleans up',async()=>{
   const state=fake({port:'0.0.0.0:49155'});

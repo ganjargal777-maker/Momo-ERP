@@ -4,12 +4,20 @@ import assert from 'node:assert/strict';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { compareRetentionRows } from './backup-row-retention.mjs';
+import { APPLICATION_BACKUP_SCHEMAS } from './audit-backup-coverage.mjs';
 
-export function prepareCombinedAuthBridge(applicationSql, authSql) {
+export const restoredForeignKeySchemas=Object.freeze([...APPLICATION_BACKUP_SCHEMAS,'auth']);
+const foreignKeySchemaList=restoredForeignKeySchemas.map(name=>{
+  assert.match(name,/^[a-z_][a-z0-9_]*$/u,'Invalid restored FK schema');
+  return "'"+name+"'";
+}).join(',');
+export const countRestoredForeignKeysSql="select count(*) from pg_constraint k join pg_class c on c.oid=k.conrelid join pg_namespace n on n.oid=c.relnamespace where k.contype='f' and n.nspname in ("+foreignKeySchemaList+")";
+
+function combinedProfileDependency(applicationSql, authSql) {
   assert.equal(typeof applicationSql,'string'); assert.equal(typeof authSql,'string');
-  const header = 'CREATE OR REPLACE FUNCTION "public"."handle_new_auth_user"() RETURNS "trigger"';
-  const start = applicationSql.indexOf(header);
-  assert.ok(start >= 0 && applicationSql.indexOf(header,start+header.length) === -1,'Expected one real profile trigger function');
+  const headers = [...applicationSql.matchAll(/CREATE(?: OR REPLACE)? FUNCTION "public"\."handle_new_auth_user"\(\) RETURNS "trigger"(?=\s)/gu)];
+  assert.equal(headers.length,1,'Expected one real profile trigger function');
+  const start = headers[0].index;
   const tail = applicationSql.slice(start), delimiter = /\bAS (\$[a-zA-Z0-9_]*\$)/u.exec(tail);
   assert.ok(delimiter && /LANGUAGE "plpgsql" SECURITY DEFINER/u.test(tail.slice(0,delimiter.index)),'Unexpected profile trigger header');
   const bodyStart = delimiter.index + delimiter[0].length, end = tail.indexOf(delimiter[1],bodyStart);
@@ -17,11 +25,25 @@ export function prepareCombinedAuthBridge(applicationSql, authSql) {
   const definition = tail.slice(0,end+delimiter[1].length+1);
   assert.match(definition,/insert into public\.profiles/iu,'Real profile insert is required');
   assert.match(definition,/new\.raw_app_meta_data/iu,'Trusted organization metadata is required');
-  const trigger = 'CREATE OR REPLACE TRIGGER "on_auth_user_created" AFTER INSERT ON "auth"."users" FOR EACH ROW EXECUTE FUNCTION "public"."handle_new_auth_user"();';
-  assert.equal(authSql.split(trigger).length-1,1,'Expected exact restored Auth trigger dependency');
+  const trigger = /^CREATE(?: OR REPLACE)? TRIGGER "on_auth_user_created" AFTER INSERT ON "auth"\."users" FOR EACH ROW EXECUTE FUNCTION "public"\."handle_new_auth_user"\(\);\r?$/gmu;
+  assert.equal([...authSql.matchAll(trigger)].length,1,'Expected exact restored Auth trigger dependency');
+  assert.equal([...applicationSql.matchAll(/CREATE(?: OR REPLACE)? FUNCTION "public"\."handle_new_auth_user"\(/gu)].length,1,'Unexpected profile function overload or duplicate');
+  assert.equal([...authSql.matchAll(/CREATE(?: OR REPLACE)? TRIGGER "on_auth_user_created"(?=\s)/gu)].length,1,'Unexpected Auth trigger dependency');
+  return {start,definition};
+}
+
+export function prepareCombinedAuthBridge(applicationSql, authSql) {
+  const {definition}=combinedProfileDependency(applicationSql,authSql);
   // Exact real source, with body validation deferred until its tables exist.
   // No dummy auth tables, auth.uid() implementation or no-op trigger function.
   return 'SET check_function_bodies = false;\n' + definition + '\nALTER FUNCTION "public"."handle_new_auth_user"() OWNER TO "postgres";\n';
+}
+
+export function prepareCombinedApplicationSql(applicationSql,authSql) {
+  const {start,definition}=combinedProfileDependency(applicationSql,authSql);
+  // Only a NEW local restore copy can replace the dependency installed before
+  // the Auth schema. Keep every function body/ACL and canonical artifact intact.
+  return applicationSql.slice(0,start)+definition.replace(/^CREATE FUNCTION /u,'CREATE OR REPLACE FUNCTION ')+applicationSql.slice(start+definition.length);
 }
 
 export const COMBINED_PROBE_CHECKS = Object.freeze([
@@ -107,12 +129,12 @@ ROLLBACK;
 `;
 }
 
-const revalidateForeignKeysSql = `DO $fk$
+export const revalidateForeignKeysSql = `DO $fk$
 declare c record;
 begin
  for c in select n.nspname schema_name,t.relname table_name,k.conname,pg_get_constraintdef(k.oid) definition,k.convalidated,t.relkind
    from pg_constraint k join pg_class t on t.oid=k.conrelid join pg_namespace n on n.oid=t.relnamespace
-   where k.contype='f' and n.nspname in ('public','auth','momo_bot_private','momo_core_private','momo_messaging','momo_social_private') order by n.nspname,t.relname,k.conname loop
+   where k.contype='f' and n.nspname in (${foreignKeySchemaList}) order by n.nspname,t.relname,k.conname loop
    if c.relkind<>'r' or not c.convalidated then raise exception 'combined_FK_shape_requires_review'; end if;
    execute format('alter table %I.%I drop constraint %I',c.schema_name,c.table_name,c.conname);
    execute format('alter table %I.%I add constraint %I %s not valid',c.schema_name,c.table_name,c.conname,c.definition);
@@ -121,22 +143,26 @@ begin
 end $fk$;`;
 
 export function validateCombinedBackupRestore({ pg, temp, psql, psqlFile, rowSnapshot, sanitized,
+  restoreSchemaAcls,
   applicationSql, authSql, applicationBefore, authBefore, applicationTables, authTables,
   rollbackSql, migrations, expectedMigrationRows, migrationPolicy, allowedAdditions } = {}) {
   const db='combined_restore', recovered='combined_rollback_fixture';
   const bridge=join(temp,'combined-real-auth-bridge.sql'), fk=join(temp,'combined-revalidate-foreign-keys.sql'), probe=join(temp,'combined-synthetic-probes.sql');
+  const applicationSchema=join(temp,'combined-application-schema.sql');
   writeFileSync(bridge,prepareCombinedAuthBridge(applicationSql,authSql),{mode:0o600,flag:'wx'});
+  writeFileSync(applicationSchema,prepareCombinedApplicationSql(applicationSql,authSql).replace(/^SET transaction_timeout = 0;\r?\n/gmu,''),{mode:0o600,flag:'wx'});
   writeFileSync(fk,revalidateForeignKeysSql,{mode:0o600,flag:'wx'});
   writeFileSync(probe,combinedSyntheticProbeSql(),{mode:0o600,flag:'wx'});
   pg.execInContainer(['createdb','-h','/tmp','-U','momo_local',db]);
   psql(db,'create schema extensions authorization postgres; create schema vault authorization postgres; create publication supabase_realtime;');
-  psqlFile(db,bridge); psqlFile(db,sanitized['auth_schema.sql']); psqlFile(db,sanitized['schema.sql']);
+  psqlFile(db,bridge); psqlFile(db,sanitized['auth_schema.sql']); psqlFile(db,applicationSchema);
   psqlFile(db,sanitized['auth_data.sql']); psqlFile(db,sanitized['public_data.sql']);
   psqlFile(db,sanitized['history_schema.sql']); psqlFile(db,sanitized['history_data.sql']);
+  if(restoreSchemaAcls)restoreSchemaAcls(db,[...APPLICATION_BACKUP_SCHEMAS,'auth','supabase_migrations']);
   // Dump COPY uses replica mode; an already validated flag alone does not scan
   // copied rows. Rebuild/validate constraints only in this owned local fixture.
   psqlFile(db,fk,'-q');
-  const fkCount=Number(psql(db,"select count(*) from pg_constraint k join pg_class c on c.oid=k.conrelid join pg_namespace n on n.oid=c.relnamespace where k.contype='f' and n.nspname in ('public','auth','momo_bot_private','momo_core_private','momo_messaging','momo_social_private')"));
+  const fkCount=Number(psql(db,countRestoredForeignKeysSql));
   assert.ok(fkCount>0,'Combined FK validation had empty scope');
   const functionDigest = database => psql(database,"select encode(sha256(convert_to(pg_get_functiondef('public.handle_new_auth_user()'::regprocedure),'UTF8')),'hex')");
   const authFunctionDigest = database => psql(database,"select encode(sha256(convert_to(pg_get_functiondef('auth.uid()'::regprocedure),'UTF8')),'hex')");
