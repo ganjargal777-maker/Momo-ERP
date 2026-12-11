@@ -155,6 +155,33 @@ Contact edits preserve existing roles and invitation status unless the Owner
 explicitly changes those controls. Reverting the frontend can reintroduce the
 old contact-edit behavior, so prefer a forward fix when possible.
 
+## Employee removal and restore
+
+Employee removal is reversible. The Owner reviews the named employee before
+archiving; the profile becomes disabled and existing Auth sessions are revoked.
+Auth users, role assignments, payroll, attendance and previous audit rows remain.
+Trash restore reopens the exact archived cycle and restores its prior status,
+including `invited` or `disabled`. It does not recreate revoked Auth sessions.
+Repeated transition and no-op request IDs stay bound to their original cycle.
+
+Every later capture must include both private `employee_archives` and
+`employee_archive_requests`, even when empty. Run the manifest integrity check
+with `--require-attendance --require-employee-archive`; partial coverage fails
+even without the archive flag. The historical 102-table prearchive snapshot
+does not contain these tables and cannot claim archive coverage. A separate
+actual full app/Auth restore, retention, rollback and real-session probe is
+still required after the integrity-only manifest check.
+
+Prefer the exact previous 28-asset frontend at
+`160f9d2e81e89678201a3ee3662462a1804a93af` for this release's frontend rollback.
+Retain the current database, archive ledgers, request receipts, guards and all
+business history. The old frontend lists archived profiles as disabled and
+cannot reactivate them through its status button; it has no Trash interface.
+The [archive browser evidence](evidence/employee-archive-browser.json) verifies
+that legacy status attempts are denied and archive/receipt fingerprints remain
+unchanged. Prefer a forward fix to retain the new Trash controls. Do not remove
+ledger rows, disable triggers or roll back the database to revive an employee.
+
 ## Restore validation notes
 
 Auth and public data must be restored with foreign-key triggers disabled only

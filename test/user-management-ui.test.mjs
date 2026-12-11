@@ -16,7 +16,7 @@ const defer=()=>{let resolve,reject;const promise=new Promise((yes,no)=>{resolve
 const fixtureResult=name=>({profiles:{data:[{id:'employee',email:'synthetic@example.invalid',first_name:name,status:'active'}]},roles:{data:[{id:'role',name:'Synthetic role',description:'Synthetic',role_permissions:[]}]},user_roles:{data:[{user_id:'employee',role_id:'role',roles:{name:'Synthetic role'}}]}});
 function loaderFixture(){
   const plans=[],toasts=[],renders=[];let requests=0;
-  const client={from(table){const plan=plans[Math.floor(requests++/3)];assert.ok(plan,'only expected fixture requests are allowed');const query={select(){return query},order(){return query},then(yes,no){return plan.promise.then(result=>result[table]).then(yes,no)}};return query;}};
+  const client={from(table){const plan=plans[Math.floor(requests++/3)];assert.ok(plan,'only expected fixture requests are allowed');const query={select(){return query},order(){return query},then(yes,no){return plan.promise.then(result=>result[table]).then(yes,no)}};return query;},rpc(name){assert.equal(name,'settings_employee_archive_context');const plan=plans[Math.floor((requests-1)/3)];return plan.promise.then(result=>result.archive??{data:{organization_id:'organization-a',archives:[],protected_user_ids:[]}});}};
   const window={nexerpAuth:{client,profile:{id:'actor-a',organizationId:'organization-a'},settingsOwner:true,can:code=>code==='settings.manage'}};
   const sandbox={window,showToast:(message,type)=>toasts.push({message,type}),refreshRoleOptions:()=>{},renderSettings:()=>renders.push(sandbox.state())};
   runInNewContext('let users=[],roles=[],usersBackedBySupabase=false;\n'+loaderCode+'\nthis.load=loadUserManagementData;this.state=()=>JSON.parse(JSON.stringify({users,roles,usersBackedBySupabase}));',sandbox);
@@ -53,7 +53,7 @@ test('current refresh failure is visible and preserves the known snapshot withou
   const f=loaderFixture(),first=defer(),failed=defer();f.plans.push(first,failed);
   const initial=f.load();first.resolve(fixtureResult('Known user'));assert.equal(await initial,true);
   const next=f.load();failed.resolve({profiles:{data:null,error:{code:'42501',message:'private failure'}},roles:{data:[]},user_roles:{data:[]}});
-  assert.equal(await next,false);assert.equal(f.state().users[0].firstName,'Known user');assert.equal(f.renders.length,1);
+  assert.equal(await next,false);assert.equal(f.state().users[0].firstName,'Known user');assert.equal(f.renders.length,2);
   assert.equal(f.toasts.length,1);assert.equal(f.toasts[0].type,'error');assert.ok(!f.toasts[0].message.includes('private failure'));
 });
 
@@ -61,6 +61,19 @@ test('failure of a superseded load does not replace newer success with a stale e
   const f=loaderFixture(),old=defer(),fresh=defer();f.plans.push(old,fresh);const first=f.load(),second=f.load();
   fresh.resolve(fixtureResult('Fresh'));assert.equal(await second,true);old.reject(new Error('private old failure'));
   assert.equal(await first,false);assert.equal(f.state().users[0].firstName,'Fresh');assert.deepEqual(f.toasts,[]);
+});
+
+test('Owner directory joins authoritative archive metadata without guessing employee state',async()=>{
+  const f=loaderFixture(),plan=defer();f.plans.push(plan);const loading=f.load(),result=fixtureResult('Archived synthetic');
+  result.archive={data:{organization_id:'organization-a',archives:[{id:'archive-cycle',user_id:'employee',archived_at:'2026-12-11T00:00:00Z',version:1,previous_status:'active'}],protected_user_ids:['employee']}};
+  plan.resolve(result);assert.equal(await loading,true);const user=f.state().users[0];assert.equal(user.archiveId,'archive-cycle');assert.equal(user.archivedAt,'2026-12-11T00:00:00Z');assert.equal(user.archiveProtected,true);
+});
+
+test('missing, foreign or ambiguous archive context fails closed and preserves the known directory',async()=>{
+  for(const archive of [{error:{code:'PGRST202'},data:null},{data:{organization_id:'other-org',archives:[],protected_user_ids:[]}},{data:{organization_id:'organization-a',archives:[{id:'cycle',user_id:'missing-user',archived_at:'2026-12-11T00:00:00Z',version:1}],protected_user_ids:[]}}]){
+    const f=loaderFixture(),initial=defer(),failed=defer();f.plans.push(initial,failed);const first=f.load();initial.resolve(fixtureResult('Known staff'));assert.equal(await first,true);
+    const next=f.load(),result=fixtureResult('Must not replace');result.archive=archive;failed.resolve(result);assert.equal(await next,false);assert.equal(f.state().users[0].firstName,'Known staff');assert.equal(f.toasts.at(-1).type,'error');
+  }
 });
 
 function inviteFixture({refresh=true}={}){
@@ -108,9 +121,9 @@ function directoryActionsFixture({refresh=false}={}){
   const window={nexerpAuth:{settingsOwner:true,can:()=>true,profile:{id:'owner'},client:{rpc:async(name,args)=>{calls.push({name,args});return pending.promise;}}}};
   const toggleCode=source.slice(source.indexOf('async function toggleSupabaseUser('),source.indexOf('const settingsHtml='));
   const actionsStart=source.indexOf("  document.querySelectorAll('[data-assign-role]')"),actionsEnd=source.indexOf("  document.querySelector('#role-grid')",actionsStart);
-  const sandbox={window,users:[user],roles:[{id:'next',name:'Finance'}],document:{querySelectorAll:selector=>selector==='[data-assign-role]'?[select]:[button]},loadUserManagementData:async()=>typeof refresh==='function'?refresh():refresh,renderSettings(){},showToast:(message,type)=>toasts.push({message,type})};
+  const sandbox={window,userManagementArchiveReady:window.nexerpAuth,users:[user],roles:[{id:'next',name:'Finance'}],document:{querySelectorAll:selector=>selector==='[data-assign-role]'?[select]:[button]},loadUserManagementData:async()=>typeof refresh==='function'?refresh():refresh,renderSettings(){},showToast:(message,type)=>toasts.push({message,type})};
   runInNewContext(toggleCode+source.slice(actionsStart,actionsEnd),sandbox);
-  return{window,user,select,button,pending,calls,toasts};
+  return{window,user,select,button,pending,calls,toasts,invalidateArchiveContext:()=>{sandbox.userManagementArchiveReady=null;}};
 }
 
 test('committed inline role assignment keeps its value, reports a stale list and releases the control',async()=>{
@@ -132,6 +145,10 @@ test('a role refresh completing after authorization replacement cannot show succ
 test('committed status change retains its known state and reports a failed refresh without resubmission',async()=>{
   const f=directoryActionsFixture(),first=f.button.onclick();await f.button.onclick();assert.equal(f.calls.length,1);f.pending.resolve({error:null});await first;
   assert.equal(f.calls[0].args.payload.status,'disabled');assert.equal(f.user.active,false);assert.equal(f.button.disabled,false);assert.equal(f.toasts[0].type,'error');assert.match(f.toasts[0].message,/Ажилтны төлөв хадгалагдсан\./u);
+});
+
+test('archived rows and unverified archive metadata cannot use legacy role or status controls',async()=>{
+  for(const archived of [true,false]){const f=directoryActionsFixture();if(archived)f.user.archiveId='synthetic-archive';else f.invalidateArchiveContext();await f.select.onchange();await f.button.onclick();assert.equal(f.calls.length,0);}
 });
 
 test('cancelled or superseded create preparation cannot open an employee modal',async()=>{
