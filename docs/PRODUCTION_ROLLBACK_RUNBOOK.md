@@ -38,14 +38,28 @@ tables and configured Owner row must be included. Compare the complete source
 inventory with the archive and restore; minimum required tables alone do not
 prove that every current table was captured.
 
+After the attendance-clock migration, also require `attendance_sessions` and
+`attendance_requests`, even when both are empty. Use `--require-attendance`;
+partial coverage of these two tables always fails. A historical pre-attendance
+capture may be checked without that flag, but cannot serve as evidence that
+actual clock records or idempotency receipts are backed up.
+
 ```powershell
-node scripts/validate-social-backup-manifest.mjs --execute --phase postdeploy --backup-directory '<absolute private capture directory>' --expected-archive-sha256 '<recorded archive SHA-256>' --expected-manifest-sha256 '<recorded manifest SHA-256>'
+node scripts/validate-social-backup-manifest.mjs --execute --phase postdeploy --require-attendance --backup-directory '<absolute private capture directory>' --expected-archive-sha256 '<recorded archive SHA-256>' --expected-manifest-sha256 '<recorded manifest SHA-256>'
 ```
 
 A manifest PASS verifies integrity and coverage only: `restoreVerified` and
 `productionRolloutReady` remain false until the separate combined restore and
 acceptance evidence is reviewed. Keep that evidence hash-linked to the same
 archive and source snapshot.
+
+For the attendance rollout, review the single pending attendance migration
+against its fresh pre-attendance capture, then check all original captured rows
+and only the explicitly reviewed permission/grant/scope additions. The restored
+database must contain both new tables and pass real local Auth, concurrent
+clock/retry, revocation and historical-scope tests. Restore the already-applied
+Social bundle as-is; do not replay it. A frontend rollback keeps the new clock
+records, operation receipts and audit rows in the current database.
 
 `npm run validate:production-backup` is the historical public-only migration
 checker. It rejects current private-schema/unified-role captures before Docker
@@ -66,24 +80,41 @@ its objects or restoring the pre-deployment database can discard new Social
 records and payslips. Keep the new database, migrations, Owner policy and data
 when rolling back the frontend.
 
-The original immutable CF frontend is incompatible with the new database. Its
-employee status button directly updates `profiles.status`, which the new
-authorization model deliberately revokes. The supported frontend rollback is
-the tested CF22 compatibility artifact: its other 21 public files are unchanged,
-and its sole App change sends status updates through the Owner-guarded
-`settings_update_employee` RPC. The public runtime remains byte-identical.
+For the attendance-clock release, the preferred frontend rollback baseline is
+the previous Social frontend at `0f6910e2a959aff4fdfa54c758937637fb2d9a0c`
+(28 public assets). It already uses the Owner-guarded `settings_update_employee`
+RPC. Its existing Social portal, schedules, leave, payroll and Owner controls
+remain available; the new actual-clock interface is absent. Keep attendance
+sessions, request receipts, audit data and the new database in place.
 
-1. Verify the compatibility artifact manifest and its 22 public asset hashes.
+The original immutable CF frontend is incompatible with the new database: its
+status button directly updates the deliberately protected `profiles.status`.
+The separately tested historical CF22 compatibility artifact corrects that one
+App status writer while retaining its other 21 public files. Use a reviewed,
+hash-pinned compatible artifact, not an arbitrary older immutable deployment.
+The public runtime remains byte-identical for both tested baselines.
+
+1. Verify the chosen compatibility artifact manifest and exact public asset
+   inventory (28 assets for the preferred previous Social baseline).
 2. Use its bounded Git rollback script to prepare an isolated frontend commit;
    retain all current backend migrations and database data.
 3. Push the reviewed frontend commit through the existing Git deployment
-   integration. Do not promote the original CF deployment or restore the
+   integration. Do not promote the incompatible original CF deployment or restore the
    database to work around its denied status writer.
 4. Verify deployment success, public asset/runtime hashes, Auth login, Owner
    Settings/status controls, report access and non-owner denial.
 5. Retain the failed release, new database and logs for investigation.
 
-The [16-check local browser evidence](evidence/social-browser.json), under
+The [19-check attendance browser evidence](evidence/employee-attendance-browser.json),
+under `rollbackCompatibility`, verifies the preferred previous Social frontend
+on the same new attendance backend. Owner status changes work, the existing
+portal/leave/schedules remain available, non-Owner access is denied, and all
+eight Social/payroll records, three attendance sessions, four operation receipts
+and the configured Owner row remain unchanged. This is isolated synthetic
+acceptance, not a production rollback. The release completion report records
+the final artifact location, manifest hash and expected production commit pin.
+
+The historical [16-check local browser evidence](evidence/social-browser.json), under
 `rollbackCompatibility`, includes the previous CF UI running against the same
 new isolated backend: synthetic staff were disabled and re-enabled through the
 guarded RPC, all eight Social records/payslip fingerprints and the Owner row
@@ -93,17 +124,36 @@ acceptance, not proof that a production rollback was executed. The
 records restoration and exact migration/rollback checks before release; that
 pre-deployment backup does not contain data written after release.
 
-The prepared artifact is stored outside Git at
+The older CF22 artifact is stored outside Git at
 `C:\Users\begii\AppData\Local\Temp\MomoERP-social-rollback-compat-92b6a6f3e9044aadadc0556ebb1325dc`.
 Its `rollback-compat-manifest.json` SHA-256 is
 `13cb5e265c80af3dcc1e3c9d5c4d23d688370d2a4a36150e4b9db5241b2af8c6`.
 Follow its `ROLLBACK-RUNBOOK.txt` and
 `git-integration\restore-compatible-frontend.ps1`; the script defaults to a
 read-only plan, `-Execute` prepares a local commit, and `-Execute -Push` uses the
-existing Git integration without Vercel CLI. It is pinned to source release
+existing Git integration without Vercel CLI. This historical copy is pinned to source release
 `51e361b043512587546e3f6680eacc9d2a7c5ac4` and fails if `main` has changed. Review
 and reprepare the pin for any later tip, including documentation-only commits;
 never bypass that check or overwrite concurrent work.
+
+## Social and Settings corrective release
+
+The corrective release uses the previous attendance frontend at
+`11c1b40ed3b5b1e8fd8a7ba5a5dcb54c9d2b0243` as its preferred frontend rollback
+baseline (28 public assets, including the actual clock interface). Keep the new
+live-session guard and the widened attendance name constraint in the database.
+The old frontend uses the same guarded RPC contracts and valid Auth sessions.
+The release report pins its exact manifest, current release commit and isolated
+browser proof. Restore only reviewed frontend files in a new commit; preserve
+all current migrations, role assignments, attendance, payroll and audit data.
+
+Every Social/employee Settings entry point now checks the stored Auth session,
+token expiry, user deletion and ban state. A retained token from a deleted
+session is denied. Tests must create real synthetic session rows and matching
+claims in an isolated environment; do not relax the guard for fixture support.
+Contact edits preserve existing roles and invitation status unless the Owner
+explicitly changes those controls. Reverting the frontend can reintroduce the
+old contact-edit behavior, so prefer a forward fix when possible.
 
 ## Restore validation notes
 

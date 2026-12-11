@@ -7,6 +7,8 @@ import {readFile,readdir} from 'node:fs/promises';
 import {resolve,join} from 'node:path';
 import pg from 'pg';
 import {startDockerPostgres15,LOCAL_PG17_IMAGE_TAG,LOCAL_PG_IMAGE_TAG} from '../scripts/local-social-docker.mjs';
+import {installEmployeeAuthSessionFixture,createEmployeeAuthSession,setEmployeeAuthClaims,LIVE_SESSION_MIGRATION} from './helpers/employee-auth-sessions.mjs';
+const liveSessions=new Map();
 
 const root=resolve(import.meta.dirname,'..'),dockerBin=process.env.MOMO_LOCAL_DOCKER_BIN;
 const major=process.env.MOMO_OWNER_TEST_PG_MAJOR==='15'?15:17;
@@ -15,17 +17,18 @@ test(`owner Settings and canonical reports: isolated PostgreSQL${major}`,
   let cluster,admin;const uid=()=>randomUUID();
   const ids=Object.fromEntries(['org','foreignOrg','emptyOrg','owner','foreignOwner','managementManager','marketingManager','marketingManager2','unknownManager','reviewer','operator','otherAdmin','adminRole','managerRole','reviewerRole','operatorRole','foreignAdminRole'].map(k=>[k,uid()]));
   const connect=async()=>{const c=new pg.Client({host:'127.0.0.1',port:cluster.port,user:cluster.user,password:cluster.password,database:'postgres',ssl:false,connectionTimeoutMillis:5000,statement_timeout:15000});await c.connect();return c;};
-  const actor=async(user,sql,args=[],role='authenticated')=>{const c=await connect();try{await c.query('begin');await c.query("select set_config('request.jwt.claim.sub',$1,true)",[user??'']);await c.query('set local role '+role);const r=await c.query(sql,args);await c.query('commit');return r;}catch(e){await c.query('rollback');throw e;}finally{await c.end();}};
+  const actor=async(user,sql,args=[],role='authenticated')=>{const c=await connect();try{await c.query('begin');await setEmployeeAuthClaims(c,user,liveSessions);await c.query('set local role '+role);const r=await c.query(sql,args);await c.query('commit');return r;}catch(e){await c.query('rollback');throw e;}finally{await c.end();}};
   const rpc=(user,name,args=[],role='authenticated')=>actor(user,'select public.'+name+'('+args.map((_,i)=>'$'+(i+1)).join(',')+') value',args,role).then(r=>r.rows[0].value);
   const denied=fn=>assert.rejects(fn,e=>['42501','P0002','P0001'].includes(e.code));
   const isOwner=user=>rpc(user,'is_settings_owner');
   const permission=(user,code)=>rpc(user,'has_permission',[code]);
-  const fixtureUser=async(user,org,department='')=>{await admin.query('insert into auth.users(id,email,raw_app_meta_data,email_confirmed_at) values($1,$2,$3,now())',[user,'synthetic-'+user+'@example.invalid',JSON.stringify({organization_id:org})]);await admin.query('update public.profiles set department=$1 where id=$2',[department,user]);};
+  const fixtureUser=async(user,org,department='')=>{await admin.query('insert into auth.users(id,email,raw_app_meta_data,email_confirmed_at) values($1,$2,$3,now())',[user,'synthetic-'+user+'@example.invalid',JSON.stringify({organization_id:org})]);await createEmployeeAuthSession(admin,user,liveSessions);await admin.query('update public.profiles set department=$1 where id=$2',[department,user]);};
   let sql,management,marketing,currentReport,reportBefore,departmentBefore;
   try{
     cluster=await startDockerPostgres15({dockerBin,imageTag:major===17?LOCAL_PG17_IMAGE_TAG:LOCAL_PG_IMAGE_TAG,expectedMajor:major});admin=await connect();
     await admin.query('create publication supabase_realtime');
     await admin.query("create role anon nologin;create role authenticated nologin;create role service_role nologin bypassrls;create schema auth;create table auth.users(id uuid primary key,email text,raw_user_meta_data jsonb default '{}'::jsonb,raw_app_meta_data jsonb default '{}'::jsonb,email_confirmed_at timestamptz,created_at timestamptz default now());create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;grant usage on schema auth to authenticated,anon,service_role;grant execute on function auth.uid() to authenticated,anon,service_role;");
+    await installEmployeeAuthSessionFixture(admin);
     for(const name of ['202609170001_core_schema.sql','202609170002_auth_rbac_rls.sql','202609180004_create_custom_role.sql','202609180005_harden_user_role_visibility.sql','202609250001_role_management.sql'])await admin.query(await readFile(join(root,'supabase/migrations',name),'utf8'));
     await admin.query('insert into public.organizations(id,name,slug) values($1,$2,$3),($4,$5,$6),($7,$8,$9)',[ids.org,'SYNTHETIC owner org',uid(),ids.foreignOrg,'SYNTHETIC other org',uid(),ids.emptyOrg,'SYNTHETIC empty org',uid()]);
     for(const [user,org,department]of [[ids.owner,ids.org,'Удирдлага'],[ids.foreignOwner,ids.foreignOrg,'Удирдлага'],[ids.managementManager,ids.org,'Удирдлага'],[ids.marketingManager,ids.org,'Маркетинг'],[ids.marketingManager2,ids.org,'МАРКЕТИНГ'],[ids.unknownManager,ids.org,'Тодорхойгүй'],[ids.reviewer,ids.org,'Маркетинг'],[ids.operator,ids.org,'Маркетинг']])await fixtureUser(user,org,department);

@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, writeFileSync, readFileSync, rmSync } from 'node:fs';
 import { join, dirname, resolve } from 'node:path';
 import { tmpdir, userInfo } from 'node:os';
-import { validateSocialBackupManifest, REQUIRED_BASE_SCHEMAS, EMPLOYEE_TABLES, AUTHORIZATION_TABLES, OWNER_TABLE, parseArguments } from '../scripts/validate-social-backup-manifest.mjs';
+import { validateSocialBackupManifest, REQUIRED_BASE_SCHEMAS, EMPLOYEE_TABLES, ATTENDANCE_TABLES, AUTHORIZATION_TABLES, OWNER_TABLE, parseArguments } from '../scripts/validate-social-backup-manifest.mjs';
 const sha = value => createHash('sha256').update(value).digest('hex');
 
 test('Social backup gate is inert and rejects missing explicit hashes/phase', () => {
@@ -13,6 +13,8 @@ test('Social backup gate is inert and rejects missing explicit hashes/phase', ()
   assert.equal(validateSocialBackupManifest({ execute: true }).status, 'FAIL');
   assert.throws(() => parseArguments(['--execute', '--execute']));
   assert.throws(() => parseArguments(['--unexpected']));
+  assert.equal(parseArguments(['--require-attendance']).requireAttendance, true);
+  assert.throws(() => parseArguments(['--require-attendance', '--require-attendance']));
 });
 
 test('predeploy absence is explicit; postdeploy requires private payroll/member/audit coverage and exact hashes', () => {
@@ -43,7 +45,19 @@ test('predeploy absence is explicit; postdeploy requires private payroll/member/
     for (const table of EMPLOYEE_TABLES) manifest.sourceRowCounts['momo_employee_private.' + table] = '0';
     assert.equal(validateSocialBackupManifest(options('postdeploy')).status, 'FAIL', 'Postdeploy scope table must be captured too.');
     manifest.sourceRowCounts['public.role_permission_scopes'] = '0';
-    assert.equal(validateSocialBackupManifest(options('postdeploy')).status, 'PASS');
+    const oldSocial = validateSocialBackupManifest(options('postdeploy'));
+    assert.equal(oldSocial.status, 'PASS'); assert.equal(oldSocial.attendanceRequired, false);
+    assert.deepEqual(oldSocial.attendanceTablesCovered, []);
+    const attendanceOptions = () => ({ ...options('postdeploy'), requireAttendance: true });
+    assert.equal(validateSocialBackupManifest(attendanceOptions()).error, 'attendance_session_and_request_backup_required');
+    manifest.sourceRowCounts['momo_employee_private.' + ATTENDANCE_TABLES[0]] = '0';
+    assert.equal(validateSocialBackupManifest(options('postdeploy')).error, 'attendance_session_and_request_backup_required', 'Partial attendance coverage fails even without the flag.');
+    manifest.sourceRowCounts['momo_employee_private.' + ATTENDANCE_TABLES[1]] = '0';
+    const newAttendance = validateSocialBackupManifest(attendanceOptions());
+    assert.equal(newAttendance.status, 'PASS'); assert.equal(newAttendance.attendanceRequired, true);
+    assert.deepEqual(newAttendance.attendanceTablesCovered, [...ATTENDANCE_TABLES]);
+    assert.equal(newAttendance.restoreVerified, false); assert.equal(newAttendance.productionRolloutReady, false);
+    assert.equal(validateSocialBackupManifest({ ...options('postdeploy'), requireAttendance: 'true' }).error, 'invalid_attendance_backup_requirement');
     const valid = options('postdeploy');
     writeFileSync(join(directory, 'public_data.sql'), 'SYNTHETIC tamper', { mode: 0o600 });
     assert.equal(validateSocialBackupManifest(valid).status, 'FAIL');

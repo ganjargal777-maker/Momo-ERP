@@ -7,6 +7,8 @@ import {readFile,readdir} from 'node:fs/promises';
 import {resolve,join} from 'node:path';
 import pg from 'pg';
 import {startDockerPostgres15,LOCAL_PG_IMAGE_TAG,LOCAL_PG17_IMAGE_TAG} from '../scripts/local-social-docker.mjs';
+import {installEmployeeAuthSessionFixture,createEmployeeAuthSession,setEmployeeAuthClaims,LIVE_SESSION_MIGRATION} from './helpers/employee-auth-sessions.mjs';
+const liveSessions=new Map();
 
 const root=resolve(import.meta.dirname,'..'),dockerBin=process.env.MOMO_LOCAL_DOCKER_BIN;
 const major=Number(process.env.MOMO_EMPLOYEE_PG_MAJOR||15);
@@ -16,7 +18,7 @@ test('employee Social: tenant, role, private payroll and workflow guards in real
   const org=randomUUID(),foreignOrg=randomUUID();
   const users=Object.fromEntries(['employee','finance','head','manager','director','developer','head2','employee2','foreign','disabled','reviewer'].map(k=>[k,randomUUID()]));
   const connect=async()=>{const c=new pg.Client({host:'127.0.0.1',port:cluster.port,user:cluster.user,password:cluster.password,database:'postgres',ssl:false,connectionTimeoutMillis:5000,statement_timeout:15000});await c.connect();return c;};
-  const actor=async(user,sql,values=[],role='authenticated')=>{const c=await connect();try{await c.query('begin');await c.query("select set_config('request.jwt.claim.sub',$1,true)",[user??'']);await c.query('set local role '+role);const r=await c.query(sql,values);await c.query('commit');return r;}catch(e){await c.query('rollback');throw e;}finally{await c.end();}};
+  const actor=async(user,sql,values=[],role='authenticated')=>{const c=await connect();try{await c.query('begin');await setEmployeeAuthClaims(c,user,liveSessions);await c.query('set local role '+role);const r=await c.query(sql,values);await c.query('commit');return r;}catch(e){await c.query('rollback');throw e;}finally{await c.end();}};
   const rpc=async(user,name,args=[],role='authenticated')=>(await actor(user,'select public.'+name+'('+args.map((_,i)=>'$'+(i+1)).join(',')+') value',args,role)).rows[0].value;
   const context=user=>rpc(user,'employee_social_context');
   const list=(user,kind)=>rpc(user,'employee_social_list',[kind]);
@@ -29,11 +31,13 @@ test('employee Social: tenant, role, private payroll and workflow guards in real
     cluster=await startDockerPostgres15({dockerBin,dockerHost:process.env.MOMO_LOCAL_DOCKER_HOST,imageTag:major===17?LOCAL_PG17_IMAGE_TAG:LOCAL_PG_IMAGE_TAG,expectedMajor:major});admin=await connect();
     await admin.query('create publication supabase_realtime');
     await admin.query("create role anon nologin;create role authenticated nologin;create role service_role nologin bypassrls;create schema auth;create table auth.users(id uuid primary key,email text,raw_user_meta_data jsonb default '{}'::jsonb,raw_app_meta_data jsonb default '{}'::jsonb,email_confirmed_at timestamptz,created_at timestamptz default now());create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;grant usage on schema auth to authenticated,anon,service_role;grant execute on function auth.uid() to authenticated,anon,service_role;");
+    await installEmployeeAuthSessionFixture(admin);
     for(const file of ['202609170001_core_schema.sql','202609170002_auth_rbac_rls.sql'])await admin.query(await readFile(join(root,'supabase/migrations',file),'utf8'));
     await admin.query('insert into public.organizations(id,name,slug) values($1,$2,$3),($4,$5,$6)',[org,'SYNTHETIC Social org',randomUUID(),foreignOrg,'SYNTHETIC other org',randomUUID()]);
     for(const[name,id]of Object.entries(users)){
       await admin.query('insert into auth.users(id,email,raw_app_meta_data,raw_user_meta_data,email_confirmed_at) values($1,$2,$3,$4,now())',[id,name+'@example.invalid',JSON.stringify({organization_id:name==='foreign'?foreignOrg:org}),JSON.stringify({first_name:'SYNTHETIC '+name})]);
       await admin.query("update public.profiles set department=$2,position='SYNTHETIC position',status=$3 where id=$1",[id,['head2','employee2'].includes(name)?'Other':'Sales',name==='disabled'?'disabled':'active']);
+      await createEmployeeAuthSession(admin,id,liveSessions);
     }
     const adminRole=randomUUID();await admin.query("insert into public.roles(id,organization_id,name,is_system) values($1,$2,'Admin',true);",[adminRole,org]);
     await admin.query("insert into public.role_permissions(role_id,permission_code) values($1,'users.manage')",[adminRole]);
