@@ -43,7 +43,7 @@ function fixture(options = {}) {
   };
   const session = () => options.session === undefined ? null : options.session;
   const client = {
-    async rpc(name) { calls.rpc.push(name); if(name==='settings_access_context')return options.managementProof??{data:null,error:{code:'PGRST202'}}; if(name==='employee_ai_chat_context')return options.chatProof??{data:null,error:{code:'PGRST202'}}; return options.ownerProof ? options.ownerProof() : { data: options.settingsOwner === true }; },
+    async rpc(name) { calls.rpc.push(name); if(name==='settings_access_context')return options.managementProof??{data:null,error:{code:'PGRST202'}}; if(name==='employee_ai_chat_context')return options.chatProof??{data:null,error:{code:'PGRST202'}}; if(name==='report_access_context')return options.reportingProof??{data:null,error:{code:'PGRST202'}}; return options.ownerProof ? options.ownerProof() : { data: options.settingsOwner === true }; },
     from(table) { const query = {
       select() { return query; }, eq() { return query; }, single() { return resultFor(table); }, maybeSingle() { return resultFor(table); },
       then(yes, no) { return resultFor(table).then(yes, no); },
@@ -85,9 +85,10 @@ test('protected settings and report administration require server owner proof ev
   for (const settingsOwner of [false, true]) {
     const f = fixture({ session: SESSION, permissions, settingsOwner }); await flush();
     assert.equal(f.window.nexerpAuth.settingsOwner, settingsOwner);
-    assert.equal(f.window.nexerpAuth.can('reports.edit'), true);
-    for (const code of ['users.manage', 'settings.manage', 'reports.manage']) assert.equal(f.window.nexerpAuth.can(code), settingsOwner);
-    assert.deepEqual(f.calls.rpc, ['is_settings_owner','settings_access_context','employee_ai_chat_context']);
+    assert.equal(f.window.nexerpAuth.can('reports.edit'), false);
+    for (const code of ['users.manage', 'settings.manage']) assert.equal(f.window.nexerpAuth.can(code), settingsOwner);
+    assert.equal(f.window.nexerpAuth.can('reports.manage'), false);
+    assert.deepEqual(f.calls.rpc, ['is_settings_owner','settings_access_context','employee_ai_chat_context','report_access_context']);
   }
 });
 
@@ -294,3 +295,5 @@ test('revoked delegated access clears already-open private application on author
  const f=fixture({session:SESSION,managementProof:{data:{actor_id:SESSION.user.id,organization_id:'fixture-org',can_manage:true}}});await flush();
  f.options.managementProof={data:{actor_id:SESSION.user.id,organization_id:'fixture-org',can_manage:false}};await f.emitAuth('TOKEN_REFRESHED');await flush();assert.equal(f.calls.reload,1);
 });
+
+test('report and finance UI requires current actor/org-bound strict server capabilities',async()=>{const valid={actor_id:SESSION.user.id,organization_id:'fixture-org',can_view:true,can_edit:true,can_manage:false,can_view_finance:false,can_view_executive:false};for(const bad of [null,{...valid,actor_id:'foreign'},{...valid,organization_id:'foreign'},{...valid,can_view:'true',can_edit:'true',can_view_finance:'true'}]){const f=fixture({session:SESSION,settingsOwner:true,permissions:['reports.view','reports.manage','finance.view'],reportingProof:{data:bad}});await flush();assert.equal(f.window.nexerpAuth.can('reports.view'),false);assert.equal(f.window.nexerpAuth.can('finance.view'),false);}const f=fixture({session:SESSION,permissions:[],reportingProof:{data:valid}});await flush();assert.equal(f.window.nexerpAuth.can('reports.view'),true);assert.equal(f.window.nexerpAuth.can('reports.manage'),false);assert.equal(f.window.nexerpAuth.reportingCapabilities.can_view_finance,false);f.options.reportingProof={data:{...valid,can_view:false,can_edit:false}};f.emitAuth('TOKEN_REFRESHED');await flush();assert.equal(f.calls.reload,1);assert.equal(f.window.nexerpAuth,undefined);});

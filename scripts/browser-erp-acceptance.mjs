@@ -12,6 +12,7 @@ import { createClient } from '@supabase/supabase-js';
 import { startBrowserStack } from '../test/helpers/local-browser-stack.mjs';
 import { createInviteHandler } from '../supabase/functions/invite-user/handler.mjs';
 import { createEmployeeAiChatHandler } from '../supabase/functions/employee-ai-chat/handler.mjs';
+import { createReportAnalysisHandler } from '../supabase/functions/report-analysis/handler.mjs';
 
 const root = resolve(import.meta.dirname, '..');
 const sleep = ms => new Promise(done => setTimeout(done, ms));
@@ -20,7 +21,7 @@ const TYPES = { '.html': 'text/html', '.js': 'application/javascript', '.css': '
 export async function runBrowserAcceptance({ dockerBin, chromiumPath, reportPath,
   existingLocalStack = null } = {}) {
   const evidenceDirectory = reportPath ? dirname(resolve(reportPath)) : join(root, 'docs/evidence');
-  const checks = [], pageErrors = [], failedResponses = [], localSecrets = [], invitationTrace = [];
+  const checks = [], pageErrors = [], failedResponses = [], localSecrets = [], invitationTrace = [], localHandlerResponses = new Map();
   const safeMessage = value => localSecrets.reduce((text, secret) => secret ? text.replaceAll(secret, '[REDACTED]') : text, String(value)).replace(/https?:\/\/[^\s"'<>]+/gu, address => {
     try { const url = new URL(address); return url.origin + url.pathname; } catch { return '[URL]'; }
   }).slice(0, 500);
@@ -92,6 +93,7 @@ export async function runBrowserAcceptance({ dockerBin, chromiumPath, reportPath
     // SQL fixture explicitly configures its owner. No client owner-write path
     // or production identity is used to unlock Settings acceptance.
     await database.query('INSERT INTO momo_reports_private.settings_owners(organization_id,user_id) VALUES($1,$2)', [org, user]);
+    for(const key of ['marketing','online_sales','retail','purchasing','finance']) await database.query('SELECT momo_reports_private.ensure_department($1,$2,$3)',[org,user,key]);
     const employeeRole = randomUUID();
     await database.query("INSERT INTO public.roles(id,organization_id,name) VALUES($1,$2,'Synthetic limited employee')", [employeeRole, org]);
     await database.query("INSERT INTO public.role_permissions(role_id,permission_code) VALUES($1,'dashboard.view'),($1,'products.read')", [employeeRole]);
@@ -134,6 +136,15 @@ export async function runBrowserAcceptance({ dockerBin, chromiumPath, reportPath
       assert.equal(url.origin, stack.apiUrl, 'AI acceptance never calls an external provider');
       return fetch(input, init);
     } });
+    const reportAnalysisHandler = createReportAnalysisHandler({ createClient, env: name => ({
+      SUPABASE_URL: stack.apiUrl, SUPABASE_ANON_KEY: stack.publicKey, SUPABASE_SERVICE_ROLE_KEY: stack.serviceKey,
+      REPORT_ALLOWED_ORIGINS: uiOrigin,
+    })[name], fetchImpl: (input, init) => {
+      const url=new URL(typeof input==='string'||input instanceof URL?input:input.url);
+      assert.equal(url.origin, stack.apiUrl, 'Report analysis acceptance never calls an external provider');
+      return fetch(input, init);
+    } });
+    report.localReportAnalysisHandlerAdapter = true;
     report.aiProviderInvoked = false;
     await check('Actual invitation handler accepts only configured local preflight origin', async () => {
       const response = await inviteHandler(new Request(stack.apiUrl + '/functions/v1/invite-user', {
@@ -150,16 +161,23 @@ export async function runBrowserAcceptance({ dockerBin, chromiumPath, reportPath
     });
     const bindLocalRoutes = browserContext => browserContext.route('**/*', async route => {
       const url = new URL(route.request().url());
-      if (url.origin === stack.apiUrl && ['/functions/v1/invite-user', '/functions/v1/employee-ai-chat'].includes(url.pathname)) {
+      if (url.origin === stack.apiUrl && ['/functions/v1/invite-user', '/functions/v1/employee-ai-chat', '/functions/v1/report-analysis'].includes(url.pathname)) {
         // Execute the actual Edge business handler, with real local SDK/DB/Auth.
         // This adapter does not simulate a deployed gateway's JWT validation.
         const request = route.request(), headers = await request.allHeaders();
         invitationTrace.push({ method: request.method(), state: 'started' });
-        const handler = url.pathname.endsWith('/employee-ai-chat') ? aiHandler : inviteHandler;
+        const handler = url.pathname.endsWith('/employee-ai-chat') ? aiHandler : url.pathname.endsWith('/report-analysis') ? reportAnalysisHandler : inviteHandler;
         const response = await handler(new Request(request.url(), { method: request.method(), headers,
           ...(request.postData() === null ? {} : { body: request.postData() }) }));
         invitationTrace.push({ method: request.method(), status: response.status });
-        return route.fulfill({ status: response.status, headers: Object.fromEntries(response.headers), body: await response.text() });
+        const responseText=await response.text();
+        if(url.pathname==='/functions/v1/report-analysis'&&response.status===503){
+          const body=JSON.parse(responseText);
+          assert.equal(body.code,'analysis_unavailable','Only the deliberately missing provider configuration is expected');
+          localHandlerResponses.set(request.url(),{status:response.status,code:body.code});
+          report.disabledReportProviderVerified=true;
+        }
+        return route.fulfill({ status: response.status, headers: Object.fromEntries(response.headers), body: responseText });
       }
       if ([uiOrigin, stack.apiUrl, stack.mailUrl].includes(url.origin)) return route.continue();
       if (url.origin === 'https://cdn.jsdelivr.net' && url.pathname.includes('@supabase/supabase-js@2.112.3')) return route.fulfill({ contentType: 'application/javascript', body: sdk });
@@ -172,7 +190,11 @@ export async function runBrowserAcceptance({ dockerBin, chromiumPath, reportPath
     activePage = page;
     page.setDefaultTimeout(10000);
     page.on('pageerror', error => pageErrors.push(safeMessage(error.message)));
-    page.on('response', response => { if (response.status() >= 400 && new URL(response.url()).origin === stack.apiUrl) failedResponses.push({ path: new URL(response.url()).pathname, status: response.status() }); });
+    page.on('response', response => {
+      if(response.status()<400||new URL(response.url()).origin!==stack.apiUrl)return;
+      const result={path:new URL(response.url()).pathname,status:response.status()};const verified=localHandlerResponses.get(response.url());if(verified?.status===result.status)result.code=verified.code;failedResponses.push(result);
+      response.json().then(body=>{if(typeof body?.code==='string'&&/^(?:[0-9A-Z]{5}|PGRST[0-9]{3}|analysis_unavailable)$/u.test(body.code))result.code=body.code;}).catch(()=>{});
+    });
     await page.goto(uiOrigin);
     await check('Wrong password is rejected and submit recovers', async () => {
       await page.locator('#login-form [name=email]').fill(email);
@@ -191,7 +213,40 @@ export async function runBrowserAcceptance({ dockerBin, chromiumPath, reportPath
       assert.equal(await page.locator('#dashboard-sales').textContent(), '0₮');
       assert.equal(await page.locator('body').textContent().then(text => text.includes('4,280,000')), false);
     });
-    const nav = view => page.locator(`.nav-item[data-view="${view}"]`).click();
+    const acknowledgeIntro = async target => {
+      await target.waitForFunction(() => document.querySelector('#view-help h1') && window.MomoOnboardingHelp);
+      const acknowledgement = target.locator('#momo-onboarding-ack');
+      if (await acknowledgement.isVisible()) await acknowledgement.click();
+    };
+    await check('First-login guide lists permitted workplace sections and acknowledgement opens the app', async () => {
+      await page.locator('#momo-onboarding').waitFor({ state: 'visible' });
+      assert.match(await page.locator('#momo-onboarding').textContent(), /Санал хүсэлт|Санал асуулга/);
+      await acknowledgeIntro(page);
+      await page.locator('#momo-onboarding').waitFor({ state: 'detached' });
+    });
+    const nav = async view => { await acknowledgeIntro(page); await page.locator('.nav-item[data-view="'+view+'"]').click(); };
+    await check('Five real departmental report choices save actual input and executive view reads stored reports', async () => {
+      await nav('reports');
+      const reportRoot=page.locator('#periodic-report-root');
+      await reportRoot.locator('[data-report-type="marketing"]').waitFor();
+      assert.equal(await reportRoot.locator('[data-report-type]').count(),5);
+      assert.equal(await page.evaluate(()=>window.nexerpAuth.reportingCapabilities.can_view_executive),true);
+      await reportRoot.locator('[data-report-type="marketing"]').click();
+      const summary=reportRoot.locator('[data-report-data="summary"]');await summary.waitFor();
+      await summary.fill('SYNTHETIC actual department browser report');
+      const saved=page.waitForResponse(r=>r.url()===stack.apiUrl+'/rest/v1/rpc/report_save'&&r.request().method()==='POST');
+      await reportRoot.locator('#report-save').click();assert.equal((await saved).ok(),true);
+      await page.waitForFunction(()=>document.querySelector('#periodic-report-root [data-report-executive]')?.disabled===false);
+      const stored=await database.query("SELECT r.data->>'summary' summary FROM public.periodic_reports r JOIN public.report_departments d ON d.id=r.department_id WHERE r.organization_id=$1 AND d.template_key='marketing' AND r.period_type='weekly'",[org]);
+      assert.equal(stored.rows[0].summary,'SYNTHETIC actual department browser report');
+      await reportRoot.locator('[data-report-executive]').click();
+      await reportRoot.locator('.report-executive h3').waitFor();
+      assert.equal(await reportRoot.locator('.report-executive .management-grid article').count(),5);
+      assert.match(await reportRoot.locator('.report-executive').textContent(),/SYNTHETIC actual department browser report/);
+      assert.match(await reportRoot.locator('.report-executive').textContent(),/Санхүүгийн дүнг давхар нэмж нэгтгээгүй/);
+      await page.screenshot({path:join(evidenceDirectory,'five-department-reports.png'),fullPage:true});
+      await nav('dashboard');
+    });
     const readMailLink = async type => {
       let link; const deadline = Date.now() + 10000;
       while (!link && Date.now() < deadline) {
@@ -301,6 +356,7 @@ export async function runBrowserAcceptance({ dockerBin, chromiumPath, reportPath
       await localPage.locator('#login-form [name=password]').fill(fixture.password);
       await localPage.locator('#login-form [type=submit]').click();
       await localPage.waitForFunction(() => document.body.classList.contains('auth-ready'));
+      await acknowledgeIntro(localPage);
       return { browserContext, localPage };
     };
     let privateThreadId;
@@ -351,6 +407,63 @@ export async function runBrowserAcceptance({ dockerBin, chromiumPath, reportPath
         }, privateThreadId);
         assert.equal(fabricated, '42501');
       } finally { await browserContext.close(); activePage = page; }
+    });
+    await check('Workplace real Auth UI sends anonymous feedback and masks sender for its recipient', async () => {
+      const manager = await loginSyntheticPage(delegatedUsers.manager);
+      const sender = await loginSyntheticPage(delegatedUsers.other);
+      const title = 'SYNTHETIC anonymous browser feedback';
+      try {
+        await sender.localPage.locator('.nav-item[data-view="workplace-feedback"]').click();
+        const form = sender.localPage.locator('[data-wp-form="feedback"]');
+        await form.locator('button').waitFor({ state: 'visible' });
+        await sender.localPage.waitForFunction(() => !document.querySelector('[data-wp-form="feedback"] button').disabled);
+        await form.locator('[name=recipient_id]').selectOption(delegatedUsers.manager.id);
+        await form.locator('[name=title]').fill(title);
+        await form.locator('[name=body]').fill('SYNTHETIC anonymous staff message');
+        await form.locator('[name=anonymous]').check();
+        await form.locator('button').click();
+        await sender.localPage.locator('#workplace-feedback-root .wp-card').filter({ hasText: title }).waitFor();
+        const ownCard = sender.localPage.locator('#workplace-feedback-root .wp-card').filter({ hasText: title });
+        assert.match(await ownCard.textContent(), /Илгээгч:\s*Нэргүй/);
+        await manager.localPage.locator('.nav-item[data-view="workplace-feedback"]').click();
+        await manager.localPage.locator('#workplace-feedback-root [data-wp-refresh]').click();
+        const recipientCard = manager.localPage.locator('#workplace-feedback-root .wp-card').filter({ hasText: title });
+        await recipientCard.waitFor(); assert.match(await recipientCard.textContent(), /Илгээгч:\s*Нэргүй/);
+        const visible = await manager.localPage.evaluate(async () => (await window.nexerpAuth.client.rpc('employee_workplace_list', { resource: 'feedback' })).data.items);
+        const row = visible.find(item => item.title === title); assert.equal(row.sender, null);
+        await nav('workplace-feedback');
+        await page.locator('#workplace-feedback-root [data-wp-refresh]').click();
+        const adminCard = page.locator('#workplace-feedback-root .wp-card').filter({ hasText: title }); await adminCard.waitFor();
+        assert.match(await adminCard.textContent(), /SYNTHETIC other/);
+        assert.equal((await database.query('SELECT count(*)::int n FROM momo_workplace_private.feedback WHERE title=$1', [title])).rows[0].n, 1);
+      } finally { await manager.browserContext.close(); await sender.browserContext.close(); activePage = page; }
+    });
+    await check('Employee poll reaches another logged-in employee automatically and records one real ballot', async () => {
+      const creator = await loginSyntheticPage(delegatedUsers.manager);
+      const voter = await loginSyntheticPage(delegatedUsers.other);
+      const question = 'SYNTHETIC browser all-staff poll';
+      try {
+        await voter.localPage.locator('.nav-item[data-view="help"]').click();
+        await voter.localPage.waitForFunction(() => window.MomoWorkplaceUi);
+        await voter.localPage.evaluate(() => window.MomoWorkplaceUi.refresh());
+        const previous = await voter.localPage.locator('#workplace-notification-badge').textContent();
+        await creator.localPage.locator('.nav-item[data-view="workplace-polls"]').click();
+        await creator.localPage.waitForFunction(() => !document.querySelector('[data-wp-form="polls"] button').disabled);
+        const form = creator.localPage.locator('[data-wp-form="polls"]');
+        await form.locator('[name=question]').fill(question);
+        await form.locator('[name=options]').fill('SYNTHETIC option one\nSYNTHETIC option two');
+        await form.locator('button').click();
+        await creator.localPage.locator('#workplace-polls-root .wp-card').filter({ hasText: question }).waitFor();
+        await voter.localPage.waitForFunction(before => Number(document.querySelector('#workplace-notification-badge').textContent) > Number(before || 0), previous, { timeout: 25000 });
+        await voter.localPage.locator('.nav-item[data-view="workplace-polls"]').click();
+        await voter.localPage.locator('#workplace-polls-root [data-wp-refresh]').click();
+        const poll = voter.localPage.locator('#workplace-polls-root .wp-card').filter({ hasText: question }); await poll.waitFor();
+        await poll.locator('[data-wp-choice="1"]').click();
+        await poll.getByText('✓ Миний санал', { exact: false }).waitFor();
+        assert.match(await poll.textContent(), /1 санал/);
+        assert.equal(await poll.locator('[data-wp-vote]:enabled').count(), 0);
+        assert.equal((await database.query('SELECT count(*)::int n FROM momo_workplace_private.votes v JOIN momo_workplace_private.polls p ON p.id=v.poll_id WHERE p.question=$1', [question])).rows[0].n, 1);
+      } finally { await creator.browserContext.close(); await voter.browserContext.close(); activePage = page; }
     });
     await check('Real administrator grants admin, revokes active session and removes access without deleting history', async () => {
       await nav('settings');
@@ -854,24 +967,25 @@ export async function runBrowserAcceptance({ dockerBin, chromiumPath, reportPath
       const orderReaderRole = randomUUID();
       await database.query("INSERT INTO public.roles(id,organization_id,name) VALUES($1,$2,'SYNTHETIC order-only reader')", [orderReaderRole, org]);
       await database.query("INSERT INTO public.role_permissions(role_id,permission_code) VALUES($1,'orders.read')", [orderReaderRole]);
-      await database.query('UPDATE public.user_roles SET role_id=$1 WHERE user_id=$2', [orderReaderRole, user]);
+      await database.query('UPDATE public.user_roles SET role_id=$1 WHERE user_id=$2 AND role_id=$3', [orderReaderRole, delegatedUsers.other.id, delegatedRoles.employee]);
+      const reader=await loginSyntheticPage(delegatedUsers.other);const readerPage=reader.localPage;activePage=readerPage;
       try {
-        await page.reload();
-        await page.waitForFunction(() => window.momoCoreUi?.snapshot?.status === 'ready' && window.momoCoreUi?.orderPage?.total > 1000);
-        assert.equal(await page.evaluate(() => window.momoCoreUi.snapshot.summary), null);
-        assert.equal(await page.evaluate(() => window.momoCoreUi.snapshot.limited.orders), true);
-        assert.ok((await page.locator('#result-count').textContent()).includes(String(report.paginatedOrderCount)));
-        assert.deepEqual(await page.locator('#view-orders [data-order-count]').allTextContents(), ['—', '—', '—', '—']);
-        assert.equal(await page.locator('#orders-table [data-core-order]').count(), 0);
+        await readerPage.reload();
+        await readerPage.waitForFunction(() => window.momoCoreUi?.snapshot?.status === 'ready' && window.momoCoreUi?.orderPage?.total > 1000);
+        assert.equal(await readerPage.evaluate(() => window.momoCoreUi.snapshot.summary), null);
+        assert.equal(await readerPage.evaluate(() => window.momoCoreUi.snapshot.limited.orders), true);
+        assert.ok((await readerPage.locator('#result-count').textContent()).includes(String(report.paginatedOrderCount)));
+        assert.deepEqual(await readerPage.locator('#view-orders [data-order-count]').allTextContents(), ['—', '—', '—', '—']);
+        assert.equal(await readerPage.locator('#orders-table [data-core-order]').count(), 0);
         await database.query("DELETE FROM public.role_permissions WHERE role_id=$1 AND permission_code='orders.read'", [orderReaderRole]);
-        const revoked = await page.evaluate(async () => {
+        const revoked = await readerPage.evaluate(async () => {
           const { data, error } = await window.nexerpAuth.client.from('orders').select('id');
           return { count: data?.length, code: error?.code ?? null };
         });
         assert.deepEqual(revoked, { count: 0, code: null });
       } finally {
-        await database.query('UPDATE public.user_roles SET role_id=$1 WHERE user_id=$2', [role, user]);
-        await page.reload(); await page.waitForFunction(() => window.momoCoreUi?.snapshot?.status === 'ready');
+        await database.query('UPDATE public.user_roles SET role_id=$1 WHERE user_id=$2 AND role_id=$3', [delegatedRoles.employee, delegatedUsers.other.id, orderReaderRole]);
+        await reader.browserContext.close();activePage=page;
       }
     });
     await check('Delivery CSV includes every permitted non-demo delivery without order read access', async () => {
@@ -965,16 +1079,30 @@ export async function runBrowserAcceptance({ dockerBin, chromiumPath, reportPath
       }
       report.exportedFinanceCount = records.length;
     });
-    await check('Revoking finance.view removes ledger access on the active authenticated session', async () => {
-      const countLedger = () => page.evaluate(async () => {
-        const { error, count } = await window.nexerpAuth.client.from('finance_entries')
-          .select('id', { count: 'exact', head: true }).eq('is_demo', false);
-        if (error) throw new Error(error.code);
-        return count;
-      });
-      assert.equal(await countLedger(), report.exportedFinanceCount);
-      await database.query("DELETE FROM public.role_permissions WHERE role_id=$1 AND permission_code='finance.view'", [role]);
-      assert.equal(await countLedger(), 0);
+    await check('Removing canonical finance role denies ledger reads despite cached UI capability and valid JWT', async () => {
+      let financeRole = (await database.query("SELECT id FROM public.roles WHERE organization_id=$1 AND is_system AND preset_key='finance'", [org])).rows[0]?.id;
+      if (!financeRole) {
+        financeRole = randomUUID();
+        await database.query("INSERT INTO public.roles(id,organization_id,name,is_system,preset_key,role_type) VALUES($1,$2,'SYNTHETIC finance staff',true,'finance','finance')", [financeRole, org]);
+      }
+      const target = delegatedUsers.other;
+      await database.query('UPDATE public.user_roles SET role_id=$1 WHERE user_id=$2', [financeRole, target.id]);
+      const finance = await loginSyntheticPage(target);
+      try {
+        const countLedger = () => finance.localPage.evaluate(async () => {
+          const { error, count } = await window.nexerpAuth.client.from('finance_entries').select('id', { count: 'exact', head: true }).eq('is_demo', false);
+          if (error) throw new Error(error.code); return count;
+        });
+        assert.equal(await finance.localPage.evaluate(() => window.nexerpAuth.reportingCapabilities.can_view_finance), true);
+        assert.equal(await countLedger(), report.exportedFinanceCount);
+        // Deliberately keep the synthetic session alive: authorization must
+        // re-evaluate the role, even before normal session revocation occurs.
+        await database.query('UPDATE public.user_roles SET role_id=$1 WHERE user_id=$2', [delegatedRoles.employee, target.id]);
+        assert.equal(await countLedger(), 0);
+      } finally {
+        await database.query('UPDATE public.user_roles SET role_id=$1 WHERE user_id=$2', [delegatedRoles.employee, target.id]);
+        await finance.browserContext.close(); activePage = page;
+      }
     });
     await check('Inventory CSV matches tenant balances across warehouse and product page boundaries', async () => {
       // More than one page shares the first warehouse key. Other warehouses reuse the same product IDs.
@@ -1008,14 +1136,18 @@ export async function runBrowserAcceptance({ dockerBin, chromiumPath, reportPath
       const readerRole = randomUUID();
       await database.query("INSERT INTO public.roles(id,organization_id,name) VALUES($1,$2,'Synthetic inventory reader')", [readerRole, org]);
       await database.query("INSERT INTO public.role_permissions(role_id,permission_code) VALUES($1,'inventory.read')", [readerRole]);
-      await database.query('UPDATE public.user_roles SET role_id=$1 WHERE user_id=$2 AND role_id=$3', [readerRole, user, role]);
+      await database.query('UPDATE public.user_roles SET role_id=$1 WHERE user_id=$2 AND role_id=$3', [readerRole, delegatedUsers.other.id, delegatedRoles.employee]);
+      const reader=await loginSyntheticPage(delegatedUsers.other);
+      const readerPage=reader.localPage;activePage=readerPage;
       try {
-        await page.reload();
-        await page.waitForFunction(() => window.momoCoreUi?.snapshot?.limited.balances === true);
-        assert.equal(await page.locator('.nav-item[data-view=reports]').isHidden(), true);
-        await nav('warehouse');
-        await downloadBalances('#core-export-inventory');
-        const visibleBalanceCount = () => page.evaluate(async () => {
+        await readerPage.reload();
+        await readerPage.waitForFunction(() => window.momoCoreUi?.snapshot?.limited.balances === true);
+        assert.equal(await readerPage.locator('.nav-item[data-view=reports]').isHidden(), true);
+        await acknowledgeIntro(readerPage);await readerPage.locator('.nav-item[data-view=warehouse]').click();
+        const [readerDownload]=await Promise.all([readerPage.waitForEvent('download'),readerPage.locator('#core-export-inventory').click()]);
+        assert.match(readerDownload.suggestedFilename(),/^momo-inventory-/u);
+        const readerCsv=await readFile(await readerDownload.path(),'utf8');assert.equal(readerCsv.replace(/^\uFEFF/u,'').split('\r\n').length,expected.rowCount+1);
+        const visibleBalanceCount = () => readerPage.evaluate(async () => {
           const { count, error } = await window.nexerpAuth.client.from('inventory_balances')
             .select('product_id', { count: 'exact', head: true });
           if (error) throw new Error(error.code);
@@ -1026,9 +1158,8 @@ export async function runBrowserAcceptance({ dockerBin, chromiumPath, reportPath
         assert.equal(await visibleBalanceCount(), 0);
         report.exportedInventoryCount = expected.rowCount;
       } finally {
-        await database.query('UPDATE public.user_roles SET role_id=$1 WHERE user_id=$2 AND role_id=$3', [role, user, readerRole]);
-        await page.reload();
-        await page.waitForFunction(() => window.momoCoreUi?.snapshot?.status === 'ready');
+        await database.query('UPDATE public.user_roles SET role_id=$1 WHERE user_id=$2 AND role_id=$3', [delegatedRoles.employee, delegatedUsers.other.id, readerRole]);
+        await reader.browserContext.close();activePage=page;
       }
     });
     await check('Permission revocation is enforced by PostgREST/RPC despite stale UI grants', async () => {
@@ -1067,6 +1198,7 @@ export async function runBrowserAcceptance({ dockerBin, chromiumPath, reportPath
       const unexpected = failedResponses.filter(item => !(
         (item.path === '/auth/v1/token' && item.status === 400) ||
         (item.path === '/functions/v1/invite-user' && item.status === 400) ||
+        (item.path === '/functions/v1/report-analysis' && item.status === 503 && item.code === 'analysis_unavailable') ||
         (item.path === '/rest/v1/rpc/core_save_product' && item.status === 403)));
       assert.deepEqual(unexpected, []);
     });

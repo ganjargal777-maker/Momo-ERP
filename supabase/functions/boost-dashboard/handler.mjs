@@ -1,4 +1,6 @@
-import { createMetaDashboardProvider, safeBoostMetaProviderError } from './meta-provider.mjs';
+import { createMetaDashboardProvider, safeBoostMetaProviderError, BoostMetaProviderError, combineSignals } from './meta-provider.mjs';
+import { weeklyAnalysis, calendarPeriods, pendingWeekly } from './weekly-analysis.mjs';
+import { createMetaContentProvider } from './content-provider.mjs';
 
 /* MOMO ERP read-only gateway. The ERP employee JWT stays with ERP authorization;
  * the Meta provider uses only explicitly bound server-side Meta credentials. */
@@ -67,10 +69,12 @@ async function boundedJson(source, limit, signal) {
 }
 
 function requestBody(value) {
-  if (!object(value) || Object.keys(value).some(key => !['pageId', 'adAccountId', 'cursor'].includes(key)) ||
+  if (!object(value) || Object.keys(value).some(key => !['pageId', 'adAccountId', 'cursor', 'action', 'weekStart'].includes(key)) ||
+      value.action !== undefined && value.action !== 'weekly-analysis' ||
+      value.weekStart !== undefined && (value.action !== 'weekly-analysis' || typeof value.weekStart !== 'string' || !/^\d{4}-\d{2}-\d{2}$/u.test(value.weekStart)) ||
       !UUID.test(value.pageId ?? '') || value.adAccountId !== undefined && !ACCOUNT.test(value.adAccountId) ||
       value.cursor !== undefined && value.cursor !== null && value.cursor !== '') invalid();
-  return { pageId: value.pageId.toLowerCase(), ...(value.adAccountId === undefined ? {} : { adAccountId: value.adAccountId }) };
+  return { pageId: value.pageId.toLowerCase(), ...(value.adAccountId === undefined ? {} : { adAccountId: value.adAccountId }), ...(value.action === undefined ? {} : { action: value.action }), ...(value.weekStart === undefined ? {} : { weekStart: value.weekStart }) };
 }
 
 function postLink(value) {
@@ -91,6 +95,7 @@ export function normalizeBoostDashboard(value, page, requestedAccount) {
   const validDate = date => typeof date === 'string' && /^\d{4}-\d{2}-\d{2}$/u.test(date) &&
     Number.isFinite(Date.parse(date)) && new Date(date).toISOString().slice(0, 10) === date;
   if (!validDate(period.since) || !validDate(period.until) || period.since > period.until || !clean(period.label, 160)) upstreamInvalid();
+  if (value.timezone !== undefined) { try { if (!clean(value.timezone, 100)) upstreamInvalid(); new Intl.DateTimeFormat('en-CA', { timeZone: value.timezone }).format(); } catch { upstreamInvalid(); } }
   const seen = new Set();
   const ads = value.ads.map(row => {
     if (!object(row) || !EXTERNAL.test(row.id ?? '') || seen.has(row.id) || row.pageId !== page.id || row.externalPageId !== page.external_page_id ||
@@ -110,14 +115,15 @@ export function normalizeBoostDashboard(value, page, requestedAccount) {
       budget: row.budget, durationDays: row.durationDays,
       budgetBasis: row.budgetBasis ?? null, budgetCurrency: row.budgetCurrency ?? value.currency };
   });
-  return { adAccountId: value.adAccountId, currency: value.currency,
+  return { adAccountId: value.adAccountId, currency: value.currency, ...(value.timezone === undefined ? {} : { timezone: value.timezone }),
     period: { since: period.since, until: period.until, label: period.label }, ads, nextCursor: null, complete: true };
 }
 
-export function createBoostDashboardHandler({ createClient, env, fetchImpl = fetch, timeoutMs = 15000, readDashboard } = {}) {
+export function createBoostDashboardHandler({ createClient, env, fetchImpl = fetch, timeoutMs = 15000, paidTimeoutMs = 4500, now = () => Date.now(), readDashboard, readWeeklyContent } = {}) {
   // Dependency injection is a constructor argument for isolated tests only.
   // No request/environment field can supply a callback or upstream URL.
-  const read = typeof readDashboard === 'function' ? readDashboard : createMetaDashboardProvider({ env, fetchImpl });
+  const read = typeof readDashboard === 'function' ? readDashboard : createMetaDashboardProvider({ env, fetchImpl, now });
+  const readContent = typeof readWeeklyContent === 'function' ? readWeeklyContent : createMetaContentProvider({ env, fetchImpl, now });
   return async function handle(request) {
     const controller = new AbortController(); let timer, origin;
     const headers = { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', Vary: 'Origin',
@@ -164,9 +170,35 @@ export function createBoostDashboardHandler({ createClient, env, fetchImpl = fet
           return { ...page, name: matches[0].name };
         };
         const page = await authorize();
-        let dashboard;
-        try { dashboard = await read({ page, adAccountId: body.adAccountId, signal: controller.signal }); }
-        catch (error) { const safe = safeBoostMetaProviderError(error); fail(safe.status, safe.code, safe.message); }
+        if (body.action === 'weekly-analysis') {
+          // The organization reporting zone is server-owned, distinct from the
+          // ad account's zone. Clients select only a bounded ISO Monday.
+          const timezone = env('BOOST_CONTENT_REPORTING_TIMEZONE') ?? 'Asia/Ulaanbaatar';
+          try { if (!clean(timezone,100)) throw new Error(); new Intl.DateTimeFormat('en-CA',{timeZone:timezone}).format(); } catch { fail(503,'connection_unavailable','Тайлангийн цагийн бүс тохируулагдаагүй.'); }
+          let windows;try { windows = calendarPeriods(timezone,now(),body.weekStart); } catch { invalid(); }
+          const checkBinding = current => { if (current.external_page_id !== page.external_page_id) fail(409,'page_binding_changed','Page холболт өөрчлөгдсөн тул дахин ачаална уу.'); };
+          if (windows.status === 'pending') { const current=await authorize();checkBinding(current);return respond(200,{ok:true,data:pendingWeekly(current,windows)}); }
+          let dashboard,previous,paidError=null,paidTimer;
+          const paidController=new AbortController(),paidSignal=combineSignals([controller.signal,paidController.signal]);
+          const livePaid=()=>{if(paidSignal.signal.aborted)throw new BoostMetaProviderError('provider_timeout');};
+          try {
+            const attempt=async()=>{livePaid();let current=await read({page,adAccountId:body.adAccountId,signal:paidSignal.signal,calendarWeek:true,...(body.weekStart===undefined?{}:{weekStart:body.weekStart})});livePaid();if(current?.pending)throw new BoostMetaProviderError('connection_unavailable');current=normalizeBoostDashboard(current,page,body.adAccountId);const checked=await authorize();livePaid();checkBinding(checked);const prior=await read({page:checked,adAccountId:current.adAccountId,signal:paidSignal.signal,weekOffset:1,calendarWeek:true,...(body.weekStart===undefined?{}:{weekStart:body.weekStart})});livePaid();return {current,prior:normalizeBoostDashboard(prior,checked,current.adAccountId)};};
+            const timeout=new Promise((_,reject)=>{paidTimer=setTimeout(()=>{paidController.abort();reject(new BoostMetaProviderError('provider_timeout'));},Math.min(Math.max(paidTimeoutMs,1),Math.max(1,timeoutMs*0.4)));});
+            const result=await Promise.race([attempt(),timeout]);dashboard=result.current;previous=result.prior;
+          } catch(error) {
+            if(error instanceof Failure&&['authorization_unavailable','inactive_profile','page_forbidden','page_binding_changed'].includes(error.code))throw error;
+            paidError=safeBoostMetaProviderError(error).code;
+            const unknown=period=>({adAccountId:null,currency:null,timezone:null,period,ads:[],nextCursor:null,complete:false,paidState:'not_connected'});
+            dashboard=unknown(windows.current);previous=unknown(windows.previous);
+          } finally {clearTimeout(paidTimer);paidController.abort();paidSignal.cleanup();}
+          const checked=await authorize();checkBinding(checked);if(controller.signal.aborted)throw controller.signal.reason;
+          let content;try { content=await readContent({page:checked,currentPeriod:windows.current,previousPeriod:windows.previous,timezone,calendarWeek:true,weekStart:windows.weekStart,signal:controller.signal}); } catch { content=null; }
+          const current=await authorize();checkBinding(current);if(controller.signal.aborted)throw controller.signal.reason;
+          let data;try{data=weeklyAnalysis(dashboard,previous,current,content,windows);}catch{upstreamInvalid();}
+          if(paidError)data.notes.push('Зарын account/эрх/хугацаа баталгаажаагүй тул paid дүн болон валют тодорхойгүй. Контентын эрхийг тусад нь шалгасан.');
+          return respond(200,{ok:true,data});
+        }
+        let dashboard;try { dashboard=await read({page,adAccountId:body.adAccountId,signal:controller.signal}); }catch(error){const safe=safeBoostMetaProviderError(error);fail(safe.status,safe.code,safe.message);}
         const currentPage = await authorize();
         if (currentPage.external_page_id !== page.external_page_id) fail(409, 'page_binding_changed', 'Page холболт өөрчлөгдсөн тул дахин ачаална уу.');
         const data = normalizeBoostDashboard(dashboard, currentPage, body.adAccountId);

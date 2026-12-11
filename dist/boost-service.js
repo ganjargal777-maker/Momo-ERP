@@ -68,6 +68,17 @@
       this.ensure(); for (const ad of ads) this.verifiedAds.add(this.adKey(ad));
       return { adAccountId: data.adAccountId, currency: data.currency, period, ads, nextCursor: data.nextCursor, complete: data.complete };
     }
+    async weekly(pageId, { adAccountId, weekStart } = {}) {
+      this.ensure(); uuid(pageId);const page=this.verifiedPages.get(pageId);if(!page)throw friendly('page_forbidden');
+      if(adAccountId!==undefined)account(adAccountId);
+      if(weekStart!==undefined&&(!calendarDate(weekStart)||new Date(weekStart+'T00:00:00Z').getUTCDay()!==1))throw new Error('Долоо хоногийн Даваа гарагийг сонгоно уу.');
+      let result;try{result=await this.client.functions.invoke('boost-dashboard',{body:{pageId,action:'weekly-analysis',...(adAccountId===undefined?{}:{adAccountId}),...(weekStart===undefined?{}:{weekStart})}});}catch{throw friendly();}
+      this.ensure();let envelope=result?.data;
+      if(result?.error?.context&&typeof result.error.context.clone==='function'){try{envelope=await result.error.context.clone().json();}catch{}}
+      this.ensure();if(result?.error||envelope?.ok!==true)throw friendly(errorCode(envelope?.error?.code));
+      let data;try{data=global.MomoBoostModel.weekly(envelope.data,page);}catch{throw friendly('invalid_response');}
+      if(adAccountId&&data.paidState!=='not_connected'&&data.adAccountId!==adAccountId)throw friendly('invalid_response');this.ensure();return data;
+    }
     adKey(ad) { return JSON.stringify([uuid(ad?.pageId), account(ad?.adAccountId), adId(ad?.id)]); }
     verifiedAd(ad) { this.ensure(); const key = this.adKey(ad); if (!this.verifiedAds.has(key) || !this.verifiedPages.has(ad.pageId)) throw friendly('page_forbidden'); return key; }
     async listArchives(pageId, adAccountId) {

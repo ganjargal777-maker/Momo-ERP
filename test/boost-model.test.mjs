@@ -59,3 +59,24 @@ test('draft validation makes explicit budget and duration mandatory and returns 
   assert.deepEqual(plain(model.validateDraft({ offer: '  Synthetic offer  ', budget: '20', durationDays: '7', token: 'drop' })), { offer: 'Synthetic offer', budget: 20, durationDays: 7 });
   for (const patch of [{ offer: '' }, { offer: 'x'.repeat(4001) }, { budget: null }, { budget: 0 }, { budget: -1 }, { budget: Infinity }, { budget: 100000001 }, { durationDays: 0 }, { durationDays: 91 }, { durationDays: 2.5 }]) assert.throws(() => model.validateDraft({ offer: 'Synthetic offer', budget: 20, durationDays: 7, ...patch }));
 });
+
+test('weekly change preserves missing values and zero baseline without infinite growth',()=>{
+  assert.deepEqual(plain(model.change(20,10)),{current:20,previous:10,delta:10,percent:100,state:'ok'});
+  assert.equal(model.change(10,0).percent,null);assert.equal(model.change(10,0).state,'zero_baseline');assert.equal(model.change(null,10).delta,null);assert.equal(model.change(0,0).delta,0);
+});
+
+test('video review requires explicit threshold, measured lifetime reach and at least72hours observation',()=>{
+  const now=Date.parse('2026-12-10T04:00:00Z'),video={reach:10,metricBasis:'lifetime',publishedAt:'2026-12-04T04:00:00Z',observedAt:'2026-12-10T04:00:00Z'};
+  assert.equal(model.assessVideo(video,{minReach:20},now).candidate,true);
+  for(const patch of[{reach:null},{metricBasis:'unknown'},{publishedAt:'2026-12-09T04:00:00Z'},{observedAt:'2026-12-11T04:00:00Z'}])assert.equal(model.assessVideo({...video,...patch},{minReach:20},now).candidate,false);
+  assert.equal(model.assessVideo(video,{},now).candidate,false);assert.equal(model.assessVideo({...video,reach:0},{minReach:20},now).candidate,true);
+});
+
+test('weekly comparison rejects foreign data, keeps unknown coverage and never sums incomplete observations as totals',()=>{
+  const page={id:'synthetic-page',external_page_id:'111',name:'ERP Page'},ad={...raw,pageId:page.id,externalPageId:'111'};
+  const week=period=>({adAccountId:'act_123',currency:'USD',complete:true,nextCursor:null,period,ads:[ad]});
+  const value={pageId:page.id,externalPageId:'111',adAccountId:'act_123',currency:'USD',current:week({since:'2026-12-03',until:'2026-12-09'}),previous:week({since:'2026-11-26',until:'2026-12-02'}),videos:[],videosState:'not_connected',facebookReach:{state:'not_connected'},instagramReach:{state:'missing'},notes:['Coverage']};
+  const clean=model.weekly(value,page);assert.equal(clean.totals.spend.current,20);assert.equal(clean.facebookReach.current,null);assert.equal(clean.totals.spend.percent,0);
+  value.previous.ads=[{...ad,metricsState:'error'}];assert.equal(model.weekly(value,page).totals.spend.previous,null);assert.equal(model.weekly(value,page).totals.spend.delta,null);
+  assert.throws(()=>model.weekly({...value,pageId:'foreign'},page));value.current.ads=[{...ad,externalPageId:'222'}];assert.throws(()=>model.weekly(value,page));
+});

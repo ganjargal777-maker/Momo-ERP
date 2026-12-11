@@ -5,7 +5,7 @@
   class MomoEmployeeSocialService {
     constructor(auth) {
       if(!auth?.client)throw new Error('Нэвтэрсэн холболт шаардлагатай.');
-      this.auth=auth;this.client=auth.client;this.actorId=global.MomoEmployeeSocialModel.uuid(auth.profile?.id);this.organizationId=global.MomoEmployeeSocialModel.uuid(auth.profile?.organizationId);this.ensure();
+      this.pendingTaskSaves=new Map();this.auth=auth;this.client=auth.client;this.actorId=global.MomoEmployeeSocialModel.uuid(auth.profile?.id);this.organizationId=global.MomoEmployeeSocialModel.uuid(auth.profile?.organizationId);this.ensure();
     }
     ensure() {
       if(global.nexerpAuth!==this.auth||this.auth.employeeAccess!==true||this.auth.client!==this.client||this.auth.profile?.id!==this.actorId||this.auth.profile?.organizationId!==this.organizationId)throw friendly({code:'42501'});
@@ -23,7 +23,18 @@
       if(!Object.hasOwn(global.MomoEmployeeSocialModel.fields,kind))throw new Error('Бүртгэлийн төрөл буруу.');
       const value=await this.rpc('employee_social_list',{kind});if(!Array.isArray(value))throw friendly({code:'invalid_response'});return value;
     }
-    async save(kind,payload) {this.ensure();return this.rpc('employee_social_save',{kind,payload:global.MomoEmployeeSocialModel.validate(kind,payload)});}
+    async save(kind,payload,{requestId}={}) {
+      this.ensure();const body=global.MomoEmployeeSocialModel.validate(kind,payload);
+      if(kind!=='task')return this.rpc('employee_social_save',{kind,payload:body});
+      const fingerprint=JSON.stringify(Object.fromEntries(Object.entries(body).sort(([a],[b])=>a.localeCompare(b))));
+      const key=requestId?global.MomoEmployeeSocialModel.uuid(requestId):(this.pendingTaskSaves.get(fingerprint)??global.crypto.randomUUID());
+      if(!requestId&&!this.pendingTaskSaves.has(fingerprint)&&this.pendingTaskSaves.size>=32)throw friendly({code:'40001'});
+      if(!requestId)this.pendingTaskSaves.set(fingerprint,key);
+      // Missing deployed RPC fails honestly. Never retry the legacy creator,
+      // because the new operation may already have committed before timeout.
+      const value=await this.rpc('employee_workplace_task_save',{request_id:key,payload:body});
+      if(this.pendingTaskSaves.get(fingerprint)===key)this.pendingTaskSaves.delete(fingerprint);return value;
+    }
     attendanceSession(value,{own=false,open=false}={}) {
       try {
         const model=global.MomoEmployeeSocialModel;

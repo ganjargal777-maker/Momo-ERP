@@ -36,9 +36,11 @@ function fixture(options = {}) {
     },
   };
   const handler = createBoostDashboardHandler({ env: name => config[name], timeoutMs: options.timeoutMs ?? 1000,
+    now: options.now ?? (()=>Date.parse('2026-12-10T04:00:00Z')),paidTimeoutMs:options.paidTimeoutMs??400,
     createClient: (...args) => { sdkCalls.push(args); return client; },
     fetchImpl: async (...args) => { networkCalls.push(args); if (options.fetchImpl) return options.fetchImpl(...args); throw new Error('Network unavailable in isolated fixture'); },
     ...(options.useDefaultProvider ? {} : { readDashboard: async input => { providerCalls.push(input); if (options.readDashboard) return options.readDashboard(input); return options.data ?? dashboard(); } }),
+    ...(options.readWeeklyContent ? { readWeeklyContent: options.readWeeklyContent } : {}),
   });
   const request = (body = { pageId }, init = {}) => new Request('https://syntheticproject.supabase.co/functions/v1/boost-dashboard', {
     method: 'POST', headers: { Authorization: 'Bearer synthetic.jwt.token', 'Content-Type': 'application/json', Origin: 'http://127.0.0.1:4173', ...init.headers }, body: JSON.stringify(body), ...init,
@@ -46,6 +48,56 @@ function fixture(options = {}) {
   const run = async (body, init) => { const response = await handler(request(body, init)); return { response, body: await response.json() }; };
   return { handler, request, run, calls, providerCalls, networkCalls, sdkCalls };
 }
+
+test('weekly analysis reuses Page-authorized reads for adjacent seven-day periods without inventing content metrics',async()=>{
+  const f=fixture({readDashboard:async({weekOffset=0})=>({...dashboard(),period:weekOffset?{since:'2026-11-26',until:'2026-12-02',label:'Previous'}:dashboard().period})});
+  const {response,body}=await f.run({pageId,action:'weekly-analysis'});assert.equal(response.status,200);
+  assert.equal(f.providerCalls.length,2);assert.equal(f.providerCalls[1].weekOffset,1);assert.equal(f.providerCalls[1].adAccountId,'act_123');
+  assert.equal(body.data.pageId,pageId);assert.equal(body.data.videosState,'not_connected');assert.deepEqual(body.data.videos,[]);
+  assert.deepEqual(body.data.facebookReach,{state:'not_connected',current:null,previous:null});assert.equal(body.data.instagramReach.current,null);
+  assert.equal(f.calls.filter(call=>call[0]==='rpc'&&call[1]==='can_access_social_page').length,4);assert.equal(f.networkCalls.length,0);
+});
+
+test('weekly analysis rechecks revoked Page rights before second read and after waiting',async()=>{
+  for(const allowedChecks of [1,2]){let count=0;const f=fixture({rpc:name=>name==='can_access_social_page'?{data:++count<=allowedChecks}:undefined,
+    readDashboard:async({weekOffset=0})=>({...dashboard(),period:weekOffset?{since:'2026-11-26',until:'2026-12-02',label:'Previous'}:dashboard().period})});
+    const result=await f.run({pageId,action:'weekly-analysis'});assert.equal(result.response.status,403);assert.equal(result.body.data,undefined);assert.equal(f.providerCalls.length,allowedChecks);}
+});
+
+test('weekly period/account mismatches fail closed and invalid current account never starts previous read',async()=>{
+  const wrongAccount=fixture({data:{...dashboard(),adAccountId:'act_999'}});const unknown=await wrongAccount.run({pageId,adAccountId:'act_123',action:'weekly-analysis'});assert.equal(unknown.response.status,200);assert.equal(unknown.body.data.adAccountId,null);assert.equal(unknown.body.data.currency,null);assert.equal(unknown.body.data.paidState,'not_connected');assert.equal(wrongAccount.providerCalls.length,1);
+  const gap=fixture({readDashboard:async()=>dashboard()});assert.equal((await gap.run({pageId,action:'weekly-analysis'})).response.status,502);
+});
+
+test('optional verified content adapter requires Page/time binding and strips unknown fields',async()=>{
+  const content={pageId,externalPageId:page.external_page_id,since:'2026-12-07',until:'2026-12-09',previousSince:'2026-11-30',previousUntil:'2026-12-02',videosState:'complete',videos:[{pageId,externalPageId:page.external_page_id,id:'123456_22',platform:'facebook',title:'Synthetic video',publishedDate:'2026-12-08',publishedAt:'2026-12-08T04:00:00Z',reach:12,views:20,token:'DO_NOT_EXPOSE'}],facebookReach:{state:'ok',current:100,previous:0},instagramReach:{state:'missing',current:null,previous:null},token:'DO_NOT_EXPOSE'};
+  const make=readWeeklyContent=>fixture({readWeeklyContent,readDashboard:async({weekOffset=0})=>({...dashboard(),period:weekOffset?{since:'2026-11-26',until:'2026-12-02',label:'Previous'}:dashboard().period})});
+  const good=await make(async()=>content).run({pageId,action:'weekly-analysis'});assert.equal(good.response.status,200);assert.equal(good.body.data.videos[0].reach,12);assert.ok(!JSON.stringify(good.body).includes('DO_NOT_EXPOSE'));
+  for(const patch of [{pageId:foreignPageId},{since:'2026-12-01'},{videos:[{...content.videos[0],pageId:foreignPageId}]},{facebookReach:{state:'ok',current:null,previous:0}}])assert.equal((await make(async()=>({...content,...patch})).run({pageId,action:'weekly-analysis'})).response.status,502);
+});
+
+test('Page-only weekly analytics retain authenticated content without inventing paid account/currency/zero',async()=>{
+  let contentReads=0;const f=fixture({readDashboard:async()=>{throw new BoostMetaProviderError('provider_permission_denied');},readWeeklyContent:async({currentPeriod,previousPeriod,timezone})=>{contentReads++;assert.equal(timezone,'Asia/Ulaanbaatar');return{pageId,externalPageId:page.external_page_id,since:currentPeriod.since,until:currentPeriod.until,previousSince:previousPeriod.since,previousUntil:previousPeriod.until,videosState:'partial',videos:[],previousVideos:[],facebookReach:{state:'missing',current:null,previous:null},instagramReach:{state:'ok',current:40,previous:20,metric:'reach'},notes:['Synthetic content-only']};}});
+  const result=await f.run({pageId,action:'weekly-analysis'});assert.equal(result.response.status,200);const data=result.body.data;assert.equal(data.adAccountId,null);assert.equal(data.currency,null);assert.equal(data.paidState,'not_connected');assert.equal(data.current.complete,false);assert.equal(data.current.ads.length,0);assert.equal(data.instagramReach.current,40);assert.equal(data.contentWindow.since,'2026-12-07');assert.equal(data.previousContentWindow.until,'2026-12-02');assert.equal(contentReads,1);
+  let blockedReads=0;const denied=fixture({rpc:name=>name==='can_access_social_page'?{data:false}:undefined,readWeeklyContent:async()=>{blockedReads++;return null;}});assert.equal((await denied.run({pageId,action:'weekly-analysis'})).response.status,403);assert.equal(denied.providerCalls.length,0);assert.equal(blockedReads,0);
+});
+
+test('default content factory uses bound Page token when paid provider is absent, but PageDENY starts zero HTTP',async()=>{
+  const env={BOOST_META_CONTENT_BINDINGS_JSON:JSON.stringify([{organizationId,pageId,externalPageId:page.external_page_id,pageTokenSecretName:'BOOST_META_PAGE_ACCESS_TOKEN_TEST'}]),BOOST_META_PAGE_ACCESS_TOKEN_TEST:'SYNTHETIC_PAGE_TOKEN_ONLY',META_APP_ID:'999111',META_APP_SECRET:'SYNTHETIC_APP_SECRET'};
+  const options={env,readDashboard:async()=>{throw new BoostMetaProviderError('connection_unavailable');},fetchImpl:async(input,init)=>{const url=new URL(input);assert.equal(init.method,'GET');assert.equal(url.origin,'https://graph.facebook.com');if(url.pathname.endsWith('/debug_token'))return Response.json({data:{app_id:'999111',type:'PAGE',is_valid:true,scopes:['pages_read_engagement','read_insights'],expires_at:0,data_access_expires_at:0}});if(url.pathname.endsWith('/me'))return Response.json({id:page.external_page_id});if(url.pathname.endsWith('/published_posts'))return Response.json({data:[]});throw Error('Unexpected fakeMeta request');}};
+  const f=fixture(options),result=await f.run({pageId,action:'weekly-analysis'});assert.equal(result.response.status,200);assert.equal(result.body.data.paidState,'not_connected');assert.equal(result.body.data.adAccountId,null);assert.equal(result.body.data.facebookReach.code,'unsupported');assert.equal(result.body.data.videosState,'partial');assert.equal(f.networkCalls.length,3);
+  const denied=fixture({...options,rpc:name=>name==='can_access_social_page'?{data:false}:undefined});assert.equal((await denied.run({pageId,action:'weekly-analysis'})).response.status,403);assert.equal(denied.networkCalls.length,0);
+});
+
+test('missing both providers is honest no-data; a paid timeout yields bounded partial content without late reads',async()=>{
+  const none=fixture({readDashboard:async()=>{throw new BoostMetaProviderError('connection_unavailable');}});const empty=await none.run({pageId,action:'weekly-analysis'});assert.equal(empty.response.status,200);assert.equal(empty.body.data.adAccountId,null);assert.equal(empty.body.data.videosState,'not_connected');assert.equal(empty.body.data.facebookReach.current,null);
+  let release,content=0;const slow=fixture({paidTimeoutMs:15,readDashboard:async()=>new Promise(resolve=>release=resolve),readWeeklyContent:async()=>{content++;return null;}});const result=await slow.run({pageId,action:'weekly-analysis'});assert.equal(result.response.status,200);assert.equal(result.body.data.paidState,'not_connected');assert.equal(content,1);release(dashboard());await new Promise(resolve=>setTimeout(resolve,15));assert.equal(slow.providerCalls.length,1);
+});
+
+test('calendar week selector rejects non-Monday/future/out-of-bound input and Monday early state is pending',async()=>{
+  for(const weekStart of['2026-12-08','2026-12-14','2026-08-31','2026-02-30']){const f=fixture();assert.equal((await f.run({pageId,action:'weekly-analysis',weekStart})).response.status,400);assert.equal(f.providerCalls.length,0);}
+  const monday=fixture({now:()=>Date.parse('2026-12-07T04:00:00Z')});const pending=await monday.run({pageId,action:'weekly-analysis'});assert.equal(pending.response.status,200);assert.equal(pending.body.data.status,'pending');assert.equal(pending.body.data.current.period.until,null);assert.equal(pending.body.data.currency,null);assert.equal(monday.providerCalls.length,0);
+});
 
 test('MOMO gateway verifies employee and Page, passes only verified context to reader, and preserves zero/missing/API error', async () => {
   const data = dashboard([ad('111'), ad('112', { spend: 18, conversations: null, metricsState: 'missing' }), ad('113', { spend: null, conversations: null, metricsState: 'error', metricsError: 'unsafe credential' })]);

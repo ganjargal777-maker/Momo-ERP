@@ -123,14 +123,15 @@
     // Server-issued proofs keep role labels and client-edited JWT metadata out
     // of management and general-chat authorization. Missing RPCs fail closed.
     const proof = async name => { try { const result = await client.rpc(name); return result?.error ? null : result?.data; } catch { return null; } };
-    const [ownerProof, managementProof, chatProof] = await Promise.all([
-      proof('is_settings_owner'), proof('settings_access_context'), proof('employee_ai_chat_context')
+    const [ownerProof, managementProof, chatProof, reportingProof] = await Promise.all([
+      proof('is_settings_owner'), proof('settings_access_context'), proof('employee_ai_chat_context'), proof('report_access_context')
     ]);
     if (!current()) return;
     const settingsOwner = ownerProof === true;
     const bound = value => Boolean(value && typeof value === 'object' && !Array.isArray(value) &&
       value.actor_id === session.user.id && value.organization_id === profile.organization_id);
     const settingsCapabilities = Object.fromEntries(['can_manage','can_invite','can_manage_roles','can_grant_admin','can_revoke_access','can_delete_accounts','is_admin'].map(key => [key, bound(managementProof) && managementProof[key] === true]));
+    const reportingCapabilities = Object.freeze(Object.fromEntries(['can_view','can_edit','can_manage','can_view_finance','can_view_executive'].map(key => [key, bound(reportingProof) && reportingProof[key] === true])));
     const employeeAccess = !assignments.some(assignment => assignment.roles?.name === 'Meta App Reviewer');
     const generalChat = employeeAccess && bound(chatProof) && chatProof.general_chat === true;
     const authenticatedProfile = {
@@ -139,10 +140,12 @@
       lastName: profile.last_name?.trim() || '', email: profile.email || session.user.email || '',
       roleName: assignments[0]?.roles?.name || 'Ажилтан'
     };
-    const permissions = [...new Set(assignments.flatMap(assignment =>
+    let permissions = [...new Set(assignments.flatMap(assignment =>
       (assignment.roles?.role_permissions || []).map(permission => permission.permission_code)
     ))].filter(permission => settingsOwner || !['users.manage', 'settings.manage', 'reports.manage'].includes(permission) ||
       (settingsCapabilities.is_admin && ['users.manage','settings.manage'].includes(permission)));
+    permissions = permissions.filter(code => !['reports.view','reports.edit','reports.manage','finance.view','finance.manage'].includes(code));
+    for (const [code, allowed] of [['reports.view',reportingCapabilities.can_view],['reports.edit',reportingCapabilities.can_edit],['reports.manage',reportingCapabilities.can_manage],['finance.view',reportingCapabilities.can_view_finance],['finance.manage',reportingCapabilities.can_view_finance]]) if (allowed) permissions.push(code);
     if (generalChat && !permissions.includes('ai_assistant.use')) permissions.push('ai_assistant.use');
     const settingsAccess = settingsCapabilities.can_manage || (settingsOwner && permissions.includes('settings.manage'));
     const previousAuthorization = window.nexerpAuth;
@@ -151,6 +154,7 @@
       previousAuthorization.settingsOwner !== settingsOwner ||
       previousAuthorization.settingsAccess !== settingsAccess ||
       JSON.stringify(previousAuthorization.settingsCapabilities) !== JSON.stringify(settingsCapabilities) ||
+      JSON.stringify(previousAuthorization.reportingCapabilities) !== JSON.stringify(reportingCapabilities) ||
       previousAuthorization.employeeAccess !== employeeAccess ||
       [...previousAuthorization.permissions].sort().join('\n') !== [...permissions].sort().join('\n')
     )) { forgetAuthorization(); return; }
@@ -165,6 +169,7 @@
       settingsOwner,
       settingsAccess,
       settingsCapabilities: Object.freeze(settingsCapabilities),
+      reportingCapabilities,
       can: permission => permissions.includes(permission),
       invokeAuthenticated: async (functionName, body) => {
         if (!/^[a-z][a-z0-9-]{0,63}$/u.test(functionName ?? '')) throw new Error('Серверийн үйлдлийн нэр буруу.');
