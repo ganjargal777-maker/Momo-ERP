@@ -1,7 +1,7 @@
 {
   "checkedDateLocal": "2026-12-12",
   "scope": "MOMO ERP / erp.momoshop.mn only",
-  "status": "LIVE_MAIN_AND_KHOROOLOL_PASS_OTHER_IDENTITIES_VERIFIED_BINDINGS_PENDING_OR_UNMAPPED",
+  "status": "LIVE_THREE_VERIFIED_ERP_PAGES_PASS_THREE_OTHER_PAGES_MAPPING_BLOCKED",
   "productionFrontend": {
     "status": "READY",
     "commit": "358a751532fa8c26b87b4b134eced91d2b022bb3",
@@ -67,7 +67,7 @@
   "productionBackend": {
     "projectRef": "lxjkkqypiwnnrjmnpick",
     "function": "boost-dashboard",
-    "version": 9,
+    "version": 10,
     "status": "ACTIVE",
     "verifyJwt": true,
     "bundleSha256": "07dbc8afe9946b1c52e1142dc4ab50ab202d4d02cea2be310cd48abb99485333",
@@ -85,15 +85,15 @@
       "unauthenticatedPostStatus": 401
     },
     "appCredentialsConfigured": true,
-    "activationScope": "Existing user-confirmed main Momoshop.mn Page111230446983932 plus preserved Khoroolol Page390502957490832 / act_322535540444762",
+    "activationScope": "Main Momoshop.mn111230446983932, preserved Horo390502957490832, and verified19900Page519281584605540 / act_322535540444762",
     "bindingSecretName": "BOOST_META_BINDINGS_JSON",
     "secretNamesTotal": 20,
     "totalNewServerSecrets": 5,
     "liveAcceptanceEvidence": "boost-live-main-browser-20261212.json",
     "currentMetadataAudit": {
-      "status": "PASS_ROOT_REPORTED_INDEPENDENT_READBACK",
+      "status": "PASS_INDEPENDENT_SUPABASE_READBACK",
       "function": "boost-dashboard",
-      "version": 9,
+      "version": 10,
       "lifecycleStatus": "ACTIVE",
       "verifyJwt": true,
       "moduleFiles": 3,
@@ -113,7 +113,7 @@
       ],
       "historicalSourceDeploymentVersion": 4
     },
-    "versionVerificationScope": "Root-reported independent get_edge_function readback: v9 ACTIVE, JWT true, three unchanged source modules; final main native Chrome refresh PASS.",
+    "versionVerificationScope": "Final v10 ACTIVE/JWT true/same source; three verified ERP Page bindings, actual native ERP JWT acceptance",
     "finalCredentialRefreshHttpChecks": {
       "status": "PASS",
       "assets": [
@@ -318,7 +318,7 @@
     }
   },
   "mutations": {
-    "scope": "Current checkpoint: user-confirmed existing main Page registry mapping and binding merge, own main archive/restore test, and local-only simulations. Historical aggregate counts remain under historicalCheckpoints.2026-12-11.mutations.",
+    "scope": "Current checkpoint: exact existing main and19900 registry mappings, append-only provider bindings preserving Horo, own main archive/restore and local simulations.",
     "metaAds": 0,
     "payments": 0,
     "pageGrantWrites": 0,
@@ -326,14 +326,17 @@
     "mainRegistryMappingApplied": true,
     "mainBindingMerged": true,
     "existingKhoroololBindingPreserved": true,
-    "otherSixRegistryRowsUnchanged": true,
     "mainOwnArchiveTest": {
       "inserts": 1,
       "deletes": 1,
       "finalRows": 0
     },
     "mainLocalTrialsFinalRows": 0,
-    "khoroololLaterPreferencePreserved": true
+    "khoroololLaterPreferencePreserved": true,
+    "additional19900RegistryMappingApplied": true,
+    "additional19900BindingAppended": true,
+    "otherFiveRegistryRowsUnchanged": true,
+    "totalCurrentCheckpointRegistryRowsChanged": 2
   },
   "timezone": "Asia/Ulaanbaatar",
   "adAccountSelection": {
@@ -599,7 +602,7 @@
     "scope": "Historical pre-activation unknown-state check; superseded by Dec11 Khoroolol and Dec12 main live acceptance."
   },
   "productionUiAcceptance": {
-    "status": "PASS_ROOT_REPORTED_MAIN_FINAL_FRESH_REFRESH",
+    "status": "PASS_THREE_VERIFIED_ERP_PAGES",
     "method": "Root-reported actual native Chrome UI in the existing authenticated ERP Admin session. Documentation editor did not perform these UI or production checks.",
     "main": {
       "actualRows": 129,
@@ -630,9 +633,45 @@
       "actualBusinessMetricValuesRecordedHere": false
     },
     "finalLocalTrials": 0,
-    "finalReload": "PASS_ROOT_REPORTED_MAIN129BOARD_ZEROARCHIVE_FRESH_META",
+    "finalReload": "PASS_MAIN129_BOARD_ZEROARCHIVE_AFTER_THIRD_BINDING",
     "evidence": "boost-live-main-browser-20261212.json",
-    "documentationEditorPerformedUiChecks": false
+    "documentationEditorPerformedUiChecks": false,
+    "additionalPage": {
+      "status": "PASS_ROOT_NATIVE_CHROME_ERP_JWT",
+      "registryName": "19900 хүргэлт үнэгүй",
+      "registryPageIdPrefix": "505acfd7",
+      "externalPageId": "519281584605540",
+      "identityVerification": {
+        "numericUrl": "https://www.facebook.com/519281584605540",
+        "canonicalUrl": "https://www.facebook.com/Hureltunegui/",
+        "authenticatedManagePageAndProfileHeading": "19900 хүргэлт үнэгүй",
+        "uniqueExistingErpNameMatch": true
+      },
+      "existingRegistryRowUsed": true,
+      "newPageGrants": 0,
+      "accountId": "act_322535540444762",
+      "period": {
+        "since": "2026-12-05",
+        "until": "2026-12-11"
+      },
+      "actualRows": 1,
+      "boardRows": 1,
+      "archivedRows": 0,
+      "metaStatus": "PAUSED",
+      "allMetricsState": "MISSING",
+      "missingNotZero": true,
+      "localTrialsCreated": 0,
+      "archivePreferencesChanged": 0,
+      "backupAndGuardRollbackChecks": {
+        "pass": 21,
+        "fail": 0,
+        "skipped": 0,
+        "postgresMajor": 17,
+        "scope": "Six selected target columns; not a full production backup"
+      },
+      "activationReceiptOutsideGit": "C:/Users/begii/.codex/releases/momo-boost-519-binding-activation-20261212.json",
+      "postapplyReceiptOutsideGit": "C:/Users/begii/.codex/releases/momo-boost-pagebinding-519-postapply-20261211200129468.json"
+    }
   },
   "mainPageMappingPreparation": {
     "status": "USER_CONFIRMED_APPLIED_VERIFIED",
@@ -647,16 +686,29 @@
     "activationReceiptsOutsideGit": true
   },
   "productionIntegrityAudit": {
-    "status": "PASS_ROOT_REPORTED_POST_APPLY",
-    "changedRegistryRow": "Only user-confirmed existing main Momoshop.mn mapping",
-    "otherRegistryRowsCompared": 6,
-    "otherRegistryRowsUnchanged": true,
-    "grantAclRlsSurfacesCompared": 9,
+    "status": "PASS",
+    "scope": "Two sequential exact external_page_id updates; each postapply checked normalized target whole-row hash and unchanged other six rows. Thus remaining five original rows preserved.",
+    "changedRegistryRows": [
+      "2e655ee7",
+      "505acfd7"
+    ],
+    "onlyExternalIdAndTriggerTimestampChanged": true,
+    "otherOriginalRegistryRowsUnchanged": 5,
+    "authorizationSurfacesCompared": 9,
     "allAuthorizationSurfacesUnchanged": true,
-    "existingKhoroololBindingPreserved": true,
+    "archiveCounts": {
+      "main": 0,
+      "khoroolol": 1,
+      "delivery19900": 0
+    },
+    "bindingsPreservedAndAppended": true,
+    "bindingCount": 3,
+    "serverSecretNames": 20,
+    "otherSecretDigestsUnchanged": true,
     "metaWrites": 0,
     "payments": 0,
-    "sourceCodeChanged": false
+    "sourceCodeChanged": false,
+    "postapplyReceiptOutsideGit": "C:/Users/begii/.codex/releases/momo-boost-pagebinding-519-postapply-20261211200129468.json"
   },
   "longLivedTokenExchange": {
     "status": "PASS_OFFICIAL_NORMAL_SERVER_OAUTH_EXCHANGE",
@@ -1017,55 +1069,107 @@
     }
   },
   "remainingPageMappings": {
-    "status": "FOUR_IDENTITIES_VERIFIED_ONE_ACTIVATION_PREFLIGHT_THREE_WITHOUT_ERP_MAPPING",
-    "adsNotBoundToErp": 14,
-    "pageCount": 4,
+    "status": "BLOCKED_EXACT_ERP_MAPPING_UNVERIFIED",
+    "adsNotBoundToErp": 13,
+    "pageCount": 3,
     "pageIds": [
       "591372227389215",
       "574979225690328",
-      "519281584605540",
       "469740319548682"
     ],
     "knownNames": [
       {
         "pageId": "591372227389215",
         "name": "MOMO SHOP 11-р хороолол",
-        "identityStatus": "VERIFIED_PREVIOUS_META_ME_ACCOUNTS",
-        "registryMapping": "UNVERIFIED; do not infer ambiguous MOMO/Ebrand/MD row"
+        "ads": 9,
+        "registryMapping": "No verified ERP UUID; distinct from existing Horo390 Page"
       },
       {
         "pageId": "574979225690328",
         "name": "Momy брэнд",
-        "identityStatus": "VERIFIED_PREVIOUS_META_ME_ACCOUNTS",
-        "registryMapping": "UNVERIFIED; do not infer ambiguous MOMO/Ebrand/MD row"
-      },
-      {
-        "pageId": "519281584605540",
-        "name": "19900 хүргэлт үнэгүй",
-        "canonicalUrl": "https://www.facebook.com/Hureltunegui/",
-        "identityStatus": "ROOT_VERIFIED_NATIVE_CHROME_NUMERIC_URL_REDIRECT_AND_MANAGE_PAGE_PROFILE_HEADING",
-        "existingErpRowIdPrefix": "505acfd7",
-        "registryMapping": "UNIQUE_EXACT_EXISTING_ERP_NAME_MATCH",
-        "activationStatus": "BACKUP_AND_ACTIVATION_PREFLIGHT_PENDING; NOT CLAIMED ACTIVE",
-        "ads": 1
+        "ads": 2,
+        "registryMapping": "No verified ERP UUID"
       },
       {
         "pageId": "469740319548682",
         "name": "Timu",
         "canonicalUrl": "https://www.facebook.com/timu.mongolia/",
-        "identityStatus": "ROOT_VERIFIED_NATIVE_CHROME_NUMERIC_URL_REDIRECT_AND_MANAGE_PAGE_PROFILE_HEADING",
-        "registryMapping": "NO_MATCH_AMONG_EXISTING_SEVEN_ERP_ROWS",
-        "activationStatus": "UNBOUND; NO NEW ERP ROW OR GRANT CREATED",
-        "ads": 2
+        "ads": 2,
+        "registryMapping": "No exact match among existing seven ERP rows"
       }
     ],
     "unknownNameIds": [],
-    "unverifiedErpMappings": [
-      "591372227389215",
-      "574979225690328",
-      "469740319548682"
+    "safestNextStep": "Establish each exact ERP Page row or explicitly authorize its real registry creation and existing-access review. Do not map these Pages to ambiguous MOMO/Ebrand/MD rows.",
+    "newRegistryRowsOrGrantsCreated": false
+  },
+  "currentPublicFrontendVerification": {
+    "status": "PASS",
+    "mainCommit": "b53dd3ecc6b473383bc0dca2bfcc6f08b57b4092",
+    "checkedAtUtc": "2026-12-11T19:54:57.812Z",
+    "referencedPublicAssets": 22,
+    "allHttp200AndHashMatch": true,
+    "excludes": [
+      "generated runtime-config.js",
+      "external vendors",
+      "unreferenced files"
     ],
-    "activationPreflightPendingPageId": "519281584605540",
-    "note": "All four remaining Page identities checked. One unique existing ERP candidate awaits root backup/activation. Three Pages remain without justified ERP mappings. No names are guessed."
-  }
+    "receiptOutsideGit": "C:/Users/begii/.codex/releases/momo-boost-public-main-check-20261212.json"
+  },
+  "currentRootIntegration": {
+    "status": "PASS",
+    "mergeCommit": "9a8e791043003d0c860da5f2984e9685b9644e8a",
+    "fetchedMain": "b53dd3ecc6b473383bc0dca2bfcc6f08b57b4092",
+    "mergeConflicts": 0,
+    "otherChatChangesPreserved": true,
+    "branch": "codex/momo-boost-release-20261210",
+    "releaseBranchPushConfirmed": true,
+    "mainPushPerformed": false,
+    "productSourceDiffFromMain": [],
+    "postMergeTargetTests": {
+      "tests": 127,
+      "pass": 127,
+      "fail": 0,
+      "skipped": 0
+    },
+    "sourceDeploymentPerformed": false,
+    "productionConfigActivationPerformed": true
+  },
+  "activatedAdditionalPages": [
+    {
+      "status": "PASS_ROOT_NATIVE_CHROME_ERP_JWT",
+      "registryName": "19900 хүргэлт үнэгүй",
+      "registryPageIdPrefix": "505acfd7",
+      "externalPageId": "519281584605540",
+      "identityVerification": {
+        "numericUrl": "https://www.facebook.com/519281584605540",
+        "canonicalUrl": "https://www.facebook.com/Hureltunegui/",
+        "authenticatedManagePageAndProfileHeading": "19900 хүргэлт үнэгүй",
+        "uniqueExistingErpNameMatch": true
+      },
+      "existingRegistryRowUsed": true,
+      "newPageGrants": 0,
+      "accountId": "act_322535540444762",
+      "period": {
+        "since": "2026-12-05",
+        "until": "2026-12-11"
+      },
+      "actualRows": 1,
+      "boardRows": 1,
+      "archivedRows": 0,
+      "metaStatus": "PAUSED",
+      "allMetricsState": "MISSING",
+      "missingNotZero": true,
+      "localTrialsCreated": 0,
+      "archivePreferencesChanged": 0,
+      "backupAndGuardRollbackChecks": {
+        "pass": 21,
+        "fail": 0,
+        "skipped": 0,
+        "postgresMajor": 17,
+        "scope": "Six selected target columns; not a full production backup"
+      },
+      "activationReceiptOutsideGit": "C:/Users/begii/.codex/releases/momo-boost-519-binding-activation-20261212.json",
+      "postapplyReceiptOutsideGit": "C:/Users/begii/.codex/releases/momo-boost-pagebinding-519-postapply-20261211200129468.json"
+    }
+  ]
 }
