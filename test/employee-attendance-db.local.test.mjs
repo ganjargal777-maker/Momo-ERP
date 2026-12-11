@@ -7,6 +7,7 @@ import {readFile} from 'node:fs/promises';
 import {resolve,join} from 'node:path';
 import pg from 'pg';
 import {startDockerPostgres15,LOCAL_PG17_IMAGE_TAG} from '../scripts/local-social-docker.mjs';
+import {LIVE_SESSION_MIGRATION} from './helpers/employee-auth-sessions.mjs';
 
 const root=resolve(import.meta.dirname,'..'),dockerBin=process.env.MOMO_LOCAL_DOCKER_BIN;
 test('server attendance: live Auth, own clock, scoped immutable history and retries',
@@ -68,6 +69,21 @@ test('server attendance: live Auth, own clock, scoped immutable history and retr
    assert.deepEqual((await db.query('select * from public.user_roles order by user_id,role_id')).rows,before.users);
    assert.deepEqual((await db.query('select * from public.role_permissions where role_id=$1 order by permission_code',[customRole])).rows,before.grants);
    assert.equal(Number((await db.query("select count(*) n from public.role_permissions rp join public.roles r on r.id=rp.role_id where not r.is_system and rp.permission_code like 'social.attendance.%' and rp.permission_code<>'social.attendance.read'")).rows[0].n),0);
+  });
+  const sessionFix=await readFile(join(root,'supabase/migrations',LIVE_SESSION_MIGRATION),'utf8');
+  await t.test('live-session and name-bound migration rolls back definitions/constraint and never changes authorization rows',async()=>{
+   const definitions=async()=>({actor:(await db.query("select pg_get_functiondef('momo_employee_private.actor()'::regprocedure) body")).rows[0].body,
+    attendance:(await db.query("select pg_get_functiondef('momo_employee_private.attendance_actor()'::regprocedure) body")).rows[0].body,
+    constraint:(await db.query("select pg_get_constraintdef(oid) body from pg_constraint where conrelid='momo_employee_private.attendance_sessions'::regclass and conname='attendance_sessions_subject_name_check'")).rows[0].body});
+   const rows=async()=>JSON.parse((await db.query("select json_build_object('roles',(select json_agg(r order by id) from public.roles r),'grants',(select json_agg(r order by role_id,permission_code) from public.role_permissions r),'scopes',(select json_agg(r order by role_id,permission_code) from public.role_permission_scopes r),'users',(select json_agg(r order by user_id,role_id) from public.user_roles r),'profiles',(select json_agg(r order by id) from public.profiles r),'owners',(select json_agg(r order by organization_id) from momo_reports_private.settings_owners r))::text value")).rows[0].value);
+   const old=await definitions(),oldRows=await rows();await db.query('begin');try{await db.query(sessionFix);assert.match((await definitions()).constraint,/1001/);}finally{await db.query('rollback');}
+   assert.deepEqual(await definitions(),old);assert.deepEqual(await rows(),oldRows);
+   await db.query(sessionFix);assert.deepEqual(await rows(),oldRows);
+   assert.equal((await db.query("select has_function_privilege('authenticated','momo_employee_private.require_live_session()','execute') allowed")).rows[0].allowed,true);
+   for(const role of ['anon','service_role'])assert.equal((await db.query('select has_function_privilege($1,\'momo_employee_private.require_live_session()\',\'execute\') allowed',[role])).rows[0].allowed,false);
+   assert.equal(Number((await db.query("select count(*) n from pg_policies where schemaname='public' and policyname='employee_live_session_required' and permissive='RESTRICTIVE' and cmd='ALL' and roles=array['authenticated']::name[]")).rows[0].n),7);
+   assert.equal((await db.query("select p.prosecdef and p.prorettype='boolean'::regtype and n.nspname='momo_employee_private' protected from pg_proc p join pg_namespace n on n.oid=p.pronamespace where p.oid='momo_employee_private.require_live_session()'::regprocedure")).rows[0].protected,true);
+   assert.equal(Number((await db.query("select count(*) n from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and c.relname=any($1::text[]) and c.relrowsecurity",[['organizations','profiles','permissions','roles','role_permissions','user_roles','role_permission_scopes']])).rows[0].n),7);
   });
   presets=Object.fromEntries((await rpc('owner','settings_role_context')).presets.map(r=>[r.preset,r]));
   for(const[key,preset]of [['head','department_head'],['blankhead','department_head'],['manager','manager'],['director','director'],['finance','finance'],['developer','developer']])await assign(key,presets[preset].id);
@@ -170,6 +186,25 @@ test('server attendance: live Auth, own clock, scoped immutable history and retr
     }finally{await blocker.query('rollback');await blocker.end();}
     await db.query("update public.profiles set status='active' where id=$1",[ids.revoked]);
    }
+  });
+  await t.test('all already-valid Settings names clock successfully without truncation, including1001-character full name',async()=>{
+   const first='A'.repeat(500),last='B'.repeat(500);const saved=await rpc('owner','settings_update_employee',[{id:ids.roleless,first_name:first,last_name:last}]);
+   assert.equal(saved.first_name,first);assert.equal(saved.last_name,last);
+   const start=await clockIn('roleless');assert.equal(start.session.subject_name,last+' '+first);assert.equal(start.session.subject_name.length,1001);
+   const stop=await clockOut('roleless',start.session.id);assert.equal(stop.session.subject_name,start.session.subject_name);
+  });
+  await t.test('deleted Finance and Owner sessions immediately deny generic payroll, Social mutations and Settings as well as attendance',async()=>{
+   const tables=['organizations','profiles','permissions','roles','role_permissions','user_roles','role_permission_scopes'];
+   for(const table of tables){assert.ok(Number((await actor('owner','select count(*) n from public.'+table)).rows[0].n)>0);await actor('employee','select count(*) n from public.'+table);}
+   assert.equal(Number((await actor('employee','select count(*) n from public.profiles where id=$1',[ids.employee])).rows[0].n),1);
+   const draft=await rpc('finance','employee_social_save',['payroll',{user_id:ids.roleless,period:'2026-11',base_amount:123.45,additions:0,deductions:0}]);
+   assert.ok((await rpc('finance','employee_social_list',['payroll'])).some(r=>r.id===draft.id));
+   await db.query('delete from auth.sessions where id=$1',[sessions.finance]);
+   for(const[name,args]of [['employee_social_context',[]],['employee_social_list',['payroll']],['employee_social_save',['payroll',{id:draft.id,version:1,status:'published'}]],['employee_attendance_state',[]]])await denied(()=>rpc('finance',name,args));
+   await db.query('delete from auth.sessions where id=$1',[sessions.owner]);
+   for(const table of tables)await denied(()=>actor('owner','select * from public.'+table));
+   for(const[name,args]of [['settings_role_context',[]],['settings_save_role',[{name:'Synthetic denied',permission_codes:[],scopes:{}}]],['settings_update_employee',[{id:ids.roleless,position:'Denied'}]],['assign_user_role',[ids.roleless,presets.director.id]],['employee_social_context',[]]])await denied(()=>rpc('owner',name,args));
+   assert.equal((await db.query('select data->>\'status\' status from momo_employee_private.records where id=$1',[draft.id])).rows[0].status,'draft');
   });
  }finally{if(db)await db.end();if(cluster)await cluster.stop();}
 });

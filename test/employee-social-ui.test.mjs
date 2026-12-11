@@ -54,6 +54,12 @@ test('employee Social UI: synthetic role flows, privacy, errors, stale sessions 
   };
   const tab=async name=>{await page.locator(`.es-tabs [data-es-tab="${name}"]`).click();await page.waitForFunction(()=>!document.querySelector('.es-loading'));};
   const saved=async kind=>page.evaluate(kind=>window.__esFixture.calls.filter(call=>call.op==='save'&&call.kind===kind),kind);
+  await t.test('feed shortcuts respect the actual custom role tabs',async()=>{
+    await mount();await page.evaluate(()=>{const f=window.__esFixture;f.result.capabilities=['social.posts.read'];f.result.scopes={'social.posts.read':'organization'};});
+    await page.locator('[data-es-refresh]').click();await page.waitForFunction(()=>!document.querySelector('.es-loading'));
+    assert.equal(await page.locator('[data-es-tab="directory"]').count(),0);assert.equal(await page.locator('[data-es-tab="tasks"]').count(),0);
+    await mount();assert.equal(await page.locator('aside [data-es-tab="directory"]').count(),1);assert.equal(await page.locator('aside [data-es-tab="tasks"]').count(),1);
+  });
   try{
     await t.test('ordinary employee gets all portal tabs without business rights; content escaped',async()=>{
       await mount();assert.equal(await page.locator('.es-tabs button').count(),7);

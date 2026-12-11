@@ -136,6 +136,25 @@ existing Git integration without Vercel CLI. This historical copy is pinned to s
 and reprepare the pin for any later tip, including documentation-only commits;
 never bypass that check or overwrite concurrent work.
 
+## Social and Settings corrective release
+
+The corrective release uses the previous attendance frontend at
+`11c1b40ed3b5b1e8fd8a7ba5a5dcb54c9d2b0243` as its preferred frontend rollback
+baseline (28 public assets, including the actual clock interface). Keep the new
+live-session guard and the widened attendance name constraint in the database.
+The old frontend uses the same guarded RPC contracts and valid Auth sessions.
+The release report pins its exact manifest, current release commit and isolated
+browser proof. Restore only reviewed frontend files in a new commit; preserve
+all current migrations, role assignments, attendance, payroll and audit data.
+
+Every Social/employee Settings entry point now checks the stored Auth session,
+token expiry, user deletion and ban state. A retained token from a deleted
+session is denied. Tests must create real synthetic session rows and matching
+claims in an isolated environment; do not relax the guard for fixture support.
+Contact edits preserve existing roles and invitation status unless the Owner
+explicitly changes those controls. Reverting the frontend can reintroduce the
+old contact-edit behavior, so prefer a forward fix when possible.
+
 ## Restore validation notes
 
 Auth and public data must be restored with foreign-key triggers disabled only

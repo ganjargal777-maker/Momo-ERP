@@ -1,8 +1,8 @@
 {
-  "checkedAtUtc": "2026-12-10T17:28:15.611Z",
+  "checkedAtUtc": "2026-12-11T05:02:47.384Z",
   "status": "PASS",
   "source": "exact Git index blobs; platform-neutral bytes matching Linux deployment",
-  "buildDirectory": "C:\\Users\\begii\\AppData\\Local\\Temp\\MomoERP-attendance-reviewed-build-LmyzzI\\build",
+  "buildDirectory": "C:\\Users\\begii\\AppData\\Local\\Temp\\MomoERP-settings-reviewed-build-FwizVp\\build",
   "files": [
     {
       "name": "index.html",
@@ -18,7 +18,7 @@
     },
     {
       "name": "app.js",
-      "sha256": "b4eb7b6d0d690e3015ce4ba75b365cf3354ead50d10c8ccce04a4c5f452c21e8"
+      "sha256": "75340d9b0ff4f2f4055acfa1bdec523947b5cb901daaaae9d99f5ed905c3d1d8"
     },
     {
       "name": "auth.js",
@@ -74,7 +74,7 @@
     },
     {
       "name": "employee-social-ui.js",
-      "sha256": "6cac5e00d47e06a89f7a6dece77776f28c95d846d7a16fc831694e5f0c44fe17"
+      "sha256": "3a23c6c324ebf52eaa89ca13a556a75b38b0207b1451a89cebd1baa8b407ace8"
     },
     {
       "name": "employee-social.css",
@@ -82,7 +82,7 @@
     },
     {
       "name": "settings-permissions.js",
-      "sha256": "f99d0747b75de0938740f1ffed15a4532f8e8a31c7ccc693ce1ac972b36cc7c1"
+      "sha256": "7555abfdf50deaca1355b61b502f27a6cb3fabf31cbd96f9a538beb70fc4430b"
     },
     {
       "name": "settings-permissions.css",
@@ -117,7 +117,6 @@
       "sha256": "d511f7c5f5d1ae78af35b210ecc3c5130379426c3a9e76d1e0de91b5ea10c5a0"
     }
   ],
-  "runtimeUnchanged": true,
   "legacyCatalogPublished": false,
-  "feature": "employee attendance clock"
+  "runtimeByteIdentical": true
 }

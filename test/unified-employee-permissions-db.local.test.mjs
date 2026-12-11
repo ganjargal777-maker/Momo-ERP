@@ -1,12 +1,14 @@
 // Fresh synthetic, loopback-only PostgreSQL. No .env/hosted credentials or data.
 import test from 'node:test';import assert from 'node:assert/strict';import{randomUUID}from'node:crypto';import{readFile}from'node:fs/promises';import{join,resolve}from'node:path';import pg from'pg';
 import{startDockerPostgres15,LOCAL_PG17_IMAGE_TAG}from'../scripts/local-social-docker.mjs';
+import {installEmployeeAuthSessionFixture,createEmployeeAuthSession,setEmployeeAuthClaims,LIVE_SESSION_MIGRATION} from './helpers/employee-auth-sessions.mjs';
+const liveSessions=new Map();
 const root=resolve(import.meta.dirname,'..'),dockerBin=process.env.MOMO_LOCAL_DOCKER_BIN;
 test('unified Settings roles: custom permissions, per-grant scopes and legacy bypass guards',
 {skip:!dockerBin?'MOMO_LOCAL_DOCKER_BIN required for isolated synthetic DB':false,timeout:180000},async t=>{
  let cluster,db;const org=randomUUID(),foreignOrg=randomUUID();const u=Object.fromEntries(['admin','otherAdmin','employee','marketer','finance','head','head2','manager','director','custom','other','foreign','reviewer','roleless'].map(k=>[k,randomUUID()]));
  const connect=async()=>{const c=new pg.Client({host:'127.0.0.1',port:cluster.port,user:cluster.user,password:cluster.password,database:'postgres',ssl:false,connectionTimeoutMillis:5000,statement_timeout:15000});await c.connect();return c;};
- const actor=async(user,sql,args=[],role='authenticated')=>{const c=await connect();try{await c.query('begin');await c.query("select set_config('request.jwt.claim.sub',$1,true)",[user??'']);await c.query('set local role '+role);const r=await c.query(sql,args);await c.query('commit');return r;}catch(e){await c.query('rollback');throw e;}finally{await c.end();}};
+ const actor=async(user,sql,args=[],role='authenticated')=>{const c=await connect();try{await c.query('begin');await setEmployeeAuthClaims(c,user,liveSessions);await c.query('set local role '+role);const r=await c.query(sql,args);await c.query('commit');return r;}catch(e){await c.query('rollback');throw e;}finally{await c.end();}};
  const rpc=async(user,name,args=[],role='authenticated')=>(await actor(user,'select public.'+name+'('+args.map((_,i)=>'$'+(i+1)).join(',')+') value',args,role)).rows[0].value;
  const context=user=>rpc(user,'employee_social_context'),list=(user,kind)=>rpc(user,'employee_social_list',[kind]),save=(user,kind,payload)=>rpc(user,'employee_social_save',[kind,payload]);
  const denied=fn=>assert.rejects(fn,e=>e.code==='42501'),invalid=fn=>assert.rejects(fn,e=>e.code==='22023');
@@ -16,10 +18,12 @@ test('unified Settings roles: custom permissions, per-grant scopes and legacy by
   cluster=await startDockerPostgres15({dockerBin,imageTag:LOCAL_PG17_IMAGE_TAG,expectedMajor:17});db=await connect();
   await db.query('create publication supabase_realtime');
   await db.query("create role anon nologin;create role authenticated nologin;create role service_role nologin bypassrls;create schema auth;create table auth.users(id uuid primary key,email text,raw_user_meta_data jsonb default '{}'::jsonb,raw_app_meta_data jsonb default '{}'::jsonb,email_confirmed_at timestamptz,created_at timestamptz default now());create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;grant usage on schema auth to authenticated,anon,service_role;grant execute on function auth.uid() to authenticated,anon,service_role;");
+    await installEmployeeAuthSessionFixture(db);
   for(const file of ['202609170001_core_schema.sql','202609170002_auth_rbac_rls.sql','202609180004_create_custom_role.sql','202609250001_role_management.sql'])await db.query(await readFile(join(root,'supabase/migrations',file),'utf8'));
   await db.query('alter table public.profiles add column employment_start_date date');
   await db.query('insert into public.organizations(id,name,slug) values($1,$2,$3),($4,$5,$6)',[org,'SYNTHETIC unified org',randomUUID(),foreignOrg,'SYNTHETIC foreign org',randomUUID()]);
   for(const[name,id]of Object.entries(u)){await db.query('insert into auth.users(id,email,email_confirmed_at,raw_app_meta_data,raw_user_meta_data) values($1,$2,now(),$3,$4)',[id,name+'@example.invalid',JSON.stringify({organization_id:name==='foreign'?foreignOrg:org}),JSON.stringify({first_name:'Synthetic '+name})]);await db.query("update public.profiles set department=$2,position=$3 where id=$1",[id,['other','head2'].includes(name)?'Other':'Sales',name==='marketer'?'Marketer':'Synthetic position']);}
+  for(const id of Object.values(u))await createEmployeeAuthSession(db,id,liveSessions);
   const adminRole=randomUUID(),foreignAdminRole=randomUUID(),legacyManager=randomUUID(),collision=randomUUID(),reviewerRole=randomUUID();
   for(const[id,name,system]of [[adminRole,'Admin',true],[legacyManager,'Manager',true],[collision,'Санхүүгийн ажилтан',false],[reviewerRole,'Meta App Reviewer',false]])await db.query('insert into public.roles(id,organization_id,name,is_system) values($1,$2,$3,$4)',[id,org,name,system]);
   await db.query("insert into public.permissions(code,module,description) values('social_inbox.read','social','Synthetic legacy permission') on conflict do nothing");
@@ -39,6 +43,8 @@ test('unified Settings roles: custom permissions, per-grant scopes and legacy by
    assert.deepEqual((await db.query('select * from public.roles order by id')).rows,beforeRoles);assert.deepEqual((await db.query('select * from public.user_roles order by user_id,role_id')).rows,beforeUsers);
   });
   await db.query(sql);
+  await db.query(await readFile(join(root,'supabase/migrations/20261211000100_employee_attendance_clock.sql'),'utf8'));
+  await db.query(await readFile(join(root,'supabase/migrations',LIVE_SESSION_MIGRATION),'utf8'));
   await t.test('presets have distinct IDs on name collision; existing roles remain defaults and assignments unchanged',async()=>{
    assert.deepEqual((await db.query('select * from public.user_roles order by user_id,role_id')).rows,beforeUsers);
    for(const old of beforeRoles){const current=(await db.query('select * from public.roles where id=$1',[old.id])).rows[0];assert.equal(current.preset_key,null);assert.equal(current.role_type,'custom');for(const k of Object.keys(old))assert.deepEqual(current[k],old[k]);}
@@ -49,6 +55,17 @@ test('unified Settings roles: custom permissions, per-grant scopes and legacy by
    assert.equal(c.is_owner,true);assert.equal(c.permissions.find(p=>p.code==='users.manage').owner_only,true);
   });
   for(const[name,preset]of [['finance','finance'],['head','department_head'],['head2','department_head'],['manager','manager'],['director','director'],['other','operator']])await assign(u[name],presets[preset].id);
+  await t.test('generic Social and Settings reject malformed, expired, mismatched, banned and deleted live Auth sessions',async()=>{
+   const invalidClaims=[{session_id:randomUUID()},{session_id:liveSessions.get(u.foreign)},{session_id:null},{session_id:'malformed'},{exp:0},{exp:null}];
+   for(const claims of invalidClaims){const c=await connect();try{await c.query('begin');await setEmployeeAuthClaims(c,u.admin,liveSessions,claims);await c.query('set local role authenticated');await assert.rejects(()=>c.query('select public.employee_social_context()'),e=>e.code==='42501');}finally{await c.query('rollback');await c.end();}}
+   try{
+    await db.query("update auth.sessions set not_after=now()-interval '1 second' where id=$1",[liveSessions.get(u.admin)]);await denied(()=>rpc(u.admin,'settings_role_context'));
+    await db.query("update auth.sessions set not_after=now()+interval '1 hour' where id=$1",[liveSessions.get(u.admin)]);
+    await db.query("update auth.users set banned_until=now()+interval '1 hour' where id=$1",[u.admin]);await denied(()=>context(u.admin));
+    await db.query('update auth.users set banned_until=null,deleted_at=now() where id=$1',[u.admin]);await denied(()=>rpc(u.admin,'settings_role_context'));
+   }finally{await db.query('update auth.users set banned_until=null,deleted_at=null where id=$1',[u.admin]);await db.query("update auth.sessions set not_after=now()+interval '1 hour' where id=$1",[liveSessions.get(u.admin)]);}
+   assert.equal((await context(u.admin)).is_owner,true);
+  });
   await t.test('configured Owner remains the only protected administrator after unified presets',async()=>{
    for(const user of [u.otherAdmin,u.director]){
     const c=await context(user);assert.equal(c.is_owner,false);
