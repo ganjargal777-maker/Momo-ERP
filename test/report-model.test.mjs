@@ -5,23 +5,24 @@ import {runInNewContext} from 'node:vm';
 const window={};runInNewContext(readFileSync(new URL('../dist/report-model.js',import.meta.url),'utf8'),{window,Intl,Date,TextEncoder});
 const M=window.MomoReportModel,plain=value=>JSON.parse(JSON.stringify(value));
 const metric=(key,actual,scope='',unit='₮',extra={})=>({key,label:key,actual,scope,unit,...extra});
+const levels=(values={})=>({management:'none',marketing:'none',online_sales:'none',retail:'none',finance:'none',...values});
 
-test('access levels come only from the two active department assignments without role prerequisites',()=>{
+test('access levels come only from the five active department assignments without role prerequisites',()=>{
   const context={departments:[{id:'management-existing',template_key:'management',active:true},{id:'marketing-existing',template_key:'marketing',active:true},{id:'retired',template_key:'marketing',active:false}],assignments:[{department_id:'management-existing',user_id:'employee',can_edit:false},{department_id:'marketing-existing',user_id:'employee',can_edit:true},{department_id:'retired',user_id:'other',can_edit:true}]};
-  const before=JSON.stringify(context);assert.deepEqual(plain(M.accessFor(context,'employee')),{management:'view',marketing:'edit'});assert.deepEqual(plain(M.accessFor(context,'other')),{management:'none',marketing:'none'});assert.deepEqual(plain(M.accessLevels),{none:'Эрхгүй',view:'Харах',edit:'Засах'});assert.equal(JSON.stringify(context),before);
-  assert.deepEqual(plain(M.access({management:'edit',marketing:'none'})),{management:'edit',marketing:'none'});
+  const before=JSON.stringify(context);assert.deepEqual(plain(M.accessFor(context,'employee')),levels({management:'view',marketing:'edit'}));assert.deepEqual(plain(M.accessFor(context,'other')),levels());assert.deepEqual(plain(M.accessLevels),{none:'Эрхгүй',view:'Харах',edit:'Засах'});assert.equal(JSON.stringify(context),before);
+  assert.deepEqual(plain(M.access(levels({management:'edit'}))),levels({management:'edit'}));
   for(const invalid of [null,[],{}, {management:'view'}, {management:'owner',marketing:'edit'}, {management:'constructor',marketing:'view'}])assert.throws(()=>M.access(invalid));
-  assert.equal(M.sameAccess({management:'view',marketing:'none'},{management:'view',marketing:'none'}),true);assert.equal(M.sameAccess({management:'view',marketing:'none'},{management:'edit',marketing:'none'}),false);
+  assert.equal(M.sameAccess(levels({management:'view'}),levels({management:'view'})),true);assert.equal(M.sameAccess(levels({management:'view'}),levels({management:'view',finance:'edit'})),false);
 });
 
-test('exactly two public report choices select only active, assigned canonical departments',()=>{
-  assert.deepEqual(plain(M.types),{management:'Удирлагын тайлан',marketing:'Маркетингийн тайлан'});
+test('five public report choices select only active, assigned canonical departments',()=>{
+  assert.deepEqual(plain(M.types),{management:'Удирлагын тайлан',marketing:'Маркетингийн тайлан',online_sales:'Цахим борлуулалтын тайлан',retail:'Шууд борлуулалтын тайлан',finance:'Санхүүгийн тайлан'});
   const context={departments:[{id:'existing-management',name:'Existing title preserved',template_key:'management',active:true},{id:'marketing',template_key:'marketing',active:true},{id:'old-finance',template_key:'finance',active:true},{id:'inactive-marketing',template_key:'marketing',active:false}],assignments:[{department_id:'marketing',user_id:'employee',can_edit:true},{department_id:'existing-management',user_id:'another',can_edit:true},{department_id:'inactive-marketing',user_id:'employee',can_edit:true}]};
   const before=JSON.stringify(context);
   assert.deepEqual(plain(M.departmentsFor(context,'management',{actorId:'employee'})),[]);
   assert.deepEqual(plain(M.departmentsFor(context,'marketing',{actorId:'employee'})).map(row=>row.id),['marketing']);
   assert.deepEqual(plain(M.departmentsFor(context,'management',{actorId:'owner',manage:true})).map(row=>row.id),['existing-management']);
-  assert.deepEqual(plain(M.departmentsFor(context,'finance',{actorId:'owner',manage:true})),[]);
+  assert.deepEqual(plain(M.departmentsFor(context,'finance',{actorId:'owner',manage:true})).map(row=>row.id),['old-finance']);
   assert.deepEqual(plain(M.departmentsFor(context,'constructor',{actorId:'owner',manage:true})),[]);
   assert.equal(JSON.stringify(context),before,'selection preserves existing IDs, names and assignments');
 });

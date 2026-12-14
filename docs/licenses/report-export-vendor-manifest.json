@@ -1,0 +1,115 @@
+{
+  "createdAtUtc": "2026-12-14T07:01:17.676Z",
+  "scope": "official pinned npm browser assets only; no npm install/sharednode_modules mutation",
+  "packages": [
+    {
+      "name": "exceljs",
+      "version": "4.4.0",
+      "registryIntegrity": "sha512-XctvKaEMaj1Ii9oDOqbW/6e1gXknSY4g/aLCDicOXqBE4M0nRWkUu0PTp++UPNzoFY12BNHMfs/VadKIS6llvg==",
+      "tarball": "https://registry.npmjs.org/exceljs/-/exceljs-4.4.0.tgz",
+      "tarballSha256": "8adac13d192ce80e11304732d3ab96708b2c64bb54771b5da4f946e5eea55a18"
+    },
+    {
+      "name": "pdfmake",
+      "version": "0.3.16",
+      "registryIntegrity": "sha512-wrdckurUpvIl8xcROjIoC1bCN5/t8+sezUR2yeKYqS+QE7HDWFom5acWmWEKZ5V1sIq5k/jCc68qvg+G1qzI/w==",
+      "tarball": "https://registry.npmjs.org/pdfmake/-/pdfmake-0.3.16.tgz",
+      "tarballSha256": "f00274ce5c589691609bd9c2c4d6fa7532b18238fa5716d231b660ebe07f6990"
+    },
+    {
+      "name": "pptxgenjs",
+      "version": "4.0.1",
+      "registryIntegrity": "sha512-TeJISr8wouAuXw4C1F/mC33xbZs/FuEG6nH9FG1Zj+nuPcGMP5YRHl6X+j3HSUnS1f3at6k75ZZXPMZlA5Lj9A==",
+      "tarball": "https://registry.npmjs.org/pptxgenjs/-/pptxgenjs-4.0.1.tgz",
+      "tarballSha256": "305e8870cc03c4402efb99d4a62cb73f611af64998b8988915d6c65b7fe7a5f0"
+    }
+  ],
+  "assets": [
+    {
+      "file": "report-export-xlsx.min.js",
+      "package": "exceljs",
+      "version": "4.4.0",
+      "source": "dist/exceljs.min.js",
+      "sourceSha256": "7e49da68588e250dbb8bba190d2caa8ab3787cc0284bda1d8b2f805c4df742c9",
+      "vendoredSha256": "0b3bfc4f8046ad42f9cace4274fe6610ce2033c4be544b5db8d9eb9e5c25be8d",
+      "bytes": 949061,
+      "license": "MIT"
+    },
+    {
+      "file": "report-export-pdf.min.js",
+      "package": "pdfmake",
+      "version": "0.3.16",
+      "source": "build/pdfmake.min.js",
+      "sourceSha256": "28badb36711234eadc7b7e02fbf645de1a33ded496db18fb975fd82d888a35e4",
+      "vendoredSha256": "0c8ad7fced197e5ec00646cbcdde083f41b82900f9d4ed0e49bfd908086cc48f",
+      "bytes": 897511,
+      "license": "MIT"
+    },
+    {
+      "file": "report-export-pdf-fonts.js",
+      "package": "pdfmake",
+      "version": "0.3.16",
+      "source": "build/vfs_fonts.js",
+      "sourceSha256": "f3db5ac36ce8c9a6a3f55d5d00c2a0e21a3d7698db149dff22f4e670ffcfd5c4",
+      "vendoredSha256": "21141e0d3bdc681569561b63972c0aadda0f393eeeca4e0b22a163f8587552e9",
+      "bytes": 859443,
+      "license": "OFL-1.1"
+    },
+    {
+      "file": "report-export-pptx.min.js",
+      "package": "pptxgenjs",
+      "version": "4.0.1",
+      "source": "dist/pptxgen.bundle.js",
+      "sourceSha256": "4fb9eac5cfefb213e2d8743c2b7151025f31bfb3f834c73c12062916daa0f3f8",
+      "vendoredSha256": "fef38593b4ec24e9b4e52e24a35d6f8fba0bc9e3d9bdbb7852fed702e089e807",
+      "bytes": 462254,
+      "license": "MIT"
+    }
+  ],
+  "fontLicense": {
+    "source": "https://raw.githubusercontent.com/googlefonts/roboto-classic/main/OFL.txt",
+    "sha256": "061402327a96aadb0bfb694a960ed289ecd38d383e396243831ab81feb109c41",
+    "license": "OFL-1.1",
+    "copyright": "Copyright 2011 The Roboto Project Authors (https://github.com/googlefonts/roboto-classic)"
+  },
+  "glyphChecks": [
+    {
+      "font": "Roboto-Italic.ttf",
+      "codepoints": {
+        "4e8": true,
+        "4e9": true,
+        "4ae": true,
+        "4af": true
+      }
+    },
+    {
+      "font": "Roboto-Medium.ttf",
+      "codepoints": {
+        "4e8": true,
+        "4e9": true,
+        "4ae": true,
+        "4af": true
+      }
+    },
+    {
+      "font": "Roboto-MediumItalic.ttf",
+      "codepoints": {
+        "4e8": true,
+        "4e9": true,
+        "4ae": true,
+        "4af": true
+      }
+    },
+    {
+      "font": "Roboto-Regular.ttf",
+      "codepoints": {
+        "4e8": true,
+        "4e9": true,
+        "4ae": true,
+        "4af": true
+      }
+    }
+  ],
+  "reportDataTransmitted": false,
+  "licenseWhitespaceNormalization": "Trailing whitespace/extra final blank line removed; license wording and upstream source bytes unchanged."
+}

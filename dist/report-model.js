@@ -2,7 +2,7 @@
 (function (global) {
   'use strict';
   const kinds = Object.freeze({ weekly: 'Долоо хоног', monthly: 'Сар', quarterly: 'Улирал' });
-  const types = Object.freeze({ management: 'Удирлагын тайлан', marketing: 'Маркетингийн тайлан' });
+  const types = Object.freeze({ management: 'Удирлагын тайлан', marketing: 'Маркетингийн тайлан', online_sales: 'Цахим борлуулалтын тайлан', retail: 'Шууд борлуулалтын тайлан', finance: 'Санхүүгийн тайлан' });
   const accessLevels = Object.freeze({ none: 'Эрхгүй', view: 'Харах', edit: 'Засах' });
   const units = Object.freeze(['₮', '$', 'тоо', '%', 'хоног']);
   const definitions = {
@@ -21,7 +21,7 @@
   }
   function access(value) {
     if(!value||typeof value!=='object'||Array.isArray(value)||Object.keys(types).some(type=>!Object.hasOwn(value,type)||!Object.hasOwn(accessLevels,value[type])))throw new Error('Тайлангийн эрхийг Эрхгүй, Харах эсвэл Засах гэж сонгоно уу.');
-    return {management:value.management,marketing:value.marketing};
+    return Object.fromEntries(Object.keys(types).map(type=>[type,value[type]]));
   }
   function accessFor(context,userId) {
     return Object.fromEntries(Object.keys(types).map(type=>{
