@@ -2,9 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
+import { randomUUID } from 'node:crypto';
 
 const source = readFileSync(new URL('../dist/auth.js', import.meta.url), 'utf8');
 const SESSION = { user: { id: 'fixture-user', email: 'fixture@example.invalid' }, access_token: 'fixture.jwt.not-a-real-token' };
+const REVIEWER = { user: { id: 'fixture-reviewer', email: 'reviewer@example.invalid' }, access_token: 'reviewer.fixture.token' };
 const flush = async () => { await new Promise(done => setImmediate(done)); await new Promise(done => setTimeout(done, 2)); };
 const plain = value => JSON.parse(JSON.stringify(value));
 function deferred() { let resolve, reject; const promise = new Promise((yes, no) => { resolve = yes; reject = no; }); return { promise, resolve, reject }; }
@@ -41,7 +43,8 @@ function fixture(options = {}) {
     if (table === 'organizations') return { data: { name: 'Synthetic organization' } };
     throw new Error('Unexpected fixture query.');
   };
-  const session = () => options.session === undefined ? null : options.session;
+  const session = () => calls.create[0]?.[2]?.auth?.storageKey && options.recoverySession !== undefined
+    ? options.recoverySession : options.session ?? null;
   const client = {
     async rpc(name) {
       calls.rpc.push(name);
@@ -64,7 +67,9 @@ function fixture(options = {}) {
     },
   };
   const location = { origin: 'https://synthetic-erp.example.invalid', pathname: '/', search: options.search ?? '', hash: options.hash ?? '', reload() { calls.reload++; } };
+  const storage = options.storage ?? new Map();
   const window = { __NEXERP_CONFIG__: options.config ?? { url: 'https://synthetic-supabase.example.invalid', publishableKey: 'sb_publishable_fixture_only_12345678' },
+    crypto: { randomUUID }, sessionStorage: { getItem: key => storage.get(key) ?? null, setItem: (key, value) => storage.set(key, value) },
     supabase: { createClient(...args) { calls.create.push(args); return client; } } };
   const sandbox = { document, window, location, history: { replaceState(...args) { calls.history.push(args); } },
     URL, URLSearchParams, atob, AbortSignal, setTimeout, clearTimeout, confirm: () => true,
@@ -72,7 +77,7 @@ function fixture(options = {}) {
     fetch: async (...args) => { calls.fetch.push(args); return options.fetch ? options.fetch(...args) : new Response(JSON.stringify({ ok: true }), { headers: { 'Content-Type': 'application/json' } }); },
   };
   runInNewContext(source, sandbox);
-  return { window, document, calls, options, client, node: selector => document.querySelector(selector),
+  return { window, document, calls, options, client, storage, node: selector => document.querySelector(selector),
     emitAuth: (event, data = SESSION) => authCallback?.(event, data) };
 }
 
@@ -259,11 +264,14 @@ test('reset/update network failures recover their form without printing provider
   assert.ok(!f.node('#setup-error').textContent.includes('private-'));
 });
 
-test('recovery event cancels a pending ordinary authorization before any app is shown', async () => {
+test('a recovery event in a normal tab cancels pending authorization and cannot update the shared session', async () => {
   const wait = deferred(), f = fixture({ session: SESSION, profileResult: wait.promise });
   await flush(); f.emitAuth('PASSWORD_RECOVERY');
   wait.resolve({ data: { organization_id: 'fixture-org', status: 'active' } }); await flush();
-  assert.equal(f.node('#setup-password-form').hidden, false);
+  assert.equal(f.node('#setup-password-form').hidden, true);
+  await f.node('#setup-password-form').emit('submit');
+  assert.equal(f.calls.update.length, 0);
+  assert.equal(f.calls.signOut.length, 0);
   assert.equal(f.window.nexerpAuth, undefined);
   assert.equal(f.document.body.children.length, 0);
   assert.equal(f.document.body.className, 'auth-pending');
@@ -285,6 +293,58 @@ test('expired recovery link shows login and a bounded error without loading app'
   assert.equal(f.node('#login-form').hidden, false);
   assert.ok(f.node('#auth-error').textContent.includes('хүчингүй'));
   assert.equal(f.document.body.children.length, 0);
+});
+
+test('an expired dashboard recovery callback without a reset marker cannot load an existing Admin', async () => {
+  const f = fixture({ session: SESSION, recoverySession: null,
+    hash: '#error=access_denied&error_code=otp_expired&error_description=expired' });
+  await flush();
+  assert.match(f.calls.create[0][2].auth.storageKey, /^momoerp-recovery-/u);
+  assert.ok(f.node('#auth-error').textContent.includes('хугацаа дууссан'));
+  assert.equal(f.calls.history[0][2], '/');
+  assert.equal(f.calls.queries.length, 0);
+  assert.equal(f.calls.signOut.length, 0);
+  assert.equal(f.window.nexerpAuth, undefined);
+});
+
+test('an explicit reset URL with no callback session cannot change the shared user password', async () => {
+  const f = fixture({ session: SESSION, recoverySession: null, search: '?reset=1' });
+  await flush();
+  await f.node('#setup-password-form').emit('submit');
+  assert.equal(f.calls.update.length, 0);
+  assert.equal(f.calls.queries.length, 0);
+  assert.equal(f.node('#setup-password-form').hidden, true);
+});
+
+test('a valid recovery event keeps the reviewer isolated through reload and password confirmation', async () => {
+  const f = fixture({ session: SESSION, recoverySession: REVIEWER, roleName: 'Meta App Reviewer',
+    hash: '#access_token=fixture&refresh_token=fixture&type=recovery' });
+  f.emitAuth('PASSWORD_RECOVERY', REVIEWER);
+  await flush();
+  assert.equal(f.node('#setup-password-form').hidden, false);
+  assert.equal(f.calls.queries.length, 0);
+  const storageKey = f.calls.create[0][2].auth.storageKey;
+  const resumed = fixture({ session: SESSION, recoverySession: REVIEWER, roleName: 'Meta App Reviewer', storage: f.storage });
+  await flush();
+  assert.equal(resumed.calls.create[0][2].auth.storageKey, storageKey);
+  assert.equal(resumed.node('#setup-password-form').hidden, false);
+  resumed.options.recoverySession = SESSION;
+  await resumed.node('#setup-password-form').emit('submit');
+  assert.equal(resumed.calls.update.length, 0);
+  resumed.options.recoverySession = REVIEWER;
+  await resumed.node('#setup-password-form').emit('submit');
+  assert.equal(resumed.calls.update.length, 1);
+  assert.equal(resumed.window.nexerpAuth.profile.id, REVIEWER.user.id);
+  assert.equal(resumed.window.nexerpAuth.employeeAccess, false);
+
+  const reopened = fixture({ session: SESSION, recoverySession: REVIEWER, roleName: 'Meta App Reviewer', storage: f.storage });
+  await flush();
+  assert.equal(reopened.window.nexerpAuth.profile.id, REVIEWER.user.id);
+  assert.equal(reopened.node('#setup-password-form').hidden, true);
+  const admin = fixture({ session: SESSION });
+  await flush();
+  assert.equal(admin.window.nexerpAuth.profile.id, SESSION.user.id);
+  assert.equal(admin.calls.create[0][2].auth.storageKey, undefined);
 });
 
 test('SIGNED_OUT clears authorization and reloads private app state', async () => {
