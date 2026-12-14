@@ -1,0 +1,73 @@
+{
+  "schemaVersion": 1,
+  "scope": "CURRENT_PRODUCTION_FRONTEND_ONLY_NO_SCHEMA_RELEASE",
+  "expectedBaseline": "92f2b97ed2aa9d1aaf67b3cedd5b4a34b03ee30d",
+  "origin": "https://erp.momoshop.mn",
+  "projectRef": "lxjkkqypiwnnrjmnpick",
+  "productionWrites": 0,
+  "databaseTouched": false,
+  "databaseBackup": false,
+  "authBackup": false,
+  "productionExecution": false,
+  "providerRequests": 0,
+  "paidRequests": 0,
+  "startedAt": "2026-12-14T06:47:00.798Z",
+  "runId": "2b43326b-e785-4b9f-8f94-652aa6b4c9b5",
+  "networkRequests": 28,
+  "filesWritten": 28,
+  "checks": [
+    {
+      "name": "fixed_git_baseline_inventory_read",
+      "status": "PASS",
+      "publicFiles": 28,
+      "runtimeGenerated": true,
+      "legacyExportsExcluded": true
+    },
+    {
+      "name": "fresh_public_files_match_baseline_and_reviewed_runtime",
+      "status": "PASS",
+      "publicFiles": 28
+    },
+    {
+      "name": "new_snapshot_manifest_written_without_overwrite",
+      "status": "PASS",
+      "publicFiles": 28,
+      "manifestSha256": "2a2dbff801d5c2e24ded44696d6a4819e5278f7e313247f0d89bc297730fa52f"
+    },
+    {
+      "name": "isolated_restore_exact_hashes_and_public_runtime_verified",
+      "status": "PASS",
+      "publicFiles": 28
+    },
+    {
+      "name": "isolated_restored_public_files_http_smoke",
+      "status": "PASS",
+      "publicFiles": 28,
+      "privatePathsDenied": true
+    }
+  ],
+  "status": "PASS",
+  "runtime": {
+    "projectRef": "lxjkkqypiwnnrjmnpick",
+    "uiMode": "ai-social",
+    "phase9Messaging": true,
+    "fieldsReviewed": true
+  },
+  "snapshotDirectory": "C:\\Users\\begii\\OneDrive\\Documents\\ChatGPT\\Чат шүүх чат бот үүсгэх\\artifacts\\erp-agent-deploy\\frontend-backup\\2b43326b-e785-4b9f-8f94-652aa6b4c9b5",
+  "manifestSha256": "2a2dbff801d5c2e24ded44696d6a4819e5278f7e313247f0d89bc297730fa52f",
+  "runtimeSha256": "c2b011a966232e3a944a42c58726e3dd45e8f2a8b8eee3660e222b74c8460f41",
+  "localHttp": {
+    "status": "PASS",
+    "publicFilesVerified": 28,
+    "privatePathsDenied": true,
+    "bind": "127.0.0.1",
+    "productionExecution": false
+  },
+  "backupGate": "PASS_FRONTEND_ONLY",
+  "limitations": [
+    "No database schema/config changes are covered or authorized by this frontend-only gate.",
+    "This verifies an exact public frontend backup and local static restore, not production Auth/business acceptance or a production rollback.",
+    "Release-specific RBAC and browser acceptance must pass separately; any backend/data rollout requires its own fresh backup/restore gate."
+  ],
+  "finishedAt": "2026-12-14T06:47:10.100Z"
+}

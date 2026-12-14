@@ -1,0 +1,112 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import { once } from 'node:events';
+import { readFile } from 'node:fs/promises';
+import { resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+const enabled = process.env.MOMO_AGENT_UI_BROWSER === 'true';
+const pageA = '11111111-1111-4111-8111-111111111111';
+const pageB = '22222222-2222-4222-8222-222222222222';
+const sourceA = '33333333-3333-4333-8333-333333333333';
+const fixture = `<!doctype html><html lang="mn"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/agent.css"></head><body><main class="view active" id="view-ai-agent"></main><script>
+const copy = value => JSON.parse(JSON.stringify(value));
+const A=${JSON.stringify(pageA)}, B=${JSON.stringify(pageB)};
+window.agentFixture={calls:[],delays:{},db:{[A]:{settings:{version:2,name:'Тест агент A',instructions:'Хадгалсан анхны заавар',enabled:true,messengerEnabled:true,commentsEnabled:true},sources:[{id:${JSON.stringify(sourceA)},version:1,kind:'product',title:'Тест аяга A',text:'Үнэ 12000₮.',url:'',enabled:true,updatedAt:Date.now()}],capabilities:{aiConfigured:true,facebookConfigured:true,model:'mock-local-model',suggestionOnly:true}},[B]:{settings:{version:1,name:'Тест агент B',instructions:'Тусдаа Page B',enabled:false,messengerEnabled:true,commentsEnabled:true},sources:[{id:'44444444-4444-4444-8444-444444444444',version:1,kind:'product',title:'Тест цүнх B',text:'Үнэ 24000₮.',url:'',enabled:true,updatedAt:Date.now()}],capabilities:{aiConfigured:false,facebookConfigured:false,model:'mock-local-model',suggestionOnly:true}}}};
+const canWrite = !new URLSearchParams(location.search).has('readonly');
+window.nexerpAuth={profile:{id:'55555555-5555-4555-8555-555555555555',organizationId:'66666666-6666-4666-8666-666666666666'},can:code=>code==='ai_assistant.use'||(code==='ai_suggestions.create'&&canWrite)};
+window.MomoAgentService=class {
+ constructor(auth){this.auth=auth;}
+ async pages(){agentFixture.calls.push({method:'pages'});return[{id:A,name:'Тест Page A',external_page_id:'12345'},{id:B,name:'Тест Page B',external_page_id:'67890'}];}
+ async load(id){agentFixture.calls.push({method:'load',id});const snapshot=copy(agentFixture.db[id]);await new Promise(done=>setTimeout(done,agentFixture.delays[id]||0));return snapshot;}
+ async saveSettings(id,body){agentFixture.calls.push({method:'saveSettings',id,body:copy(body)});const state=agentFixture.db[id];if(body.expectedVersion!==state.settings.version)throw new Error('Тохиргоо шинэчлэгдсэн. Дахин ачаална уу.');state.settings={...state.settings,...body,version:state.settings.version+1};return copy(state);}
+ async saveSource(id,body){agentFixture.calls.push({method:'saveSource',id,body:copy(body)});const state=agentFixture.db[id];if(body.id){const old=state.sources.find(row=>row.id===body.id);if(!old||body.expectedVersion!==old.version)throw new Error('Эх сурвалж шинэчлэгдсэн.');Object.assign(old,body,{version:old.version+1});}else state.sources.push({...body,id:crypto.randomUUID(),version:1,updatedAt:Date.now()});return copy(state);}
+ async archiveSource(id,sourceId,version){agentFixture.calls.push({method:'archiveSource',id,sourceId,version});const state=agentFixture.db[id];state.sources=state.sources.filter(row=>row.id!==sourceId);return copy(state);}
+ async importSource(id,body){agentFixture.calls.push({method:'importSource',id,body:copy(body)});return copy(agentFixture.db[id]);}
+ async preview(id,body){agentFixture.calls.push({method:'preview',id,body:copy(body)});return{text:'Тест аяга 12000₮. <b>Энэ бол текст.</b>',source:'mock-local',model:'mock-local-model',matchedSources:[{id:${JSON.stringify(sourceA)},title:'Тест аяга A'}],needsReview:false};}
+};
+</script><script defer src="/agent-ui.js"></script></body></html>`;
+
+test('Agent UI isolates Page switches, preserves original versions, and respects view-only permissions', { skip: !enabled }, async t => {
+  const modulePath = process.env.MOMO_PLAYWRIGHT_MODULE;
+  const { chromium } = modulePath ? await import(pathToFileURL(resolve(modulePath, 'index.mjs')).href) : await import('playwright-core');
+  const root = resolve(import.meta.dirname, '..');
+  const files = { '/agent-ui.js': await readFile(resolve(root, 'dist/agent-ui.js')), '/agent.css': await readFile(resolve(root, 'dist/agent.css')) };
+  const server = http.createServer((request, response) => {
+    const path = new URL(request.url, 'http://localhost').pathname;
+    if (path === '/') { response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }); response.end(fixture); }
+    else if (files[path]) { response.writeHead(200, { 'Content-Type': path.endsWith('.js') ? 'text/javascript' : 'text/css' }); response.end(files[path]); }
+    else { response.writeHead(404); response.end(); }
+  });
+  server.listen(0, '127.0.0.1'); await once(server, 'listening');
+  const origin = `http://127.0.0.1:${server.address().port}`;
+  const browser = await chromium.launch({ headless: true, executablePath: process.env.BROWSER_EXECUTABLE_PATH || 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe' });
+  t.after(async () => { await browser.close(); await new Promise(done => server.close(done)); });
+  const context = await browser.newContext();
+  const outbound = [];
+  await context.route('**/*', route => { if (new URL(route.request().url()).origin === origin) return route.continue(); outbound.push(route.request().url()); return route.abort(); });
+  const page = await context.newPage(); const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.goto(origin); await page.waitForFunction(() => document.querySelector('#agent-name')?.value === 'Тест агент A' && !document.querySelector('#agent-name').disabled);
+
+  await t.test('knowledge and generated replies render as text without interpreting markup', async () => {
+    await page.evaluate(id => { const row=agentFixture.db[id].sources[0];row.title='<img src=x onerror="window.agentXss=true">';row.text='Үнэ 12000₮. <script>Энэ нь текст'; }, pageA);
+    await page.locator('#agent-reload').click();
+    await page.waitForFunction(() => document.querySelector('#agent-source-list')?.textContent.includes('<img src=x'));
+    assert.equal(await page.locator('#agent-source-list img').count(), 0);
+    assert.equal(await page.evaluate(() => window.agentXss === true), false);
+    await page.locator('#agent-preview-message').fill('Аяга хэд вэ?'); await page.locator('#agent-preview-submit').click();
+    await page.locator('#agent-preview-result').waitFor({ state: 'visible' });
+    assert.match(await page.locator('#agent-preview-text').textContent(), /<b>Энэ бол текст\.<\/b>/u);
+    assert.equal(await page.locator('#agent-preview-result b').count(), 0);
+    await page.locator('#agent-preview-message').fill('Өөр асуулт');
+    assert.equal(await page.locator('#agent-preview-result').isVisible(), false);
+  });
+
+  await t.test('unrelated source save cannot upgrade an unseen dirty settings version', async () => {
+    await page.locator('#agent-instructions').fill('Хадгалаагүй миний заавар');
+    await page.evaluate(id => { agentFixture.db[id].settings.version=3;agentFixture.db[id].settings.instructions='Өөр ажилтны шинэ заавар'; }, pageA);
+    await page.locator('#agent-source-title').fill('Тест шинэ бараа'); await page.locator('#agent-source-text').fill('Үнэ 19000₮.');
+    await page.locator('#agent-source-save').click(); await page.waitForFunction(() => document.querySelector('#agent-feedback')?.textContent.includes('Мэдээлэл хадгалагдлаа'));
+    assert.equal(await page.locator('#agent-instructions').inputValue(), 'Хадгалаагүй миний заавар');
+    await page.locator('#agent-settings-save').click();
+    await page.waitForFunction(() => document.querySelector('#agent-error')?.textContent.includes('Тохиргоо шинэчлэгдсэн'));
+    const result = await page.evaluate(id => ({ settings:agentFixture.db[id].settings,call:agentFixture.calls.filter(value=>value.method==='saveSettings').at(-1) }), pageA);
+    assert.equal(result.call.body.expectedVersion, 2);
+    assert.equal(result.settings.instructions, 'Өөр ажилтны шинэ заавар');
+    assert.equal(await page.locator('#agent-instructions').inputValue(), 'Хадгалаагүй миний заавар');
+    page.once('dialog', dialog => dialog.accept()); await page.locator('#agent-reload').click();
+    await page.waitForFunction(() => document.querySelector('#agent-instructions')?.value === 'Өөр ажилтны шинэ заавар');
+  });
+
+  await t.test('slow previous Page response cannot replace the current Page data', async () => {
+    await page.evaluate(id => { agentFixture.delays[id]=220; }, pageB);
+    await page.locator('#agent-page').selectOption(pageB);
+    await page.locator('#agent-page').selectOption(pageA);
+    await page.waitForFunction(() => document.querySelector('#agent-name')?.value === 'Тест агент A' && !document.querySelector('#agent-name').disabled);
+    await page.waitForTimeout(300);
+    assert.equal(await page.locator('#agent-name').inputValue(), 'Тест агент A');
+    assert.ok(!(await page.locator('#agent-source-list').textContent()).includes('Тест цүнх B'));
+  });
+
+  await t.test('390px layout stays within viewport', async () => {
+    await page.setViewportSize({ width:390, height:844 });
+    const sizes=await page.evaluate(()=>({width:innerWidth,scroll:document.documentElement.scrollWidth}));
+    assert.ok(sizes.scroll <= sizes.width, JSON.stringify(sizes));
+  });
+
+  await t.test('view-only grants disable writes, import and preview and show no archive controls', async () => {
+    const readonly = await context.newPage(); await readonly.goto(origin+'/?readonly');
+    await readonly.waitForFunction(() => document.querySelector('#agent-name')?.value === 'Тест агент A');
+    for (const id of ['agent-settings-save','agent-source-save','agent-import-submit','agent-preview-submit']) assert.equal(await readonly.locator('#'+id).isDisabled(), true);
+    assert.equal(await readonly.locator('[aria-label$="мэдээллийг архивлах"]').count(), 0);
+    assert.equal(await readonly.evaluate(() => agentFixture.calls.some(call => !['pages','load'].includes(call.method))), false);
+    await readonly.close();
+  });
+  await t.test('authorization removal clears private Agent data on focus', async () => {
+    await page.evaluate(() => { delete window.nexerpAuth; window.dispatchEvent(new Event('focus')); });
+    assert.equal(await page.locator('#view-ai-agent').textContent(), '');
+  });
+  assert.deepEqual(errors, []); assert.deepEqual(outbound, []);
+});
