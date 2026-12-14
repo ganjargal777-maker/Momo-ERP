@@ -21,7 +21,7 @@
       if(result?.data===undefined||result?.data===null)throw friendly({code:'invalid_response'});
       return result.data;
     }
-    async context(){const value=await this.rpc('report_context',{});if(!value||!Array.isArray(value.departments)||!Array.isArray(value.assignments)||!Array.isArray(value.employees))throw friendly({code:'invalid_response'});return value;}
+    async context(){const value=await this.rpc('report_context',{});if(!value||!Array.isArray(value.departments)||!Array.isArray(value.assignments)||!Array.isArray(value.employees))throw friendly({code:'invalid_response'});this.contextValue=value;return value;}
     async rollover(kind){if(!Object.hasOwn(global.MomoReportModel.kinds,kind))throw new Error('Тайлангийн давтамж буруу.');return this.rpc('report_rollover',{period_kind:kind});}
     async list({kind='weekly',departmentId='',archived=false,page=0,pageSize=30}={}) {
       this.ensure();if(!Object.hasOwn(global.MomoReportModel.kinds,kind)||!Number.isSafeInteger(page)||page<0||!Number.isSafeInteger(pageSize)||pageSize<1||pageSize>100)throw new Error('Тайлангийн шүүлт буруу.');
@@ -72,7 +72,7 @@
       return this.rpc('report_save',{payload});
     }
     async setAccess(input={}) {
-      this.ensure('reports.manage');const user_id=uuid(input.user_id),expected=input.expected;
+      this.ensure();if(!this.can('reports.manage')&&this.contextValue?.capabilities?.can_delegate!==true)throw friendly({code:'42501'});const user_id=uuid(input.user_id),expected=input.expected;
       if(user_id===this.actorId)throw friendly({code:'42501'});
       const selected=global.MomoReportModel.access(input.access??input),baseline=global.MomoReportModel.access(expected);
       let result;try{result=await this.rpc('report_set_department_access',{payload:{user_id,access:selected,expected:baseline}});}catch(error){if(error.code==='40001')throw Object.assign(new Error('Энэ ажилтны тайлангийн эрх өөр хэрэглэгчээр өөрчлөгдсөн байна. Одоогийн эрхийг уншаад сонголтоо дахин шалгана уу.'),{code:'40001'});throw error;}

@@ -72,13 +72,27 @@ test('report saving succeeds without AI requests and keeps prior AI as versioned
   assert.match(f.root.innerHTML,/AI дүгнэлтийг дараа нэмнэ. Тоон тайлан хэвийн ажиллаж байна./u);assert.ok(!f.root.innerHTML.includes('SYNTHETIC previous AI summary'));assert.ok(!f.root.innerHTML.includes('data-report-analysis'));
 });
 
-test('legacy role grants do not initialize scoped report UI, while staff never see owner access controls',async()=>{
+test('legacy role grants do not initialize scoped reports and staff or unconfigured managers cannot grant access',async()=>{
   const raw=fixture({permissions:['reports.view','reports.edit','reports.manage']});raw.ready();await flush();assert.equal(raw.writes(),0);assert.deepEqual(raw.calls,[]);
   const staff=fixture({permissions:['periodic_reports.view'],actor:EMPLOYEE});staff.ready();await flush();assert.ok(!staff.html().includes('id="report-management"'));assert.ok(!staff.html().includes('data-report-access-save'));assert.equal(staff.queries.length,1);
+  const unconfigured=fixture({permissions:['periodic_reports.view'],actor:EMPLOYEE,contextReply:value=>({data:{...value,employees:[],capabilities:{can_delegate:false},delegation:{level:2,global:false}}})});unconfigured.ready();await flush();
+  assert.match(unconfigured.html(),/Тохиргоо → Эрх олгох хүрээ/u);assert.ok(!unconfigured.html().includes('data-report-access-save'));assert.ok(!unconfigured.html().includes('data-report-access-type'));
+  unconfigured.change(SECOND,'marketing','view');unconfigured.click({reportAccessSave:SECOND});await flush();assert.equal(unconfigured.calls.some(call=>call.name==='report_set_department_access'),false);
 });
 test('owner access matrix opens directly, escapes staff names, and keeps owner controls static',async()=>{
-  const f=fixture();f.ready();await flush();const html=f.html();assert.match(html,/Тайлангийн эрх/u);assert.ok(!html.includes('<details'));assert.ok(!html.includes('<img'));assert.match(html,/&lt;img/u);assert.match(html,/Эзэмшигч · бүрэн эрхтэй/u);assert.ok(!html.includes(`data-user="${OWNER}"`));assert.ok(!html.includes('report-assignment-form'));assert.ok(!html.includes('data-report-create-preset'));
+  const f=fixture();f.ready();await flush();const html=f.html();assert.match(html,/Тайлангийн эрх/u);assert.ok(!html.includes('<details'));assert.ok(!html.includes('<img'));assert.match(html,/&lt;img/u);assert.match(html,/Таны эрх · өөрчлөх боломжгүй/u);assert.ok(!html.includes(`data-user="${OWNER}"`));assert.ok(!html.includes('report-assignment-form'));assert.ok(!html.includes('data-report-create-preset'));
   assert.equal(f.state().access.get(EMPLOYEE).draft.management,'view');assert.equal(f.state().access.get(EMPLOYEE).draft.marketing,'none');
+});
+test('configured manager grants only a returned subordinate within a department view ceiling',async()=>{
+  const f=fixture({permissions:['periodic_reports.view'],actor:SECOND,contextReply:value=>({data:{...value,
+    assignments:[{department_id:MARKETING,user_id:SECOND,can_edit:false}],
+    employees:[{id:EMPLOYEE,first_name:'SYNTHETIC team member',status:'active',report_access_ceiling:levels({marketing:'view'})}],
+    capabilities:{can_view:true,can_edit:false,can_manage:false,can_delegate:true},delegation:{level:2,global:false}}})});
+  f.ready();await flush();const html=f.html();assert.match(html,/Хариуцсан алба \/ багийн хүрээ/u);assert.ok(html.includes(`data-report-access-user="${EMPLOYEE}"`));assert.ok(!html.includes(`data-report-access-user="${OWNER}"`));assert.ok(!html.includes(`data-report-access-user="${SECOND}"`));assert.equal(f.state().access.size,1);
+  const select=type=>html.match(new RegExp(`<select[^>]+id="report-access-${EMPLOYEE}-${type}"[^>]*>[\\s\\S]*?<\\/select>`))?.[0];
+  assert.ok(select('marketing'));assert.ok(!select('marketing').includes(' disabled'));assert.ok(select('marketing').includes('value="view"'));assert.ok(!select('marketing').includes('value="edit"'));assert.match(select('finance'),/ disabled/u);assert.ok(!select('finance').includes('value="view"'));
+  f.change(EMPLOYEE,'marketing','edit');f.change(EMPLOYEE,'finance','view');f.change(OWNER,'marketing','view');assert.deepEqual(plain(f.state().access.get(EMPLOYEE).draft),levels());
+  f.change(EMPLOYEE,'marketing','view');f.click({reportAccessSave:EMPLOYEE});await flush();const request=f.calls.find(call=>call.name==='report_set_department_access');assert.deepEqual(request.parameters.payload,{user_id:EMPLOYEE,access:levels({marketing:'view'}),expected:levels()});assert.match(f.html(),/Хадгалагдсан/u);assert.equal(f.auth.can('periodic_reports.manage'),false);assert.equal(f.calls.some(call=>call.name==='report_save'),false);
 });
 test('access save leaves a dirty report editor and its DOM intact, including edits during a pending save',async()=>{
   const pending=defer(),f=fixture({accessReply:()=>pending.promise});f.ready();await flush();f.reportInput('SYNTHETIC unsaved report');const writes=f.writes(),editor=f.state().editor;
