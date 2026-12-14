@@ -1,0 +1,67 @@
+{
+  "schemaVersion": 1,
+  "status": "PASS",
+  "checkedAtUtc": "2026-12-14T11:33:43.139Z",
+  "projectRef": "lxjkkqypiwnnrjmnpick",
+  "scope": "Only core Admin override of legacy sole-Director assignment guard",
+  "productionMigration": {
+    "name": "admin_director_assignment_override",
+    "sha256": "54e593db8408d343c60c5d1765848131c981387e708cbdc4c4d76f8613f2f643",
+    "version": "20261214113057"
+  },
+  "functionMd5": {
+    "before": "c847b1c405fc972dcc60ed5192eda973",
+    "after": "60e8be5e93a62d4d888bddc18add5284",
+    "originalCaptured": "c847b1c405fc972dcc60ed5192eda973",
+    "expectedAfter": "60e8be5e93a62d4d888bddc18add5284"
+  },
+  "retention": {
+    "rolesBefore": 8,
+    "rolesAfter": 8,
+    "assignmentsBefore": 14,
+    "assignmentsAfter": 14,
+    "roleFingerprintUnchanged": true,
+    "assignmentFingerprintUnchanged": true,
+    "protectedFunctionFingerprintsUnchanged": true,
+    "productionEmployeeRolesChanged": false
+  },
+  "authorization": {
+    "actualAdminOverrideApplies": true,
+    "targetRemainsDirector": true,
+    "lastAdminRemovalDeniedInFocusedIntegration": true,
+    "baseline": {
+      "rls": true,
+      "anon_access": false,
+      "service_access": false,
+      "authenticated_access": false
+    }
+  },
+  "browser": {
+    "url": "https://erp.momoshop.mn/#settings",
+    "mode": "Read-only authenticated Admin; reloaded production page",
+    "selectedTargetRole": "Захирал",
+    "enabledTargetRoles": [
+      "Admin",
+      "Ажилтан",
+      "Албаны ахлах",
+      "Захирал",
+      "Менежер",
+      "Оператор",
+      "Санхүүгийн ажилтан"
+    ],
+    "productionRoleSelectionSubmitted": false
+  },
+  "focusedIntegration": {
+    "pass": 6,
+    "fail": 0,
+    "skipped": 0,
+    "scope": "Isolated synthetic PostgreSQL: failure reproduced before patch; primary/secondary Admin assignments persist on fresh reads; modal path; denied scope/self/expired session/last Admin; exact rollback"
+  },
+  "productionEmployeeAssignmentTest": {
+    "status": "SKIPPED",
+    "reason": "No replacement role was requested for a real employee; no production staff assignment was changed. Persistence was tested in isolated PostgreSQL against the same function path."
+  },
+  "otherSystemsTouched": false,
+  "frontendChanged": false,
+  "rollback": "supabase/rollback/20261214112506_admin_director_assignment_override.sql"
+}
