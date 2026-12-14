@@ -14,8 +14,19 @@
   const shell = document.querySelector('.app-shell');
   const config = window.__NEXERP_CONFIG__ || {};
   const urlParams = new URLSearchParams(location.search);
+  const fragmentParams = new URLSearchParams(location.hash.slice(1));
+  const callbackParams = [urlParams, fragmentParams];
+  const callbackError = callbackParams.some(params => params.has('error') &&
+    (params.has('error_code') || params.has('error_description')));
+  const recoveryLink = urlParams.get('reset') === '1' ||
+    callbackParams.some(params => params.get('type') === 'recovery');
+  const newCallback = callbackError || callbackParams.some(params =>
+    params.has('access_token') || params.has('refresh_token') || params.has('code'));
+  const recoveryTabStorageKey = 'momoerp.recovery-tab';
+  const invalidRecovery = 'Нууц үг сэргээх холбоос хүчингүй эсвэл хугацаа дууссан байна. Шинэ холбоос авна уу.';
   let setupRequested = urlParams.get('setup') === '1';
-  let recoveryRequested = urlParams.get('reset') === '1' || new URLSearchParams(location.hash.slice(1)).get('type') === 'recovery';
+  let recoveryRequested = recoveryLink;
+  let recoveryTab, recoveryUserId;
   let appLoaded = false, reloadRequested = false, generation = 0, currentUserId = null;
   let signInPending = false, resetPending = false, setupPending = false;
 
@@ -54,6 +65,25 @@
       ? 'Шинэ нууц үгээ оруулж хадгална уу.'
       : 'Өөрийн байнгын нууц үгийг үүсгэнэ үү.';
   };
+  const saveRecoveryState = pending => {
+    if (!recoveryTab) return;
+    recoveryTab.pending = pending;
+    window.sessionStorage.setItem(recoveryTabStorageKey, JSON.stringify(recoveryTab));
+  };
+  const rejectRecovery = () => {
+    recoveryRequested = false; recoveryUserId = null;
+    saveRecoveryState(false);
+    history.replaceState({}, document.title, '/');
+    forgetAuthorization({ reload: false });
+    showError(invalidRecovery);
+  };
+  const acceptRecovery = session => {
+    if (!recoveryTab || !session?.user?.id) { rejectRecovery(); return; }
+    recoveryRequested = true; recoveryUserId = session.user.id;
+    generation++; delete window.nexerpAuth;
+    saveRecoveryState(true);
+    showPasswordSetup(true);
+  };
   const loadApp = () => {
     if (appLoaded) return;
     appLoaded = true;
@@ -78,20 +108,45 @@
     form.querySelector('button[type="submit"]').disabled = true; showLogin(); return;
   }
 
+  let storedRecovery;
+  try { storedRecovery = JSON.parse(window.sessionStorage?.getItem(recoveryTabStorageKey) || 'null'); }
+  catch { /* Ordinary login stays available if tab storage cannot be read. */ }
+
   let client;
   try {
+    if (/^momoerp-recovery-[a-f\d-]{36}$/u.test(storedRecovery?.key || '') && typeof storedRecovery.pending === 'boolean') {
+      recoveryTab = storedRecovery;
+    }
+    if (recoveryLink || callbackError) {
+      // A recovery callback must never load or replace the normal ERP session.
+      if (!recoveryTab?.pending || newCallback) {
+        recoveryTab = { key: `momoerp-recovery-${window.crypto.randomUUID()}`, pending: true };
+        saveRecoveryState(true);
+      }
+    }
+    recoveryRequested = recoveryLink || recoveryTab?.pending === true;
+    const auth = { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true };
+    // A unique storage key also isolates the SDK's cross-tab auth broadcasts.
+    if (recoveryTab) Object.assign(auth, { storage: window.sessionStorage, storageKey: recoveryTab.key });
     client = window.supabase.createClient(config.url, config.publishableKey, {
-      auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
+      auth
     });
   } catch {
     showError('Supabase холболтын тохиргоо буруу байна. Администраторт хандана уу.');
     form.querySelector('button[type="submit"]').disabled = true; showLogin(); return;
   }
+  if (callbackError) {
+    const invalidInvite = setupRequested && !recoveryLink;
+    setupRequested = false;
+    rejectRecovery();
+    if (invalidInvite) showError('Урилгын холбоос хүчингүй эсвэл хугацаа дууссан байна.');
+  }
 
   const authorize = async (session) => {
     if (reloadRequested) return;
     if (!session?.user?.id) { forgetAuthorization(); return; }
-    if (recoveryRequested || setupRequested) { showPasswordSetup(recoveryRequested); return; }
+    if (recoveryRequested) return;
+    if (setupRequested) { showPasswordSetup(false); return; }
     if (currentUserId && currentUserId !== session.user.id && appLoaded) { forgetAuthorization(); return; }
     const attempt = ++generation;
     const current = () => !reloadRequested && generation === attempt && !recoveryRequested && !setupRequested;
@@ -288,15 +343,23 @@
 
   setupForm.addEventListener('submit', async event => {
     event.preventDefault(); if (setupPending) return;
+    if (!setupRequested && !recoveryRequested) return;
     setupError.hidden = true; const values = new FormData(setupForm);
     const password = values.get('password');
     if (typeof password !== 'string' || password.length < 8) return showError('Нууц үг 8-аас доошгүй тэмдэгт байна.', setupError);
     if (password !== values.get('confirmPassword')) return showError('Нууц үгүүд хоорондоо таарахгүй байна.', setupError);
     setupPending = true; setBusy(true, setupForm, 'Нууц үг хадгалах');
     try {
+      if (recoveryRequested) {
+        const { data, error: sessionError } = await client.auth.getSession();
+        if (sessionError || !recoveryUserId || data?.session?.user?.id !== recoveryUserId) {
+          showError(invalidRecovery, setupError); return;
+        }
+      }
       const { error: updateError } = await client.auth.updateUser({ password });
       if (updateError) return showError('Нууц үг хадгалж чадсангүй. Холбоосын хугацаа болон нууц үгийн шаардлагыг шалгана уу.', setupError);
-      setupRequested = false; recoveryRequested = false;
+      saveRecoveryState(false);
+      setupRequested = false; recoveryRequested = false; recoveryUserId = null;
       history.replaceState({}, document.title, '/');
       const { data, error: sessionError } = await client.auth.getSession();
       if (!sessionError && data?.session) await authorize(data.session); else forgetAuthorization();
@@ -313,8 +376,10 @@
   });
   client.auth.onAuthStateChange((event, session) => {
     if (event === 'PASSWORD_RECOVERY' && session) {
-      generation++; recoveryRequested = true; delete window.nexerpAuth; showPasswordSetup(true);
-    } else if (event === 'SIGNED_OUT') forgetAuthorization();
+      acceptRecovery(session);
+    } else if (event === 'SIGNED_OUT') {
+      if (recoveryRequested) rejectRecovery(); else forgetAuthorization();
+    }
     else if (session && (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED')) {
       // The callback stays synchronous; do not await Supabase calls in it.
       const eventGeneration = generation;
@@ -324,13 +389,15 @@
   const bootstrapGeneration = generation;
   client.auth.getSession().then(({ data, error: sessionError }) => {
     if (bootstrapGeneration !== generation) return;
-    if (setupRequested || recoveryRequested) {
-      if (!sessionError && data?.session) showPasswordSetup(recoveryRequested);
+    if (callbackError) return;
+    if (recoveryRequested) {
+      if (!sessionError && data?.session) acceptRecovery(data.session);
+      else rejectRecovery();
+    } else if (setupRequested) {
+      if (!sessionError && data?.session) showPasswordSetup(false);
       else {
         showLogin();
-        showError(recoveryRequested
-          ? 'Нууц үг сэргээх холбоос хүчингүй эсвэл хугацаа дууссан байна.'
-          : 'Урилгын холбоос хүчингүй эсвэл хугацаа дууссан байна.');
+        showError('Урилгын холбоос хүчингүй эсвэл хугацаа дууссан байна.');
       }
     } else if (!sessionError && data?.session) authorize(data.session); else showLogin();
   }).catch(() => {
