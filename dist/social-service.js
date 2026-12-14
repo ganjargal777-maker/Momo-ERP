@@ -13,14 +13,15 @@
       this.organizationId = auth.profile.organizationId;
       this.userId = auth.profile.id;
       this.phase9OperationIds = new Map();
+      this.phase9StaffPages = new Set();
     }
 
     async invokeSocial(body) {
       const config = window.__NEXERP_CONFIG__;
-      if ((config?.uiMode === 'ai-social' || config?.phase9Messaging === true) && body?.action === 'send') {
+      if (config?.phase9Messaging === true) return this.invokePhase9(body);
+      if (config?.uiMode === 'ai-social' && body?.action === 'send') {
         throw Object.assign(new Error('Бодит илгээлт идэвхгүй байна.'), { code: 'send_disabled', status: 503, outcomeUnknown: false });
       }
-      if (config?.phase9Messaging === true) return this.invokePhase9(body);
       // Use the authenticated SDK directly: the older auth helper flattens
       // structured upstream failures into "[object Object]".
       const { data, error } = await this.client.functions.invoke('social-integration', { body });
@@ -64,20 +65,25 @@
       const channel = body.resource || 'messenger';
       let operation, args = {}, unwrap = null;
       switch (body.action) {
-        case 'capabilities': operation = 'status'; break;
+        case 'capabilities': this.phase9StaffPages.delete(body.pageId); operation = 'status'; break;
         case 'list': operation = 'list'; args = { ...(body.filters || {}), channel }; break;
         case 'detail': operation = 'conversation'; args = { conversationId: body.id }; unwrap = 'conversation'; break;
         case 'history': operation = 'messages'; args = { ...(body.filters || {}), conversationId: body.id }; break;
         case 'reply': operation = 'reply'; args = { replyId: body.id }; unwrap = 'reply'; break;
         case 'settings': operation = 'settings'; break;
         case 'suggest': operation = 'suggest'; args = { conversationId: body.id, ...(body.basisId ? { basisId: body.basisId } : {}) }; unwrap = 'reply'; break;
+        case 'draft': operation = 'draft'; args = { conversationId: body.id, text: body.text }; unwrap = 'reply'; break;
         case 'edit': operation = 'edit'; args = { replyId: body.reply?.id, expectedVersion: body.reply?.version, text: body.reply?.text }; unwrap = 'reply'; break;
         case 'approve': operation = 'approve'; args = { replyId: body.reply?.id, expectedVersion: body.reply?.version }; unwrap = 'reply'; break;
         case 'update': operation = 'update_context'; args = { ...body.patch, conversationId: body.id }; unwrap = 'conversation'; break;
-        case 'send': throw Object.assign(new Error('Бодит илгээлт идэвхгүй байна.'), { code: 'send_disabled', status: 503, outcomeUnknown: false });
+        case 'send':
+          if (origin !== 'https://lxjkkqypiwnnrjmnpick.supabase.co' || !this.phase9StaffPages.has(body.pageId) || channel !== 'messenger' || !/^ui-[a-f\d-]{36}$/i.test(body.idempotencyKey || '')) {
+            throw Object.assign(new Error('Энэ Page дээр Messenger илгээлт идэвхгүй байна.'), { code: 'send_disabled', status: 503, outcomeUnknown: false });
+          }
+          operation = 'queue_send'; args = { operationId: body.idempotencyKey, replyId: body.reply?.id, expectedVersion: body.reply?.version }; unwrap = 'job'; break;
         default: throw Object.assign(new Error('Энэ үйлдэл Phase9-д зөвшөөрөгдөөгүй.'), { code: 'unsupported_action', status: 400 });
       }
-      if (['suggest', 'edit', 'approve', 'update_context'].includes(operation)) {
+      if (['suggest', 'draft', 'edit', 'approve', 'update_context'].includes(operation)) {
         const key = JSON.stringify([body.pageId, operation, args, body.idempotencyKey || null]);
         if (!this.phase9OperationIds.has(key)) {
           if (this.phase9OperationIds.size >= 512) this.phase9OperationIds.delete(this.phase9OperationIds.keys().next().value);
@@ -104,8 +110,12 @@
       let data = unwrap ? envelope.data?.[unwrap] : envelope.data;
       if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('Phase9 response бүтэц буруу байна.');
       const sandbox = origin === 'https://mmvmvweitrhlgqtjadaz.supabase.co';
-      if (body.action === 'capabilities') data = { ...data, sending: false, commentSending: false, reviewOnly: true, sandbox };
-      return { ok: true, data, meta: { ...envelope.meta, mode: envelope.meta?.mode || data.mode || (sandbox ? 'sandbox' : 'review'),
+      if (body.action === 'capabilities') {
+        const sending=!sandbox&&data.staffSend===true;
+        if(sending)this.phase9StaffPages.add(body.pageId);
+        data={...data,sending,commentSending:false,reviewOnly:!sending,sandbox};
+      }
+      return { ok: true, data, meta: { ...envelope.meta, mode: envelope.meta?.mode || data.mode || (sandbox ? 'sandbox' : this.phase9StaffPages.has(body.pageId) ? 'live' : 'review'),
         pageId: body.pageId, externalPageId: envelope.binding.pageId, requestId: envelope.requestId,
         ...(typeof data.simulationOnly === 'boolean' ? { simulationOnly: data.simulationOnly } : {}) } };
     }
@@ -248,24 +258,26 @@
     constructor({ invoke, storage, storageKey = 'momo-social-send-v1', randomUUID = () => crypto.randomUUID() }) {
       if (typeof invoke !== 'function') throw new Error('Social transport шаардлагатай.');
       this.invoke = invoke; this.storage = storage; this.storageKey = storageKey; this.randomUUID = randomUUID;
-      this.pageId = null; this.resource = 'messenger'; this.generation = 0; this.inFlight = new Map();
+      this.pageId = null; this.resource = 'messenger'; this.generation = 0; this.inFlight = new Map(); this.staffSend = false;
     }
 
     selectPage(pageId, resource = 'messenger') {
       if (pageId !== null && !uuid.test(pageId)) throw new Error('ERP Page UUID сонгоно уу.');
       if (!['messenger', 'comment'].includes(resource)) throw new Error('Харилцааны төрөл буруу.');
-      this.pageId = pageId; this.resource = resource; this.generation++;
+      this.pageId = pageId; this.resource = resource; this.generation++; this.staffSend = false;
     }
 
     async request(action, payload = {}) {
       if (!this.pageId) throw Object.assign(new Error('Эхлээд Page сонгоно уу.'), { code: 'page_required' });
       const generation = this.generation;
+      if(action==='capabilities')this.staffSend=false;
       try {
         const result = await this.invoke({ ...payload, action, pageId: this.pageId, resource: this.resource });
         if (generation !== this.generation) throw selectionError();
         if (result?.meta?.pageId && result.meta.pageId !== this.pageId) {
           throw Object.assign(new Error('Хариуны Page сонголт таарахгүй.'), { code: 'page_mapping_mismatch' });
         }
+        if(action==='capabilities')this.staffSend=result?.data?.staffSend===true;
         return result;
       } catch (error) {
         if (generation !== this.generation) throw selectionError();
@@ -274,7 +286,9 @@
     }
 
     sendReply(reply) {
-      if(window.__NEXERP_CONFIG__?.uiMode==='ai-social'||window.__NEXERP_CONFIG__?.phase9Messaging===true)return Promise.reject(Object.assign(new Error('Энэ хувилбарт илгээлт идэвхгүй.'),{code:'send_disabled'}));
+      const config=window.__NEXERP_CONFIG__;
+      if((config?.phase9Messaging===true&&(!this.staffSend||this.resource!=='messenger'))||(config?.uiMode==='ai-social'&&config.phase9Messaging!==true))
+        return Promise.reject(Object.assign(new Error('Энэ хувилбарт илгээлт идэвхгүй.'),{code:'send_disabled'}));
       if (!this.pageId) return Promise.reject(Object.assign(new Error('Эхлээд Page сонгоно уу.'), { code: 'page_required' }));
       if (!reply || typeof reply.id !== 'string' || !Number.isSafeInteger(reply.version) || reply.version < 1) {
         return Promise.reject(new Error('Баталсан хариуны ID/хувилбар шаардлагатай.'));

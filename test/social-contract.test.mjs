@@ -305,6 +305,24 @@ test('Phase9 adapter is explicit and review-only while absent/false keep legacy 
     }
   }
 });
+test('Production Phase9 supports manual drafts and queues approved Messenger replies only on the enabled Page',async()=>{
+  const fixture=phase9Fixture({origin:PRODUCTION_ORIGIN,respond:(_name,{body})=>({error:null,data:{ok:true,
+    binding:{erpPageId:body.pageId,pageId:'390502957490832'},
+    data:body.operation==='status'?{staffSend:body.pageId===PAGE_A}:body.operation==='draft'
+      ?{reply:{id:PRODUCT,version:1,state:'draft'}}:{job:{id:PRODUCT,version:2,state:'queued'}}}})});
+  const send={action:'send',resource:'messenger',pageId:PAGE_A,reply:{id:PRODUCT,version:2},idempotencyKey:'ui-12345678-1234-1234-9234-123456789012'};
+  await assert.rejects(fixture.service.invokeSocial(send),{code:'send_disabled'});
+  await fixture.service.invokeSocial({pageId:PAGE_A,action:'draft',id:PAGE_B,text:'Manual response'});
+  assert.equal(fixture.calls[0].body.operation,'draft');
+  const status=await fixture.service.invokeSocial({pageId:PAGE_A,action:'capabilities'});
+  assert.equal(status.data.sending,true);
+  const result=await fixture.service.invokeSocial(send);
+  assert.equal(result.data.state,'queued');
+  assert.equal(fixture.calls.at(-1).body.operation,'queue_send');
+  assert.equal(fixture.calls.at(-1).body.args.operationId,send.idempotencyKey);
+  await assert.rejects(fixture.service.invokeSocial({...send,pageId:PAGE_B}),{code:'send_disabled'});
+  await assert.rejects(fixture.service.invokeSocial({...send,resource:'comment'}),{code:'send_disabled'});
+});
 
 test('Phase9 list/history/detail map the existing Inbox contract and keep caller JWT transport Page-scoped', async () => {
   const fixture = phase9Fixture();

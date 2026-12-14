@@ -196,14 +196,19 @@
     document.querySelector('#customer').innerHTML='<h3>'+esc(context.participant?.name||context.author?.name||context.participant?.id||context.id)+'</h3><p>Page: '+esc(page?.name)+'</p><p>Төрөл: '+esc(selectedResource)+'</p><p>ERP баг: '+esc(state.teams.find(t=>t.id===assignment?.team_id)?.name||'-')+'</p><p>ERP ажилтан: '+esc(profileName(assignment?.assignee_id))+'</p>';
     thread.innerHTML='<div class="thread-messages"></div><button id="history-more" class="btn secondary" '+(context.historyTruncated?'':'hidden')+'>Өмнөх history ачаалах</button><div class="reply-editor"><p>'+(isMock?'MOCK — зохиомол fixture; бодит илгээлт биш.':'Ажилтан хянаж баталсны дараа илгээнэ.')+'</p><select id="agent"><option value="">Page багийн ажилтан сонгох</option>'+targets.map(target=>'<option value="'+esc(target.key)+'">'+esc(target.team.name)+' · '+esc(target.agent.name)+' · '+target.agent.load+'</option>').join('')+'</select><button id="smart-assign" class="btn secondary">Smart хуваарилалт үүсгэх</button><button id="assign" class="btn secondary">ERP оноох/шилжүүлэх</button><small>'+(assignment?'Сонгосон Page-ийн баг/ажилтан; эрхийг сервер дахин шалгана.':'Гар оноолтын өмнө Smart хуваарилалт үүсгэнэ. Smart сонгосон ажилтныг шилжүүлэхэд тусдаа эрх шаардлагатай.')+'</small><button id="claim" class="btn secondary">ERP харилцааг авах</button><button id="resolve" class="btn secondary">ERP хуваарилалт шийдвэрлэх</button><button id="close-context" class="btn secondary">Ботын харилцааг хаах</button><textarea maxlength="2000" placeholder="Хариултын draft"></textarea><div><button id="suggest" class="btn secondary">Хариуны санал</button><button id="approve" class="btn secondary">Засварыг хадгалж батлах</button><button id="knowledge" class="btn secondary">Knowledge-д хадгалах</button><button id="send" class="btn primary">'+(isMock?'Mock queue турших':'Илгээх')+'</button><button id="reply-refresh" class="btn secondary">Илгээлтийн төлөв шалгах</button></div><small id="rstate"></small></div>';
     const textarea=thread.querySelector('textarea'),status=thread.querySelector('#rstate');
+    const phase9=window.__NEXERP_CONFIG__?.phase9Messaging===true&&!isMock;
     textarea.value=draft?.text||'';
     function renderMessages(){thread.querySelector('.thread-messages').innerHTML=selectedResource==='comment'?'<div class="thread-message">'+esc(context.text)+'</div>':[...messages.values()].sort((a,b)=>(a.seq||0)-(b.seq||0)).map(message=>'<div class="thread-message"><small>'+esc(message.direction)+' · '+esc(message.delivery||'')+'</small><p>'+esc(message.text)+'</p></div>').join('');}
     function controls(){
       const dirty=Boolean(draft&&textarea.value!==draft.text),editable=draft&&['draft','approved'].includes(draft.state);
       textarea.disabled=busy||awaitingCheck||Boolean(draft&&!editable);
       thread.querySelector('#suggest').disabled=busy||awaitingCheck||!auth.can('social_inbox.reply_draft');
-      thread.querySelector('#approve').disabled=busy||awaitingCheck||!auth.can('social_inbox.reply_draft')||!editable||(!dirty&&draft.state==='approved');
-      thread.querySelector('#send').disabled=window.__NEXERP_CONFIG__?.uiMode==='ai-social'||window.__NEXERP_CONFIG__?.phase9Messaging===true||busy||awaitingCheck||!auth.can('social_inbox.reply_send')||draft?.state!=='approved'||dirty||(!isMock&&(!inboxCapabilities?.sending||(selectedResource==='comment'&&!inboxCapabilities?.commentSending)))||context.paused||context.deleted||context.status==='done'||(selectedResource==='messenger'&&context.replyAllowed===false);
+      const canCreateManual=phase9&&!draft&&Boolean(textarea.value.trim());
+      thread.querySelector('#approve').disabled=busy||awaitingCheck||!auth.can('social_inbox.reply_draft')||(!editable&&!canCreateManual)||(!dirty&&draft?.state==='approved');
+      const modeBlocksSend=window.__NEXERP_CONFIG__?.phase9Messaging===true
+        ? !phase9||inboxCapabilities?.staffSend!==true||selectedResource!=='messenger'
+        : window.__NEXERP_CONFIG__?.uiMode==='ai-social';
+      thread.querySelector('#send').disabled=modeBlocksSend||busy||awaitingCheck||!auth.can('social_inbox.reply_send')||draft?.state!=='approved'||dirty||(!isMock&&(!inboxCapabilities?.sending||(selectedResource==='comment'&&!inboxCapabilities?.commentSending)))||context.paused||context.deleted||context.status==='done'||(selectedResource==='messenger'&&context.replyAllowed===false);
       thread.querySelector('#knowledge').disabled=busy||!auth.can('ai_suggestions.create')||!draft||!['approved','sent'].includes(draft.state)||dirty;
       thread.querySelector('#reply-refresh').disabled=busy||!draft?.id;
       const target=targets.find(item=>item.key===thread.querySelector('#agent').value);
@@ -218,7 +223,21 @@
     async function poll(){if(!draft)return;await inbox.pollReply(draft.id,{onUpdate:(reply)=>{if(!current())return;draft=reply;textarea.value=reply.text||textarea.value;awaitingCheck=false;controls();}});}
     textarea.oninput=controls;
     thread.querySelector('#suggest').onclick=()=>run(async()=>{const response=await inbox.request('suggest',{id:context.id});if(!current())return;draft=response.data;textarea.value=draft.text;});
-    thread.querySelector('#approve').onclick=()=>run(async()=>{if(!draft)return;if(textarea.value!==draft.text){const edited=await inbox.request('edit',{reply:{id:draft.id,version:draft.version,text:textarea.value}});if(!current())return;draft=edited.data;}const approved=await inbox.request('approve',{reply:{id:draft.id,version:draft.version}});if(current())draft=approved.data;});
+    thread.querySelector('#approve').onclick=()=>run(async()=>{
+      const text=textarea.value.trim();
+      if(!draft){
+        if(!phase9||!text)return;
+        const created=await inbox.request('draft',{id:context.id,text});
+        if(!current())return;
+        draft=created.data;textarea.value=draft.text;
+      }else if(textarea.value!==draft.text){
+        const edited=await inbox.request('edit',{reply:{id:draft.id,version:draft.version,text:textarea.value}});
+        if(!current())return;
+        draft=edited.data;textarea.value=draft.text;
+      }
+      const approved=await inbox.request('approve',{reply:{id:draft.id,version:draft.version}});
+      if(current())draft=approved.data;
+    });
     thread.querySelector('#send').onclick=()=>run(async()=>{if(!draft)return;try{const response=await inbox.sendReply(draft);if(!current())return;draft={...draft,state:response.data.state,version:response.data.version};await poll();}catch(error){if(current())awaitingCheck=true;throw error;}});
     thread.querySelector('#reply-refresh').onclick=()=>run(poll);
     thread.querySelector('#knowledge').onclick=()=>run(async()=>{await service.addKnowledge({pageId:selectedPageId,title:'Шалгасан хариу · '+context.id,answer:draft.text,sourceReplyId:draft.id});});
