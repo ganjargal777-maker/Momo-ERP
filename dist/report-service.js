@@ -22,6 +22,20 @@
       return result.data;
     }
     async context(){const value=await this.rpc('report_context',{});if(!value||!Array.isArray(value.departments)||!Array.isArray(value.assignments)||!Array.isArray(value.employees))throw friendly({code:'invalid_response'});this.contextValue=value;return value;}
+    async previousWeek(row){
+      this.ensure();const range=global.MomoReportWeeklyComparison?.preceding(row);if(!range)return null;
+      const department_id=uuid(row.department_id);const {data,error}=await this.client.from('periodic_reports').select('*').eq('organization_id',this.organizationId).eq('department_id',department_id).eq('period_type','weekly').eq('period_start',range.from).eq('period_end',range.to).order('id',{ascending:true}).range(0,1);
+      this.ensure();if(error)throw friendly(error);if(!Array.isArray(data)||data.length>1)throw friendly({code:'invalid_response'});const saved=data[0];if(!saved)return null;
+      if(saved.organization_id!==this.organizationId||saved.department_id!==department_id||saved.period_type!=='weekly'||saved.period_start!==range.from||saved.period_end!==range.to)throw friendly({code:'invalid_response'});return saved;
+    }
+    async meetingData({from,to,kind='weekly'}={}){
+      this.ensure();const context=await this.context(),department=context.departments.find(d=>d.active!==false&&d.template_key==='management');if(!department)throw friendly({code:'42501'});
+      const M=global.MomoReportModel,W=global.MomoReportWeeklyComparison;M.date(from);M.date(to);const priorTo=new Date(M.date(from)-86400000).toISOString().slice(0,10),priorFrom=new Date(M.date(from)-7*86400000).toISOString().slice(0,10);
+      const [current,previous]=await Promise.allSettled([this.dataSummary({departmentId:department.id,from,to,kind}),kind==='weekly'?this.dataSummary({departmentId:department.id,from:priorFrom,to:priorTo,kind}):Promise.resolve(null)]);this.ensure();if(current.status!=='fulfilled')throw current.reason;
+      const management=current.value,old=previous.status==='fulfilled'?previous.value:null;if(previous.status==='rejected')management.warnings=[...(management.warnings??[]),'Өмнөх долоо хоногийн эх тайланг уншиж чадсангүй; дутуу харьцуулалтын утга — хэвээр.'];
+      const types=['marketing','online_sales','retail','finance','purchasing'],departments=types.map(type=>{const component=management.components.find(c=>c.department?.template_key===type),past=old?.components?.find(c=>c.department?.template_key===type),rows=component?.rows??[];const combined=W?.rows?.([...(past?.rows??[]),...rows])??rows;const byId=new Map(combined.map(r=>[r.id,r]));const comparedRows=rows.map(r=>byId.get(r.id)||r);return{type,title:M.types[type],rows:comparedRows,automatic:component?.product_order?{product_order:component.product_order}:null,summary:global.MomoReportStatisticsModel?.summarize(comparedRows,{from,to})??null};});
+      return{from,to,kind,management,departments};
+    }
     async rollover(kind){if(!Object.hasOwn(global.MomoReportModel.kinds,kind))throw new Error('Тайлангийн давтамж буруу.');return this.rpc('report_rollover',{period_kind:kind});}
     async list({kind='weekly',departmentId='',archived=false,page=0,pageSize=30}={}) {
       this.ensure();if(!Object.hasOwn(global.MomoReportModel.kinds,kind)||!Number.isSafeInteger(page)||page<0||!Number.isSafeInteger(pageSize)||pageSize<1||pageSize>100)throw new Error('Тайлангийн шүүлт буруу.');

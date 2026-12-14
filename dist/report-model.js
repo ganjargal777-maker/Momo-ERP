@@ -11,7 +11,7 @@
     online_sales: ['Цахим борлуулалтын алба', [['leads','Нийт дугаар','тоо'],['orders','Нийт захиалга','тоо'],['delivered','Хүргэгдсэн захиалга','тоо'],['cancelled','Цуцалсан захиалга','тоо'],['missed_calls','Алдсан дуудлага','тоо'],['conversion','Дугаараас захиалга болсон хувь','%'],['delivery_rate','Амжилттай хүргэлтийн хувь','%'],['website_revenue','Сайтын орлого','₮']]],
     retail: ['Шууд борлуулалтын алба', [['revenue','Борлуулалтын орлого','₮'],['transactions','Худалдан авалтын тоо','тоо'],['items_sold','Борлуулсан бараа','тоо'],['basket_average','Сагсны дундаж','₮'],['target_progress','Зорилтын биелэлт','%']]],
     finance: ['Санхүүгийн алба', [['revenue','Нийт орлого','₮'],['delivery_revenue','Хүргэлтийн орлого','₮'],['retail_revenue','Дэлгүүрийн орлого','₮'],['cost','Барааны өртөг','₮'],['expenses','Нийт зардал','₮'],['net_result','Орлого − өртөг − зардал','₮'],['purchases','Бараа захиалгын төлбөр','₮'],['planned_expenses','Дараагийн үеийн зардлын төлөвлөгөө','₮'],['payables','Өглөг','₮']]],
-    purchasing: ['Бүтээгдэхүүн болон захиалга', [['stock_quantity','Агуулахын үлдэгдэл','тоо'],['stock_value','Үлдэгдлийн өртөг','₮'],['items_sold','Борлуулсан бараа','тоо'],['received','Ирсэн бараа','тоо'],['ordered','Захиалсан бараа','тоо'],['stock_days','Нөөц хүрэлцэх хоног','хоног']]]
+    purchasing: ['Бүтээгдэхүүн болон захиалга', [['stock_quantity','Агуулахын үлдэгдэл','тоо'],['stock_value','Бүртгэсэн нөөцийн өртөг','₮'],['items_sold','Борлуулсан бараа','тоо'],['received','Ирсэн бараа','тоо'],['ordered','Захиалсан бараа','тоо'],['stock_days','Нөөц хүрэлцэх хоног','хоног']]]
   };
   const text = (value, limit = 1000) => String(value ?? '').trim().slice(0, limit);
   function departmentsFor(context,type,{actorId,manage=false}={}) {
@@ -131,7 +131,7 @@
     if(result.metrics.some(row=>!row.label)) throw new Error('Үзүүлэлт бүрд нэр оруулна уу.');
     if(result.actions.some(row=>!row.title)) throw new Error('Төлөвлөсөн ажил бүрд нэр оруулна уу.');
     if(result.exchange_rate!==null && (result.exchange_rate<=0||result.exchange_rate>1e6)) throw new Error('Валютын ханш 0-ээс их, 1 саяас ихгүй байна.');
-    if(new TextEncoder().encode(JSON.stringify(result)).length>190000) throw new Error('Тайлангийн мэдээлэл хэт их байна. Тайлбар эсвэл мөрийн тоогоо багасгана уу.');
+    if(new TextEncoder().encode(JSON.stringify(result)).length>(result.product_order?2097152:190000)) throw new Error('Тайлангийн мэдээлэл хэт их байна. Тайлбар эсвэл мөрийн тоогоо багасгана уу.');
     return {...row,...expected,title:row.title.trim(),data:result};
   }
   const format = (value, unit = '') => { if(value===null||value===undefined||value===''||typeof value==='string'&&!value.trim())return '—';const parsed=typeof value==='number'||typeof value==='string'?Number(value):NaN;return !Number.isFinite(parsed) ? '—' : `${new Intl.NumberFormat('mn-MN',{maximumFractionDigits:2}).format(parsed)}${unit ? ` ${unit}` : ''}`; };

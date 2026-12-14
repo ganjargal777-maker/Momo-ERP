@@ -1,0 +1,50 @@
+{
+  "status": "PASS",
+  "checkedAtUtc": "2026-12-14T11:26:45.553Z",
+  "scope": "one isolated synthetic PostgreSQL17 import/weekly workflow",
+  "migrationSha256": "aa47f33e832a681cf8ff5d368984c8c2ece524587eb77dee93ac42425d6a5617",
+  "rollbackSha256": "481650e2a114b71ac6b5881988c58832fe9581299a455a63482843f0953f69f1",
+  "checks": [
+    {
+      "name": "transactional migration and installation preserve reports assignments grants and exact existing ACLs",
+      "status": "PASS"
+    },
+    {
+      "name": "weekly rollover archives prior input creates blank editable draft and preserves previous week RLS source",
+      "status": "PASS"
+    },
+    {
+      "name": "2000 SKU stock costs and 931 sales/purchase rows save only into scoped draft under 2 MiB",
+      "status": "PASS"
+    },
+    {
+      "name": "edit denial row and byte limits invalid costs and meeting action source stay guarded",
+      "status": "PASS"
+    },
+    {
+      "name": "code rollback restores exact predecessor definitions and retains imported data archive new assignments and audit",
+      "status": "PASS"
+    }
+  ],
+  "rollback": {
+    "exactPredecessorDefinitionsAndAclsRestored": true,
+    "newAssignmentsPreserved": true,
+    "savedReportsPreserved": true,
+    "auditPreserved": true,
+    "reapplyPreservesRows": true
+  },
+  "importRows": {
+    "inventory": 2000,
+    "purchases": 931,
+    "sales": 931
+  },
+  "limits": {
+    "rowsPerManualTable": 2000,
+    "reportDataBytes": 2097152
+  },
+  "globalErpBusinessWrites": 0,
+  "productionWrites": 0,
+  "providerRequests": 0,
+  "rawDataPrinted": false,
+  "ownedFixtureCleaned": true
+}

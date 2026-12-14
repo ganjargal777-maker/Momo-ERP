@@ -1,0 +1,137 @@
+{
+  "schemaVersion": 1,
+  "status": "PASS",
+  "projectRef": "lxjkkqypiwnnrjmnpick",
+  "scope": "reused-physical-backup-and-one-focused-report-import-workflow",
+  "checkedAtUtc": "2026-12-14T11:28:32.048Z",
+  "productionWrites": 0,
+  "providerRequests": 0,
+  "newBackupCapture": false,
+  "fullAuthRestoreRepeated": false,
+  "fullSuiteRepeated": false,
+  "rawRowsPrinted": false,
+  "credentialsPrinted": false,
+  "checks": [
+    {
+      "name": "reviewed-deployed-product-order-source-and-prior-rollback-proof",
+      "status": "PASS"
+    },
+    {
+      "name": "reused-104-table-consistent-backup-physical-hashes-owner-ACL-and-prior-restore-proof",
+      "status": "PASS"
+    },
+    {
+      "name": "focused-2000-row-import-RLS-byte-cap-weekly-archive-source-and-code-rollback",
+      "status": "PASS"
+    }
+  ],
+  "reviewedMigration": {
+    "file": "20261214112425_product_order_import_capacity.sql",
+    "sha256": "aa47f33e832a681cf8ff5d368984c8c2ece524587eb77dee93ac42425d6a5617",
+    "rollbackSha256": "481650e2a114b71ac6b5881988c58832fe9581299a455a63482843f0953f69f1"
+  },
+  "priorProductOrder": {
+    "evidence": "product-order-release-gate.json",
+    "databaseEvidence": "product-order-report-db.json",
+    "migration": {
+      "file": "supabase/migrations/20261214101602_product_order_reports.sql",
+      "reviewedSha256": "a4c42c977cfb77722a00e10d010b3c032b1a922397dbc37218f7fee402e0dd48",
+      "checkoutSha256": "a4c42c977cfb77722a00e10d010b3c032b1a922397dbc37218f7fee402e0dd48",
+      "normalizedLfSha256": "a4c42c977cfb77722a00e10d010b3c032b1a922397dbc37218f7fee402e0dd48",
+      "normalizedLineEndingsOnly": false
+    },
+    "rollback": {
+      "file": "supabase/rollback/20261214101602_product_order_reports.sql",
+      "reviewedSha256": "01f7bb870b75855802997700dbd685997ab5d7b5a8b8daeee2b9ce24bc6d1996",
+      "checkoutSha256": "01f7bb870b75855802997700dbd685997ab5d7b5a8b8daeee2b9ce24bc6d1996",
+      "normalizedLfSha256": "01f7bb870b75855802997700dbd685997ab5d7b5a8b8daeee2b9ce24bc6d1996",
+      "normalizedLineEndingsOnly": false
+    },
+    "baselineChecks": [
+      {
+        "name": "reused-consistent-backup-physical-hashes-and-owner-ACL",
+        "status": "PASS"
+      },
+      {
+        "name": "canonical-role-hierarchy-reviewed-source-and-real-data-proof",
+        "status": "PASS"
+      },
+      {
+        "name": "prior-deployed-report-hierarchy-source-and-rollback-proof",
+        "status": "PASS"
+      },
+      {
+        "name": "focused-product-order-authorization-data-validation-and-forward-safe-rollback",
+        "status": "PASS"
+      }
+    ],
+    "focusedRollbackPreviouslyVerified": true
+  },
+  "backup": {
+    "evidence": "role-admin-backup.json",
+    "captureAtUtc": "2026-12-14T08:19:57.094Z",
+    "archiveSha256": "de35b18c2151cfec8dfb967bfd5ff8d80b88375c1838e51a0d600d468ccbce7e",
+    "manifestSha256": "b24bf251fa267cee27fd6870737dec6c57cb91e039bcb7b62de25c2f0b39f3df",
+    "tables": 104,
+    "schemas": 9,
+    "filesVerified": 7,
+    "ownerOnlyAclVerified": true,
+    "physicalHashesVerified": true
+  },
+  "existingProof": {
+    "schemaGate": "role-admin-restore-gate.json",
+    "realDataProof": "role-admin-data-retention.json",
+    "canonicalTables": 104,
+    "originalRowsPreviouslyRetained": 1071
+  },
+  "focusedDatabaseProof": {
+    "evidence": "product-order-import-db.json",
+    "checks": [
+      {
+        "name": "transactional migration and installation preserve reports assignments grants and exact existing ACLs",
+        "status": "PASS"
+      },
+      {
+        "name": "weekly rollover archives prior input creates blank editable draft and preserves previous week RLS source",
+        "status": "PASS"
+      },
+      {
+        "name": "2000 SKU stock costs and 931 sales/purchase rows save only into scoped draft under 2 MiB",
+        "status": "PASS"
+      },
+      {
+        "name": "edit denial row and byte limits invalid costs and meeting action source stay guarded",
+        "status": "PASS"
+      },
+      {
+        "name": "code rollback restores exact predecessor definitions and retains imported data archive new assignments and audit",
+        "status": "PASS"
+      }
+    ],
+    "rollback": {
+      "exactPredecessorDefinitionsAndAclsRestored": true,
+      "newAssignmentsPreserved": true,
+      "savedReportsPreserved": true,
+      "auditPreserved": true,
+      "reapplyPreservesRows": true
+    },
+    "importRows": {
+      "inventory": 2000,
+      "purchases": 931,
+      "sales": 931
+    },
+    "limits": {
+      "rowsPerManualTable": 2000,
+      "reportDataBytes": 2097152
+    },
+    "globalErpBusinessWrites": 0,
+    "productionWrites": 0,
+    "ownedFixtureCleaned": true
+  },
+  "limitations": [
+    "The backup is point-in-time; later user edits are preserved and never replaced from this snapshot.",
+    "The new migration changes code/validator metadata only; production migration, fingerprints, ACLs and deployed assets are verified separately.",
+    "No fresh backup, complete Auth restore, broad test suite, provider request or production acceptance mutation was repeated."
+  ],
+  "finishedAtUtc": "2026-12-14T11:28:37.620Z"
+}

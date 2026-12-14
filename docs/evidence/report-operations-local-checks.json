@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "status": "PASS",
+  "checkedAtUtc": "2026-12-14T11:40:17.877Z",
+  "scope": "focused additions; archive, Save/CAS and plans reused",
+  "checks": [
+    {
+      "name": "XLSX preview, current draft Apply and full Save validation",
+      "command": "node --test test/report-excel-import.test.mjs",
+      "status": "PASS",
+      "tests": 1,
+      "scope": "real local Chromium, synthetic930/931rows, cachedformulas/dates/SKU, append/replace, duplicate/currency/ZIP/permissionguards, blanktemplate"
+    },
+    {
+      "name": "five-department reference-style meeting PPT",
+      "command": "node --test test/report-meeting-export.test.mjs",
+      "status": "PASS",
+      "tests": 1,
+      "scope": "real local Chromium, nativePPTZIP, all5sections, fonts/colors/layout, data/actions, auth/org/noexternal"
+    },
+    {
+      "name": "exact prior week comparison and fresh scoped meeting service",
+      "command": "node --test test/report-weekly-comparison.test.mjs test/report-operations-service.test.mjs",
+      "status": "PASS",
+      "tests": 2
+    },
+    {
+      "name": "report import, rollover, previous source, management actions and rollback",
+      "command": "node --test test/product-order-import-db.local.test.mjs",
+      "status": "PASS",
+      "tests": 6,
+      "evidence": "product-order-import-db.json"
+    },
+    {
+      "name": "verified backup and code rollback",
+      "status": "PASS",
+      "checks": 3,
+      "evidence": "report-operations-release-gate.json"
+    },
+    {
+      "name": "curated deployment build",
+      "status": "PASS",
+      "files": 41,
+      "evidence": "report-operations-build.json"
+    }
+  ],
+  "resolvedFailures": [
+    "Comparison test fixture omitted existing normalized empty action note; fixture corrected without changing behavior.",
+    "Import invalid fixture did not contain two valid duplicate rows; corrected fixture and focused check passed.",
+    "Chromium sandbox profile failed; authorized host launch passed the same isolated browser check."
+  ],
+  "skipped": [
+    "repeated full suite",
+    "fresh full backup/Auth restore",
+    "real Excel source records in fixtures",
+    "production synthetic users/data",
+    "AI/provider requests"
+  ],
+  "sourceMigration": "20261214112425_product_order_import_capacity.sql",
+  "migrationSha256": "aa47f33e832a681cf8ff5d368984c8c2ece524587eb77dee93ac42425d6a5617",
+  "rollbackSha256": "481650e2a114b71ac6b5881988c58832fe9581299a455a63482843f0953f69f1",
+  "productionWrites": 0,
+  "globalErpBusinessWrites": 0,
+  "providerRequests": 0
+}
