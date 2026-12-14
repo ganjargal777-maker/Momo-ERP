@@ -186,14 +186,17 @@
     if (!current()) return;
     // Scoped Settings access is a server proof separate from owner identity and
     // global users.manage. It never adds a database permission to the session.
-    let settingsAccess=settingsOwner,settingsGlobalAdmin=settingsOwner,settingsManagementLevel=settingsOwner?4:0;
+    let settingsAccess=settingsOwner,settingsGlobalAdmin=settingsOwner,settingsManagementLevel=settingsOwner?4:0,settingsCapabilities=null;
+    const settingsCodes={'settings.read':'can_view_settings','users.read':'can_view_users','users.invite':'can_invite','users.assign_role':'can_assign_roles','roles.create':'can_create_roles','roles.update':'can_edit_roles','roles.delete':'can_delete_roles','settings.system_manage':'can_manage_system'};
     try {
       const proof=await client.rpc('settings_access_context'),value=proof.data;
       if(!proof.error&&value&&value.actor_id===session.user.id&&value.organization_id===profile.organization_id&&
         ['can_manage','is_global_admin'].every(key=>typeof value[key]==='boolean')&&
         Number.isInteger(value.management_level)&&value.management_level>=0&&value.management_level<=4&&
-        (!value.is_global_admin||value.management_level>=3)&&value.can_manage===(value.management_level>0)){
-        settingsAccess=value.can_manage===true&&enabledAssignments.length>0;
+        (!value.is_global_admin||value.management_level>=3)&&
+        (typeof value.can_view_settings==='boolean'?Object.values(settingsCodes).every(key=>typeof value[key]==='boolean'):value.can_manage===(value.management_level>0))){
+        if(typeof value.can_view_settings==='boolean')settingsCapabilities=Object.fromEntries(Object.values(settingsCodes).map(key=>[key,value[key]]));
+        settingsAccess=(settingsCapabilities?value.can_view_settings:value.can_manage)===true&&enabledAssignments.length>0;
         settingsGlobalAdmin=settingsAccess&&value.is_global_admin===true;
         settingsManagementLevel=settingsAccess?value.management_level:0;
       }
@@ -225,7 +228,8 @@
       (assignment.roles?.role_permissions || []).map(permission => permission.permission_code)
     ))].filter(permission => typeof permission === 'string' && !permission.startsWith('periodic_reports.') &&
       ((!['users.manage','settings.manage'].includes(permission)||settingsGlobalAdmin) &&
-        (permission!=='reports.manage'||settingsOwner)));
+        (permission!=='reports.manage'||settingsOwner))&&(!Object.hasOwn(settingsCodes,permission)||settingsCapabilities&&settingsAccess&&settingsCapabilities[settingsCodes[permission]]));
+    if(settingsCapabilities&&settingsAccess)permissions.push(...Object.entries(settingsCodes).filter(([code,key])=>settingsCapabilities[key]&&!permissions.includes(code)).map(([code])=>code));
     permissions.push(...reportCapabilities);
     const employeeAccess = (!assignments.length || enabledAssignments.length > 0) &&
       !assignments.some(assignment => assignment.roles?.name === 'Meta App Reviewer');
@@ -236,6 +240,7 @@
       previousAuthorization.settingsAccess !== settingsAccess ||
       previousAuthorization.settingsGlobalAdmin !== settingsGlobalAdmin ||
       previousAuthorization.settingsManagementLevel !== settingsManagementLevel ||
+      JSON.stringify(previousAuthorization.settingsCapabilities??null)!==JSON.stringify(settingsCapabilities) ||
       previousAuthorization.employeeAccess !== employeeAccess ||
       [...previousAuthorization.permissions].sort().join('\n') !== [...permissions].sort().join('\n')
     )) { forgetAuthorization(); return; }
@@ -248,7 +253,7 @@
       employeeAccess,
       permissions,
       settingsOwner,
-      settingsAccess,settingsGlobalAdmin,settingsManagementLevel,
+      settingsAccess,settingsGlobalAdmin,settingsManagementLevel,settingsCapabilities,
       can: permission => permissions.includes(permission),
       refreshAuthorization: async () => {
         const { data, error: sessionError } = await client.auth.getSession();

@@ -428,3 +428,20 @@ test('authenticated function transport retains structured safe errors and does n
   assert.equal(f.calls.fetch[0][1].redirect, 'error');
   assert.equal(f.calls.fetch[0][1].headers.Authorization, `Bearer ${SESSION.access_token}`);
 });
+
+const granularSettingsProof=(extra={})=>settingsProof(0,{can_manage:false,can_view_settings:true,can_view_users:false,can_invite:false,can_assign_roles:false,can_create_roles:false,can_edit_roles:false,can_delete_roles:false,can_manage_system:false,...extra});
+test('Settings menu and each operation follow server capabilities independently',async()=>{
+ const codes={'settings.read':'can_view_settings','users.read':'can_view_users','users.invite':'can_invite','users.assign_role':'can_assign_roles','roles.create':'can_create_roles','roles.update':'can_edit_roles','roles.delete':'can_delete_roles','settings.system_manage':'can_manage_system'};
+ for(const [code,key]of Object.entries(codes)){
+  const f=fixture({session:SESSION,permissions:Object.keys(codes),settingsProof:async()=>({data:granularSettingsProof({[key]:true})})});await flush();
+  assert.equal(f.window.nexerpAuth.settingsAccess,true);assert.equal(f.window.nexerpAuth.can('settings.read'),true);
+  for(const [other,field]of Object.entries(codes))if(other!=='settings.read')assert.equal(f.window.nexerpAuth.can(other),field===key,other+' must be independent');
+  assert.equal(f.window.nexerpAuth.can('settings.manage'),false);assert.equal(f.window.nexerpAuth.can('users.manage'),false);
+ }
+ const raw=fixture({session:SESSION,permissions:['settings.read','users.invite'],settingsProof:async()=>({error:{code:'42501'}})});await flush();assert.equal(raw.window.nexerpAuth.can('settings.read'),false);assert.equal(raw.window.nexerpAuth.can('users.invite'),false);
+ const malformed=fixture({session:SESSION,permissions:['settings.read'],settingsProof:async()=>({data:granularSettingsProof({can_invite:'true'})})});await flush();assert.equal(malformed.window.nexerpAuth.settingsAccess,false);
+});
+test('revoking only one Settings action invalidates the loaded authorization identity',async()=>{
+ let editable=true;const f=fixture({session:SESSION,permissions:['settings.read','roles.update'],settingsProof:async()=>({data:granularSettingsProof({can_edit_roles:editable})})});await flush();
+ const previous=f.window.nexerpAuth;assert.equal(previous.can('roles.update'),true);editable=false;await previous.refreshAuthorization();assert.equal(f.window.nexerpAuth,undefined);assert.equal(f.calls.reload,1);
+});

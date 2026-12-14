@@ -1,0 +1,99 @@
+{
+  "schemaVersion": 1,
+  "status": "PASS",
+  "checkedAtUtc": "2026-12-14T12:23:32.280Z",
+  "projectRef": "lxjkkqypiwnnrjmnpick",
+  "scope": "Independent Settings menu/staff/role capabilities with protected core Admin and scoped hierarchy",
+  "migration": {
+    "name": "granular_settings_permissions",
+    "sha256": "180ea67d211278815157c6fcbfec3b40055e9a2b4d21aaac8b4048a703614d03",
+    "version": "20261214122216"
+  },
+  "retention": {
+    "rolesBefore": 8,
+    "rolesAfter": 8,
+    "assignmentsBefore": 14,
+    "assignmentsAfter": 14,
+    "roleRowsUnchanged": true,
+    "assignmentRowsUnchanged": true,
+    "originalGrantRowsUnchanged": true,
+    "originalGrantCount": 216,
+    "additiveCompatibilityGrants": 27,
+    "grantsAfter": 243,
+    "baselineFunctions": 13,
+    "protectedFunctionHashes": {
+      "momo_employee_private.guard_role_administration_state()": "55787409dfefe0b69265285733173ec3",
+      "momo_employee_private.assert_role_administration_state(uuid)": "ad3de468a253c31eaf31f9ce35818022",
+      "momo_employee_private.role_admin_base_settings_assign_role(uuid,uuid)": "60e8be5e93a62d4d888bddc18add5284"
+    }
+  },
+  "authorization": {
+    "actualAdminCapabilities": {
+      "users.read": true,
+      "roles.create": true,
+      "roles.delete": true,
+      "roles.update": true,
+      "users.invite": true,
+      "settings.read": true,
+      "users.assign_role": true,
+      "settings.system_manage": true
+    },
+    "privateTables": [
+      {
+        "rls": true,
+        "anon": false,
+        "name": "granular_settings_baselines",
+        "service": false,
+        "authenticated": false
+      },
+      {
+        "rls": true,
+        "anon": false,
+        "name": "granular_settings_seeded_grants",
+        "service": false,
+        "authenticated": false
+      },
+      {
+        "rls": true,
+        "anon": false,
+        "name": "granular_settings_catalog",
+        "service": false,
+        "authenticated": false
+      }
+    ],
+    "systemProfileApi": {
+      "anon": false,
+      "authenticated": true
+    },
+    "systemScope": "Organization display name only; no secrets/integrations/legacy owner powers"
+  },
+  "localTests": {
+    "postgres": {
+      "pass": 10,
+      "fail": 0,
+      "skipped": 0
+    },
+    "ui": {
+      "focusedSuitePass": 109,
+      "actionOnlyBrowserPass": 1,
+      "finalAffectedAuthPass": 2,
+      "fail": 0,
+      "skipped": 0
+    },
+    "build": "PASS with synthetic public configuration; legacy catalog not published",
+    "rollback": "PASS exact baseline restore, untouched grant restore and preservation of later role edits/assignments/audit"
+  },
+  "securityAdvisors": {
+    "newWarningOrErrorCategories": false,
+    "warningCountsUnchanged": true,
+    "newInformationalTables": 3,
+    "reason": "New private metadata tables have RLS enabled, no API privileges and intentionally no policies."
+  },
+  "productionEmployeeMutationAcceptance": {
+    "status": "SKIPPED",
+    "reason": "No real employee rights were reassigned for testing. Save/reopen/persistence and scoped operation acceptance used isolated synthetic PostgreSQL/browser fixtures."
+  },
+  "providerAndProductionSendChanges": false,
+  "autoReplyEnabled": false,
+  "uiDeploymentAndBrowserVerification": "Pending commit publication; root verifies next"
+}

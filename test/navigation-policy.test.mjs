@@ -74,3 +74,5 @@ test('paused core modules perform zero CRUD initialization even for an all-permi
   runInNewContext(readFileSync(new URL('../dist/core-ui.js',import.meta.url),'utf8'),{window,document});
   handler();assert.equal(constructed,0);assert.equal(hidden,true);
 });
+
+test('explicit Settings menu access does not imply a business module',()=>{const menu=create({mode:'ai-social',can:code=>code==='settings.read'});assert.equal(menu.allowed('settings'),true);for(const name of ['orders','finance','ai-inbox','reports'])assert.equal(menu.allowed(name),false);});
