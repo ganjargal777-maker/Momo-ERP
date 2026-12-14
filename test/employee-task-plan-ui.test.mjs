@@ -1,0 +1,30 @@
+// Synthetic browser only; network disabled and real records never touched.
+import test from'node:test';import assert from'node:assert/strict';import{readFile,access}from'node:fs/promises';import{pathToFileURL}from'node:url';
+const root=new URL('../',import.meta.url),ui=await readFile(new URL('dist/employee-social-ui.js',root),'utf8'),model=await readFile(new URL('dist/employee-social-model.js',root),'utf8'),css=await readFile(new URL('dist/employee-social.css',root),'utf8'),styles=await readFile(new URL('dist/styles.css',root),'utf8');
+let chromium;try{({chromium}=await import(process.env.MOMO_UI_PLAYWRIGHT_MODULE?pathToFileURL(process.env.MOMO_UI_PLAYWRIGHT_MODULE).href:'playwright-core'));}catch{}
+let executable=process.env.MOMO_UI_CHROMIUM_PATH;if(!executable)for(const path of['C:/Program Files/Google/Chrome/Application/chrome.exe','C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe']){try{await access(path);executable=path;break;}catch{}}
+test('existing task UI persists progress and truthfully shows weekly scoped summaries on desktop/mobile',{skip:!chromium||!executable?'Local Chromium required':false,timeout:60000},async()=>{
+ const browser=await chromium.launch({executablePath:executable,headless:true});try{
+ const context=await browser.newContext({viewport:{width:1440,height:1000}});await context.route('**/*',route=>route.abort());const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
+ await page.setContent('<!doctype html><html lang="mn"><head><meta charset="UTF-8"></head><body><main style="padding:20px"><section id="view-employee-social"></section></main></body></html>');await page.addStyleTag({content:styles+css});await page.addScriptTag({content:model});
+ await page.evaluate(()=>{
+  const id='11111111-1111-4111-8111-111111111111',taskId='22222222-2222-4222-8222-222222222222',org='33333333-3333-4333-8333-333333333333';
+  const fixture=window.__taskFixture={calls:[],task:{id:taskId,version:1,title:'SYNTHETIC <img src=x>',description:'No external side effects',assignee_id:id,created_by:id,subject_name:'SYNTHETIC Me',due_date:'2000-01-01',status:'in_progress',progress_percent:35},capabilities:['social.tasks.read','social.tasks.create','social.tasks.update']};
+  window.nexerpAuth={employeeAccess:true,profile:{id,organizationId:org,firstName:'SYNTHETIC'},client:{synthetic:true}};
+  window.MomoEmployeeSocialService=class{
+   async context(){return{actor:{id,role:'employee',name:'SYNTHETIC Me',department:'SYNTHETIC Sales'},capabilities:fixture.capabilities,scopes:Object.fromEntries(fixture.capabilities.map(c=>[c,'own'])),roles:[],members:[{id,name:'SYNTHETIC Me',department:'SYNTHETIC Sales',role:'employee'}],targets:{tasks:[{id,name:'SYNTHETIC Me',department:'SYNTHETIC Sales',role:'employee'}]},task_progress_supported:true,task_week_supported:true};}
+   async list(kind){return kind==='task'?[structuredClone(fixture.task)]:[];}
+   async save(kind,payload){const value=window.MomoEmployeeSocialModel.validate(kind,payload);fixture.calls.push({kind,payload:structuredClone(value)});Object.assign(fixture.task,value);fixture.task.version++;if(value.status==='done'){fixture.task.progress_percent=100;fixture.task.completed_at=new Date().toISOString();}return structuredClone(fixture.task);}
+   async taskWeek({week_start}){fixture.calls.push({op:'week',week_start});const range=window.MomoEmployeeSocialModel.taskWeekRange(week_start);const row={...fixture.task,assignee_label:'SYNTHETIC Me',department:'SYNTHETIC Sales',completed_at:fixture.task.completed_at??null};const empty={total:0,done:0,in_progress:0,overdue:0,average_progress:null,known_progress:0,completed_in_period:0,unknown_completion_date:0,truncated:false};return{...range,scope_label:'Өөрийн ажил',previous:[],current:[row],next:[],previous_summary:empty,next_summary:empty,summary:{total:1,done:row.status==='done'?1:0,in_progress:row.status==='in_progress'?1:0,overdue:row.status==='done'?0:1,average_progress:row.progress_percent,known_progress:1,completed_in_period:row.status==='done'?1:0,unknown_completion_date:0,truncated:false}};}
+  };
+ });
+ await page.addScriptTag({content:ui});await page.evaluate(()=>window.dispatchEvent(new Event('momo:core-ready')));await page.locator('.es-tabs [data-es-tab=tasks]').click();await page.waitForFunction(()=>document.querySelector('[data-es-status-kind=task]'));
+ assert.equal(await page.getByText('Хоцорсон',{exact:true}).count(),2);assert.equal(await page.locator('.es-task h4 img').count(),0);assert.equal(await page.locator('[data-es-task-week]').count(),1);
+ const update=page.locator('[data-es-status-kind=task]');await update.locator('[name=progress_percent]').fill('70');await update.locator('button[type=submit]').click();await page.waitForFunction(()=>window.__taskFixture.task.progress_percent===70&&document.querySelector('[data-es-status-kind=task] [name=version]')?.value==='2');
+ assert.equal((await page.evaluate(()=>window.__taskFixture.calls.filter(c=>c.kind==='task')))[0].payload.progress_percent,70);assert.equal(await page.locator('[data-es-status-kind=task] [name=progress_percent]').inputValue(),'70');
+ await page.locator('[data-es-status-kind=task] [name=status]').selectOption('done');assert.equal(await page.locator('[data-es-status-kind=task] [name=progress_percent]').inputValue(),'100');await page.locator('[data-es-status-kind=task] button[type=submit]').click();await page.waitForFunction(()=>document.querySelector('[data-es-status-kind=task] [name=version]')?.value==='3');assert.equal(await page.locator('.es-status-overdue').count(),0);assert.equal(await page.locator('.es-task progress').getAttribute('value'),'100');
+ await page.locator('[data-es-task-week] [name=week_start]').fill('2026-12-15');await page.locator('[data-es-task-week] button').click();await page.getByRole('alert').filter({hasText:'Даваа'}).waitFor();assert.equal(await page.locator('.es-task').count(),1);
+ await page.setViewportSize({width:390,height:844});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1));assert.deepEqual(errors,[]);
+ }finally{await browser.close();}
+});
+

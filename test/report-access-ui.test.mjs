@@ -4,8 +4,8 @@ import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 
 const ORG='10000000-0000-4000-8000-000000000001',OWNER='10000000-0000-4000-8000-000000000002',MANAGEMENT='10000000-0000-4000-8000-000000000003',MARKETING='10000000-0000-4000-8000-000000000004',EMPLOYEE='10000000-0000-4000-8000-000000000005',SECOND='10000000-0000-4000-8000-000000000006',REPORT='10000000-0000-4000-8000-000000000007';
-const DEPARTMENTS={management:MANAGEMENT,marketing:MARKETING,online_sales:'10000000-0000-4000-8000-000000000008',retail:'10000000-0000-4000-8000-000000000009',finance:'10000000-0000-4000-8000-00000000000a'};
-const levels=value=>({management:'none',marketing:'none',online_sales:'none',retail:'none',finance:'none',...value});
+const DEPARTMENTS={management:MANAGEMENT,marketing:MARKETING,online_sales:'10000000-0000-4000-8000-000000000008',retail:'10000000-0000-4000-8000-000000000009',finance:'10000000-0000-4000-8000-00000000000a',purchasing:'10000000-0000-4000-8000-00000000000b'};
+const levels=value=>({management:'none',marketing:'none',online_sales:'none',retail:'none',finance:'none',purchasing:'none',...value});
 const plain=value=>JSON.parse(JSON.stringify(value));
 const defer=()=>{let resolve;const promise=new Promise(done=>{resolve=done;});return{promise,resolve};};
 const flush=async()=>{await new Promise(done=>setImmediate(done));await new Promise(done=>setImmediate(done));};
@@ -64,7 +64,7 @@ function fixture({permissions=['periodic_reports.view','periodic_reports.edit','
 
 test('report saving succeeds without AI requests and keeps prior AI as versioned read-only history',async()=>{
   const f=fixture({storedAI:true});f.ready();await flush();
-  f.click({reportOpen:REPORT});assert.match(f.root.innerHTML,/SYNTHETIC previous AI summary/u);assert.ok(!f.root.innerHTML.includes('data-report-analysis'));
+  f.click({reportOpen:REPORT});await flush();assert.match(f.root.innerHTML,/SYNTHETIC previous AI summary/u);assert.ok(!f.root.innerHTML.includes('data-report-analysis'));
   f.reportInput('SYNTHETIC report saves while AI unavailable');f.click({reportAnalysis:''});f.submit();await flush();
   assert.equal(f.calls.filter(call=>call.name==='report_save').length,1);assert.equal(f.calls.filter(call=>call.name.startsWith('AI:')).length,0);
   assert.equal(f.state().editor.data.summary,'SYNTHETIC report saves while AI unavailable');assert.equal(f.state().editor.version,3);assert.equal(f.state().dirty,false);assert.equal(f.state().busy,false);assert.equal(f.state().error,'');assert.equal(f.state().notice,'Тайлан хадгалагдлаа.');
@@ -76,7 +76,7 @@ test('legacy role grants do not initialize scoped reports and staff or unconfigu
   const raw=fixture({permissions:['reports.view','reports.edit','reports.manage']});raw.ready();await flush();assert.equal(raw.writes(),0);assert.deepEqual(raw.calls,[]);
   const staff=fixture({permissions:['periodic_reports.view'],actor:EMPLOYEE});staff.ready();await flush();assert.ok(!staff.html().includes('id="report-management"'));assert.ok(!staff.html().includes('data-report-access-save'));assert.equal(staff.queries.length,1);
   const unconfigured=fixture({permissions:['periodic_reports.view'],actor:EMPLOYEE,contextReply:value=>({data:{...value,employees:[],capabilities:{can_delegate:false},delegation:{level:2,global:false}}})});unconfigured.ready();await flush();
-  assert.match(unconfigured.html(),/Тохиргоо → Эрх олгох хүрээ/u);assert.ok(!unconfigured.html().includes('data-report-access-save'));assert.ok(!unconfigured.html().includes('data-report-access-type'));
+  assert.match(unconfigured.html(),/Тохиргоо → Эрх олгох хязгаар/u);assert.ok(!unconfigured.html().includes('data-report-access-save'));assert.ok(!unconfigured.html().includes('data-report-access-type'));
   unconfigured.change(SECOND,'marketing','view');unconfigured.click({reportAccessSave:SECOND});await flush();assert.equal(unconfigured.calls.some(call=>call.name==='report_set_department_access'),false);
 });
 test('owner access matrix opens directly, escapes staff names, and keeps owner controls static',async()=>{

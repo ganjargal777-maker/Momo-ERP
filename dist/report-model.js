@@ -2,7 +2,7 @@
 (function (global) {
   'use strict';
   const kinds = Object.freeze({ weekly: 'Долоо хоног', monthly: 'Сар', quarterly: 'Улирал' });
-  const types = Object.freeze({ management: 'Удирлагын тайлан', marketing: 'Маркетингийн тайлан', online_sales: 'Цахим борлуулалтын тайлан', retail: 'Шууд борлуулалтын тайлан', finance: 'Санхүүгийн тайлан', purchasing: 'Бүтээгдэхүүн болон захиалга' });
+  const types = Object.freeze({ management: 'Удирдлагын тайлан', marketing: 'Маркетингийн тайлан', online_sales: 'Цахим борлуулалтын тайлан', retail: 'Шууд борлуулалтын тайлан', finance: 'Санхүүгийн тайлан', purchasing: 'Бүтээгдэхүүн болон захиалга' });
   const accessLevels = Object.freeze({ none: 'Эрхгүй', view: 'Харах', edit: 'Засах' });
   const units = Object.freeze(['₮', '$', 'тоо', '%', 'хоног']);
   const definitions = {

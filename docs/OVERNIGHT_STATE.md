@@ -418,3 +418,9 @@ npm run test:browser -- --docker-bin 'C:\Users\begii\AppData\Local\Programs\Dock
 CLI helpers target fresh localhost instances and never load production `.env`.
 Verify helper `--help` before adapting command flags. The browser runner creates
 and destroys only its uniquely owned stack; never use `supabase stop --all`.
+
+## Task package production backend checkpoint — 2026-12-14
+
+First batch c832449 is live: Vercel SUCCESS, all3 changed static assets matched production source via HTTP200. Product manual save/import and native PPT fixes are usable now.
+
+Existing task backend migration20261214130046 is applied; source SHAfb31e46941782878a2f294647c7d09774af2040a2c6fa03bb074a72879fcccfb. Exact5baseline functions/ACL/source verified; task-record count0 unchanged, role/employee-assignment fingerprints unchanged; private baseline denied to APIroles; anonymous weeklyRPC denied. Progress/status/overdue and current/previous/next week are synthetic-local validated. Frontend/reportpanel ready in this commit; root verifies production after publication. Rolegrant-authority and optional taskWeek→combinedPPT adapter remain separate active work; do not overwrite their dirty files. Admin's current daily Social scope remains own, with no taskassigngrant; fix grant-administration authority without silently editing actualemployeegrants.
