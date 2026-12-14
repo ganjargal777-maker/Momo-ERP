@@ -1,0 +1,216 @@
+{
+  "schemaVersion": 1,
+  "status": "PASS",
+  "checkedAtUtc": "2026-12-14T10:31:32.627Z",
+  "scope": "MOMO ERP fifth product/procurement department and five-department management report",
+  "projectRef": "lxjkkqypiwnnrjmnpick",
+  "url": "https://erp.momoshop.mn/#reports",
+  "releaseCommit": "23aab3051dfa89166120666c65c660f9e590da39",
+  "sourceMigration": "20261214101602_product_order_reports.sql",
+  "reviewedMigrationSha256": "a4c42c977cfb77722a00e10d010b3c032b1a922397dbc37218f7fee402e0dd48",
+  "rollbackSha256": "01f7bb870b75855802997700dbd685997ab5d7b5a8b8daeee2b9ce24bc6d1996",
+  "database": {
+    "status": "PASS",
+    "projectRef": "lxjkkqypiwnnrjmnpick",
+    "before": {
+      "checked_at": "2026-12-14T10:26:31.643001+00:00",
+      "departments": [
+        {
+          "id": "e80baedd-be8d-46b4-9d28-46b05f006b66",
+          "type": "finance",
+          "active": true
+        },
+        {
+          "id": "eacf0ce5-cdc1-4258-b482-222781b60446",
+          "type": "management",
+          "active": true
+        },
+        {
+          "id": "0d4dc32d-6c03-4096-8cbc-df3ab0b9b3fa",
+          "type": "marketing",
+          "active": true
+        },
+        {
+          "id": "b520b3b8-9726-4e90-abeb-7e8f86bb5fb1",
+          "type": "online_sales",
+          "active": true
+        },
+        {
+          "id": "8dbd9eaa-b719-4cc3-8c0f-80a216d9bbce",
+          "type": "retail",
+          "active": true
+        }
+      ],
+      "report_count": 11,
+      "assignment_count": 18,
+      "latest_migration": "20261214092719",
+      "stock_fingerprint": "d751713988987e9331980363e24189ce",
+      "has_permission_md5": "b3574f01b9c2bcc10e362424f08b63f9",
+      "report_fingerprint": "a1258806a0a0fcea3f4b8642ebc71d1e",
+      "finance_fingerprint": "d751713988987e9331980363e24189ce",
+      "product_fingerprint": "d751713988987e9331980363e24189ce",
+      "user_role_fingerprint": "ff6296d2d32da795c5c641c29227135a",
+      "assignment_fingerprint": "1a796de6b5e26d124aee7aeed64f9608",
+      "order_item_fingerprint": "d751713988987e9331980363e24189ce",
+      "role_grant_fingerprint": "83a917512773660b6116bd8ae451eb78",
+      "delegation_config_fingerprint": "d751713988987e9331980363e24189ce"
+    },
+    "after": {
+      "helpers": [
+        {
+          "name": "product_order_erp",
+          "config": [
+            "search_path=\"\""
+          ],
+          "anon_execute": false,
+          "service_role_execute": false,
+          "authenticated_execute": false
+        },
+        {
+          "name": "product_order_period",
+          "config": [
+            "search_path=\"\""
+          ],
+          "anon_execute": false,
+          "service_role_execute": false,
+          "authenticated_execute": false
+        },
+        {
+          "name": "validate_product_order",
+          "config": [
+            "search_path=\"\""
+          ],
+          "anon_execute": false,
+          "service_role_execute": false,
+          "authenticated_execute": false
+        }
+      ],
+      "checked_at": "2026-12-14T10:29:41.838979+00:00",
+      "departments": [
+        {
+          "id": "e80baedd-be8d-46b4-9d28-46b05f006b66",
+          "type": "finance",
+          "active": true
+        },
+        {
+          "id": "eacf0ce5-cdc1-4258-b482-222781b60446",
+          "type": "management",
+          "active": true
+        },
+        {
+          "id": "0d4dc32d-6c03-4096-8cbc-df3ab0b9b3fa",
+          "type": "marketing",
+          "active": true
+        },
+        {
+          "id": "b520b3b8-9726-4e90-abeb-7e8f86bb5fb1",
+          "type": "online_sales",
+          "active": true
+        },
+        {
+          "id": "53106fa5-16af-4a42-bf05-fa6385ece617",
+          "type": "purchasing",
+          "active": true
+        },
+        {
+          "id": "8dbd9eaa-b719-4cc3-8c0f-80a216d9bbce",
+          "type": "retail",
+          "active": true
+        }
+      ],
+      "report_count": 11,
+      "assignment_count": 18,
+      "latest_migration": {
+        "name": "product_order_reports",
+        "version": "20261214102913"
+      },
+      "stock_fingerprint": "d751713988987e9331980363e24189ce",
+      "has_permission_md5": "b3574f01b9c2bcc10e362424f08b63f9",
+      "report_fingerprint": "a1258806a0a0fcea3f4b8642ebc71d1e",
+      "finance_fingerprint": "d751713988987e9331980363e24189ce",
+      "product_fingerprint": "d751713988987e9331980363e24189ce",
+      "user_role_fingerprint": "ff6296d2d32da795c5c641c29227135a",
+      "assignment_fingerprint": "1a796de6b5e26d124aee7aeed64f9608",
+      "order_item_fingerprint": "d751713988987e9331980363e24189ce",
+      "role_grant_fingerprint": "83a917512773660b6116bd8ae451eb78",
+      "rollback_baseline_count": 12,
+      "delegation_config_fingerprint": "d751713988987e9331980363e24189ce"
+    },
+    "retained": {
+      "report_fingerprint": true,
+      "assignment_fingerprint": true,
+      "role_grant_fingerprint": true,
+      "user_role_fingerprint": true,
+      "delegation_config_fingerprint": true,
+      "product_fingerprint": true,
+      "stock_fingerprint": true,
+      "order_item_fingerprint": true,
+      "finance_fingerprint": true,
+      "has_permission_md5": true,
+      "originalDepartmentIds": true,
+      "oneNewPurchasingDepartment": true,
+      "privateHelpersNotCallable": true
+    }
+  },
+  "deployment": {
+    "provider": "Vercel",
+    "status": "success",
+    "url": "https://vercel.com/momoshop1/momo-erp/2zzco2a586HJ6xQWrUwQBRNPFcA4",
+    "featureBranchPushed": true,
+    "mainFastForwardPushed": true
+  },
+  "staticAcceptance": {
+    "status": "PASS",
+    "files": 39,
+    "comparedGitBlobs": 38,
+    "finishedAtUtc": "2026-12-14T10:30:42.122Z",
+    "productionWrites": 0,
+    "evidence": "product-order-production-http.json"
+  },
+  "localChecks": {
+    "status": "PASS",
+    "evidence": "product-order-local-checks.json",
+    "uiModelFlows": 1,
+    "focusedDatabaseTests": 6,
+    "realBrowserExportFlows": 1,
+    "backupRollbackGateChecks": 4
+  },
+  "limitations": [
+    "Current production product/inventory/order-item sources contain no rows; manual input is available immediately. No historical PPT business figures were seeded as live ERP data.",
+    "Missing image/PO/supplier ETA/CNY funding/region/channel sources require manual input, not invented values.",
+    "Current stock is a current snapshot; previous-week stock and cost remain manual/unavailable without verified historical snapshots.",
+    "Automatic detailed stock/product lists cover active catalog up to 5000 products; delivered-item aggregate/category/branch totals include inactive products too.",
+    "Manual sections allow 100 rows per table.",
+    "Production checks verified schema, retention, ACL and exact public files; authenticated Save, hierarchy and real file downloads were tested in isolated local environments."
+  ],
+  "sourceHandling": {
+    "reference": "12.14 management report PPT slides23–34",
+    "originalUnchanged": true,
+    "historicalBusinessFiguresNotSeeded": true,
+    "historicalFinancialFiguresAndPersonalNamesNotCommitted": true,
+    "sourceMap": "../product-order-source-map.md"
+  },
+  "skipped": [
+    "whole repeated test suite",
+    "new full backup/Auth restore",
+    "production synthetic users/data",
+    "AI/provider calls"
+  ],
+  "productionMutations": [
+    "one purchasing report department metadata row",
+    "private function definitions and rollback baseline metadata",
+    "migration ledger entry"
+  ],
+  "intentionallyUntouched": [
+    "original four operational department reports and management report rows",
+    "existing report assignments and hierarchy role grants",
+    "product, inventory, order and finance business rows",
+    "AutoBoost",
+    "SAGE",
+    "Messenger Bot",
+    "AI API keys and other provider configuration",
+    "user AGENTS.md changes"
+  ],
+  "newPaidServices": 0,
+  "paidProviderRequests": 0
+}
