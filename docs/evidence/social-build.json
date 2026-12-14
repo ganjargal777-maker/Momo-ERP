@@ -1,8 +1,8 @@
 {
-  "checkedAtUtc": "2026-12-11T05:02:47.384Z",
+  "checkedAtUtc": "2026-12-11T16:22:09.400Z",
   "status": "PASS",
   "source": "exact Git index blobs; platform-neutral bytes matching Linux deployment",
-  "buildDirectory": "C:\\Users\\begii\\AppData\\Local\\Temp\\MomoERP-settings-reviewed-build-FwizVp\\build",
+  "buildDirectory": "C:\\Users\\begii\\AppData\\Local\\Temp\\MomoERP-employee-archive-reviewed-build-PMUCqL\\build",
   "files": [
     {
       "name": "index.html",
@@ -18,7 +18,7 @@
     },
     {
       "name": "app.js",
-      "sha256": "75340d9b0ff4f2f4055acfa1bdec523947b5cb901daaaae9d99f5ed905c3d1d8"
+      "sha256": "d7ee934b503aed2ee32fb648985dedc5b52f5547a42ba87049687bd31d23bb12"
     },
     {
       "name": "auth.js",
@@ -82,11 +82,11 @@
     },
     {
       "name": "settings-permissions.js",
-      "sha256": "7555abfdf50deaca1355b61b502f27a6cb3fabf31cbd96f9a538beb70fc4430b"
+      "sha256": "49dd2e62c6fd58b444af37e0405b5baa9de5630ba1ec23155160034aa7340dd2"
     },
     {
       "name": "settings-permissions.css",
-      "sha256": "4272a51b9702086ea72cce16e96a4d718d2d8062133fb1c865f4f5adfbf0207b"
+      "sha256": "9f2a7b928905947b573ce672e211937ae47c7076129e6102c96fcb1467f480b9"
     },
     {
       "name": "boost-model.js",

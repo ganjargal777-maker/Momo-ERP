@@ -12,6 +12,7 @@ export const REQUIRED_BASE_SCHEMAS = Object.freeze(['public', 'momo_bot_private'
   'momo_messaging', 'momo_social_private', 'momo_reports_private', 'auth', 'supabase_migrations']);
 export const EMPLOYEE_TABLES = Object.freeze(['memberships', 'records', 'audit']);
 export const ATTENDANCE_TABLES = Object.freeze(['attendance_sessions', 'attendance_requests']);
+export const EMPLOYEE_ARCHIVE_TABLES = Object.freeze(['employee_archives', 'employee_archive_requests']);
 export const AUTHORIZATION_TABLES = Object.freeze(['public.roles', 'public.role_permissions',
   'public.user_roles', 'public.role_permission_scopes']);
 export const OWNER_TABLE = 'momo_reports_private.settings_owners';
@@ -53,12 +54,13 @@ function privatePath(directory, files) {
 export function validateSocialBackupManifest(options = {}) {
   if (options.execute !== true) return { status: 'SKIPPED', reason: 'explicit_execution_required', productionWrites: 0, networkRequests: 0 };
   const report = { status: 'FAIL', scope: 'backup-manifest-integrity-and-schema-coverage-only', phase: options.phase,
-    attendanceRequired: options.requireAttendance === true,
+    attendanceRequired: options.requireAttendance === true, employeeArchiveRequired: options.requireEmployeeArchive === true,
     productionWrites: 0, networkRequests: 0, rawRowsPrinted: false, credentialsRead: false,
     restoreVerified: false, productionRolloutReady: false };
   try {
     assert(['predeploy', 'postdeploy'].includes(options.phase), 'explicit_predeploy_or_postdeploy_phase_required');
     assert(options.requireAttendance === undefined || typeof options.requireAttendance === 'boolean', 'invalid_attendance_backup_requirement');
+    assert(options.requireEmployeeArchive === undefined || typeof options.requireEmployeeArchive === 'boolean', 'invalid_employee_archive_backup_requirement');
     assert(HASH.test(options.expectedArchiveSha256 ?? '') && HASH.test(options.expectedManifestSha256 ?? ''), 'externally_recorded_archive_and_manifest_hashes_required');
     const directory = privatePath(options.backupDirectory, ['capture-manifest.json', ...FILES]);
     const manifestBytes = readFileSync(join(directory, 'capture-manifest.json'));
@@ -72,7 +74,7 @@ export function validateSocialBackupManifest(options = {}) {
       manifest.audit.migrationHistoryDataIncluded === true, 'auth_and_migration_history_coverage_required');
     assert(Array.isArray(manifest.schemas) && new Set(manifest.schemas).size === manifest.schemas.length &&
       manifest.schemas.every(schema => typeof schema === 'string' && /^[a-z_][a-z0-9_]*$/u.test(schema)), 'invalid_capture_schema_inventory');
-    const requiredSchemas = [...REQUIRED_BASE_SCHEMAS, ...(options.phase === 'postdeploy' || options.requireAttendance === true ? ['momo_employee_private'] : [])];
+    const requiredSchemas = [...REQUIRED_BASE_SCHEMAS, ...(options.phase === 'postdeploy' || options.requireAttendance === true || options.requireEmployeeArchive === true ? ['momo_employee_private'] : [])];
     assert(requiredSchemas.every(schema => manifest.schemas.includes(schema)), 'required_application_auth_or_employee_schema_missing');
     assert(Array.isArray(manifest.audit.applicationSchemas) && requiredSchemas.filter(schema => !['auth', 'supabase_migrations'].includes(schema)).every(schema => manifest.audit.applicationSchemas.includes(schema)), 'application_projection_schema_coverage_missing');
     assert(manifest.sourceRowCounts && typeof manifest.sourceRowCounts === 'object' && !Array.isArray(manifest.sourceRowCounts) &&
@@ -91,6 +93,10 @@ export function validateSocialBackupManifest(options = {}) {
     report.attendanceTablesCovered = attendanceTablesCovered;
     if (options.requireAttendance === true || attendanceTablesCovered.length > 0)
       assert(attendanceTablesCovered.length === ATTENDANCE_TABLES.length, 'attendance_session_and_request_backup_required');
+    const employeeArchiveTablesCovered = EMPLOYEE_ARCHIVE_TABLES.filter(table => Object.hasOwn(manifest.sourceRowCounts, 'momo_employee_private.' + table));
+    report.employeeArchiveTablesCovered = employeeArchiveTablesCovered;
+    if (options.requireEmployeeArchive === true || employeeArchiveTablesCovered.length > 0)
+      assert(employeeArchiveTablesCovered.length === EMPLOYEE_ARCHIVE_TABLES.length, 'employee_archive_ledger_and_requests_backup_required');
     assert(Array.isArray(manifest.files) && manifest.files.length === FILES.length &&
       new Set(manifest.files.map(file => file.name)).size === FILES.length && manifest.files.every(file => FILES.includes(file.name)), 'fixed_capture_file_inventory_required');
     for (const file of manifest.files) {
@@ -104,7 +110,7 @@ export function validateSocialBackupManifest(options = {}) {
     Object.assign(report, { status: 'PASS', backupDirectory: directory, filesVerified: FILES.length,
       schemaCount: manifest.schemas.length, singleConsistentSnapshotVerified: true, employeeSchemaPresent,
       employeeTablesCovered: employeeSchemaPresent ? [...EMPLOYEE_TABLES] : [],
-      attendanceTablesCovered,
+      attendanceTablesCovered, employeeArchiveTablesCovered,
       authorizationTablesCovered: AUTHORIZATION_TABLES.filter(table => Object.hasOwn(manifest.sourceRowCounts, table)),
       settingsOwnerTableCovered: OWNER_TABLE,
       archiveSha256: options.expectedArchiveSha256, manifestSha256: options.expectedManifestSha256,
@@ -125,6 +131,7 @@ export function parseArguments(args) {
     const flag = args[index]; assert(!seen.has(flag), 'duplicate_backup_validation_option'); seen.add(flag);
     if (flag === '--execute') { options.execute = true; continue; }
     if (flag === '--require-attendance') { options.requireAttendance = true; continue; }
+    if (flag === '--require-employee-archive') { options.requireEmployeeArchive = true; continue; }
     assert(Object.hasOwn(names, flag), 'unknown_backup_validation_option');
     const value = args[++index]; assert(typeof value === 'string' && value && !value.startsWith('--'), 'missing_backup_validation_option_value'); options[names[flag]] = value;
   }
