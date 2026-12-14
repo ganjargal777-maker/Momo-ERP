@@ -203,3 +203,11 @@ test('storage mutation rechecks the live profile and rejects viewers or revoked 
   }
   const f=fixture({empty:true});f.state.revoked=true;assert.equal((await f.submit(input)).status,403);assert.equal(f.state.writes.length,0);
 });
+
+test('an inactive database source stays editable in load but explicit preview rejects it without a model call',async()=>{
+  const f=fixture();f.state.rows.find(row=>row.id===SOURCE).is_active=false;
+  const loaded=await f.read(await f.submit({action:'load',pageId:PAGE}));
+  assert.equal(loaded.status,200);assert.equal(loaded.body.sources.length,1);assert.equal(loaded.body.sources[0].enabled,false);
+  const preview=await f.read(await f.submit({action:'preview',pageId:PAGE,channel:'messenger',message:'Аяга хэд вэ?',sourceId:SOURCE}));
+  assert.equal(preview.status,404);assert.equal(preview.body.error.code,'source_not_found');assert.equal(f.calls.length,0);
+});

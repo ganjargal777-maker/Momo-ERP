@@ -123,6 +123,7 @@ function parseKnowledge(rows, org, pageId) {
   return { settings: settings[0], sources };
 }
 function selectSources(sources, input) {
+  sources = sources.filter(source => source.enabled === true);
   if (input.sourceId) {
     const selected = sources.find(s => s.id === input.sourceId);
     if (!selected) fail(404, 'source_not_found', 'Идэвхтэй эх сурвалж олдсонгүй.');
