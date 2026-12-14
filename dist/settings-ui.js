@@ -4,7 +4,8 @@
   // module never starts paused inventory, orders, finance or other core modules.
   window.addEventListener('momo:core-ready', () => {
     const auth = window.nexerpAuth;
-    const allowed = () => window.nexerpAuth === auth && auth?.settingsOwner === true && auth.can('settings.manage');
+    const allowed = () => window.nexerpAuth === auth && (auth?.settingsAccess === true ||
+      (auth?.settingsAccess === undefined && auth?.settingsOwner === true && auth.can('settings.manage')));
     if (!allowed()) return;
     // The unified editor owns the escaped directory, editable staff forms and
     // permission scopes. Preserve the configured-owner boundary and report
@@ -14,12 +15,15 @@
         const explanation = document.createElement('p');
         explanation.id = 'settings-owner-unified-note';
         explanation.className = 'settings-owner-note';
-        explanation.textContent = 'Тохиргоог зөвхөн бүртгэлтэй эзэмшигч удирдана. Ажилтны дүр, зөвшөөрөл, мэдээллийн хүрээг эндээс тохируулна. Хариуцах тайланг Тайлан хэсгийн “Ажилтны тайлангийн хуваарилалт”-аас онооно.';
+        explanation.textContent = auth.settingsOwner === true || auth.settingsGlobalAdmin === true
+          ? 'Энд ажилтан, эрхийн загвар, хариуцах алба, баг болон бусдад дамжуулж болох эрхийг удирдана. Эрхийн өөрчлөлт түүхэнд хадгалагдана.'
+          : 'Зөвхөн хариуцсан алба, багийн доод шатны ажилтны эрхийг удирдана. Бусдад олгох эрх нь танд олгосон болон дамжуулахаар зөвшөөрсөн хүрээнээс хэтрэхгүй.';
         document.querySelector('#view-settings .settings-tabs').before(explanation);
       }
       loadUserManagementData();
       return;
     }
+    if (auth.settingsOwner !== true || !auth.can('settings.manage')) return;
     const q = selector => document.querySelector(selector);
     const h = value => String(value ?? '').replace(/[&<>"']/gu, char => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' })[char]);
     const option = (value, label, selected = false) => `<option value="${h(value)}"${selected ? ' selected' : ''}>${h(label)}</option>`;

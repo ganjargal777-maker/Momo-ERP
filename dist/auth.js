@@ -107,7 +107,7 @@
       showError('Таны ERP хэрэглэгчийн эрх идэвхжээгүй байна. Администраторт хандана уу.'); return;
     }
     const { data: assignments, error: roleError } = await client.from('user_roles')
-      .select('roles(name,role_permissions(permission_code))').eq('user_id', session.user.id);
+      .select('roles(name,is_active,role_permissions(permission_code))').eq('user_id', session.user.id);
     if (!current()) return;
     if (roleError || !Array.isArray(assignments)) {
       forgetAuthorization({ reload: false });
@@ -115,6 +115,7 @@
       reloadPrivateApp();
       showError('Таны ERP хандах эрх тохируулагдаагүй байна. Администраторт хандана уу.'); return;
     }
+    const enabledAssignments = assignments.filter(assignment => assignment.roles?.is_active === true);
     const { data: organization, error: organizationError } = await client.from('organizations').select('name').eq('id', profile.organization_id).maybeSingle();
     if (!current()) return;
     if (organizationError || !organization) {
@@ -127,6 +128,21 @@
       const proof = await client.rpc('is_settings_owner');
       settingsOwner = !proof.error && proof.data === true;
     } catch { /* owner controls fail closed */ }
+    if (!current()) return;
+    // Scoped Settings access is a server proof separate from owner identity and
+    // global users.manage. It never adds a database permission to the session.
+    let settingsAccess=settingsOwner,settingsGlobalAdmin=settingsOwner,settingsManagementLevel=settingsOwner?4:0;
+    try {
+      const proof=await client.rpc('settings_access_context'),value=proof.data;
+      if(!proof.error&&value&&value.actor_id===session.user.id&&value.organization_id===profile.organization_id&&
+        ['can_manage','is_global_admin'].every(key=>typeof value[key]==='boolean')&&
+        Number.isInteger(value.management_level)&&value.management_level>=0&&value.management_level<=4&&
+        (!value.is_global_admin||value.management_level>=3)&&value.can_manage===(value.management_level>0)){
+        settingsAccess=value.can_manage===true&&enabledAssignments.length>0;
+        settingsGlobalAdmin=settingsAccess&&value.is_global_admin===true;
+        settingsManagementLevel=settingsAccess?value.management_level:0;
+      }
+    } catch { /* optional before hierarchy rollout; configured owner remains compatible */ }
     if (!current()) return;
     // Scoped periodic reports use assignment proof, separate from the legacy
     // organization-wide reports.view permission used by analytics and exports.
@@ -142,22 +158,29 @@
       }
     } catch { /* periodic reports fail closed without blocking other modules */ }
     if (!current()) return;
+    // Disabled roles stay assigned for reversible administration, but never
+    // contribute capabilities to the private UI. Database checks repeat this.
     const authenticatedProfile = {
       id: session.user.id, organizationId: profile.organization_id,
       organizationName: organization?.name || 'Momo ERP', firstName: profile.first_name?.trim() || '',
       lastName: profile.last_name?.trim() || '', email: profile.email || session.user.email || '',
-      roleName: assignments[0]?.roles?.name || 'Ажилтан'
+      roleName: enabledAssignments[0]?.roles?.name || (assignments.length ? 'Идэвхгүй эрх' : 'Ажилтан')
     };
-    const permissions = [...new Set(assignments.flatMap(assignment =>
+    const permissions = [...new Set(enabledAssignments.flatMap(assignment =>
       (assignment.roles?.role_permissions || []).map(permission => permission.permission_code)
     ))].filter(permission => typeof permission === 'string' && !permission.startsWith('periodic_reports.') &&
-      (settingsOwner || !['users.manage', 'settings.manage', 'reports.manage'].includes(permission)));
+      ((!['users.manage','settings.manage'].includes(permission)||settingsGlobalAdmin) &&
+        (permission!=='reports.manage'||settingsOwner)));
     permissions.push(...reportCapabilities);
-    const employeeAccess = !assignments.some(assignment => assignment.roles?.name === 'Meta App Reviewer');
+    const employeeAccess = (!assignments.length || enabledAssignments.length > 0) &&
+      !assignments.some(assignment => assignment.roles?.name === 'Meta App Reviewer');
     const previousAuthorization = window.nexerpAuth;
     if (appLoaded && previousAuthorization && (
       previousAuthorization.profile.organizationId !== authenticatedProfile.organizationId ||
       previousAuthorization.settingsOwner !== settingsOwner ||
+      previousAuthorization.settingsAccess !== settingsAccess ||
+      previousAuthorization.settingsGlobalAdmin !== settingsGlobalAdmin ||
+      previousAuthorization.settingsManagementLevel !== settingsManagementLevel ||
       previousAuthorization.employeeAccess !== employeeAccess ||
       [...previousAuthorization.permissions].sort().join('\n') !== [...permissions].sort().join('\n')
     )) { forgetAuthorization(); return; }
@@ -170,7 +193,13 @@
       employeeAccess,
       permissions,
       settingsOwner,
+      settingsAccess,settingsGlobalAdmin,settingsManagementLevel,
       can: permission => permissions.includes(permission),
+      refreshAuthorization: async () => {
+        const { data, error: sessionError } = await client.auth.getSession();
+        if (sessionError || !data?.session) { forgetAuthorization(); return; }
+        await authorize(data.session);
+      },
       invokeAuthenticated: async (functionName, body) => {
         if (!/^[a-z][a-z0-9-]{0,63}$/u.test(functionName ?? '')) throw new Error('Серверийн үйлдлийн нэр буруу.');
         const { data: sessionData, error: sessionError } = await client.auth.getSession();

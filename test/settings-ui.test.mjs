@@ -32,6 +32,13 @@ test('non-owner settings initialization performs zero directory loads and zero D
   const noPermission=fixture({settingsOwner:true,permissions:['users.manage']});noPermission.ready();assert.equal(noPermission.calls.loads,0);assert.deepEqual(noPermission.queries,[]);
 });
 
+test('scoped Settings proof enables only the unified management UI; legacy fallback stays denied',()=>{
+  const modern=fixture({settingsOwner:false,permissions:[]});modern.auth.settingsAccess=true;modern.window.MomoSettingsPermissions={};modern.ready();
+  assert.equal(modern.calls.loads,1);assert.equal(modern.calls.rpc.length,0);
+  assert.equal(modern.node('#users-table').innerHTML,'');
+  const legacy=fixture({settingsOwner:false,permissions:[]});legacy.auth.settingsAccess=true;legacy.ready();assert.equal(legacy.calls.loads,0);
+});
+
 test('owner directory and role options escape every stored label and attribute',()=>{
   const f=fixture();f.ready();assert.equal(f.calls.loads,1);
   for(const selector of ['#users-table','#role-grid','#new-user-role','#user-role-filter']){

@@ -2,6 +2,15 @@ import test from 'node:test';import assert from 'node:assert/strict';import {rea
 const window={};runInNewContext(readFileSync(new URL('../dist/navigation-policy.js',import.meta.url),'utf8'),{window});
 const create=window.MomoNavigationPolicy.create;
 
+test('verified scoped Settings access exposes administration without business or global grants',()=>{
+  for(const mode of ['full','ai-social']){
+    const head=create({mode,can:()=>false,settingsAccess:true});
+    assert.equal(head.allowed('settings'),true);assert.equal(head.initial('settings'),'settings');
+    for(const view of ['finance','orders','reports','ai-inbox','products'])assert.equal(head.allowed(view),false);
+    for(const value of [false,'true',1,null])assert.equal(create({mode,can:()=>false,settingsAccess:value}).allowed('settings'),false);
+  }
+});
+
 
 test('two-module release defaults to Inbox even with a bookmarked legacy module',()=>{
   const p=create({mode:'ai-social',can:()=>true});assert.equal(p.initial('orders'),'ai-inbox');assert.equal(p.initial('ai-assistant'),'ai-inbox');

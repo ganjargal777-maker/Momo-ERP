@@ -1,0 +1,120 @@
+{
+  "schemaVersion": 1,
+  "status": "PASS",
+  "scope": "fresh104-table-realAuth-application-restore-and-original-row-retention-only",
+  "checkedAtUtc": "2026-12-14T08:36:30.664Z",
+  "projectRef": "lxjkkqypiwnnrjmnpick",
+  "backup": {
+    "capturedAtUtc": "2026-12-14T08:19:57.094Z",
+    "archiveSha256": "de35b18c2151cfec8dfb967bfd5ff8d80b88375c1838e51a0d600d468ccbce7e",
+    "manifestSha256": "b24bf251fa267cee27fd6870737dec6c57cb91e039bcb7b62de25c2f0b39f3df",
+    "tables": 104,
+    "schemas": 9,
+    "ownerOnlyAclVerified": true
+  },
+  "executedMigrations": [
+    {
+      "file": "20261214081057_role_administration_actions.sql",
+      "sha256": "8f1c42b8a71299e1f0de887326c304a01731bbe01346778faf96d81d29473645"
+    },
+    {
+      "file": "20261214081728_department_permission_delegation.sql",
+      "sha256": "3a34fd6d0e01a637998e2ecfe62ffdbda0599274b973cd78b98e71b1e61647fc"
+    }
+  ],
+  "transactionRollback": {
+    "status": "PASS",
+    "tables": 104,
+    "baselineRows": 1071,
+    "currentRows": 1071,
+    "additionalRows": 0,
+    "baselineAggregateHmac": "a9357a7bd036a89e292cca6863ba298218b7ed4a4dcda27acebab04f16238a0f",
+    "currentAggregateHmac": "a9357a7bd036a89e292cca6863ba298218b7ed4a4dcda27acebab04f16238a0f",
+    "exactProjectionEqual": true,
+    "originalRowMultiplicityPreserved": true,
+    "rowsPrinted": false,
+    "keyPrinted": false
+  },
+  "afterApply": {
+    "status": "PASS",
+    "tables": 104,
+    "baselineRows": 1071,
+    "currentRows": 1088,
+    "additionalRows": 17,
+    "baselineAggregateHmac": "a9357a7bd036a89e292cca6863ba298218b7ed4a4dcda27acebab04f16238a0f",
+    "currentAggregateHmac": "3edb2ac03cd71ba5f01f7eb06f4d1dd82a748c5b6d44bb519a7653267cd6eef7",
+    "exactProjectionEqual": false,
+    "originalRowMultiplicityPreserved": true,
+    "rowsPrinted": false,
+    "keyPrinted": false
+  },
+  "afterForwardSafeRollback": {
+    "status": "PASS",
+    "tables": 104,
+    "baselineRows": 1071,
+    "currentRows": 1088,
+    "additionalRows": 17,
+    "baselineAggregateHmac": "a9357a7bd036a89e292cca6863ba298218b7ed4a4dcda27acebab04f16238a0f",
+    "currentAggregateHmac": "3edb2ac03cd71ba5f01f7eb06f4d1dd82a748c5b6d44bb519a7653267cd6eef7",
+    "exactProjectionEqual": false,
+    "originalRowMultiplicityPreserved": true,
+    "rowsPrinted": false,
+    "keyPrinted": false
+  },
+  "scopedAuthorization": {
+    "publicRpcs": [
+      {
+        "name": "settings_access_context",
+        "invoker": true,
+        "anon": false,
+        "authenticated": true,
+        "service_role": false
+      },
+      {
+        "name": "settings_role_history",
+        "invoker": true,
+        "anon": false,
+        "authenticated": true,
+        "service_role": false
+      },
+      {
+        "name": "settings_save_delegation",
+        "invoker": true,
+        "anon": false,
+        "authenticated": true,
+        "service_role": false
+      }
+    ],
+    "privatePolicyTables": [
+      {
+        "name": "delegation_configs",
+        "rls": true,
+        "anon": false,
+        "authenticated": false,
+        "service_role": false
+      },
+      {
+        "name": "role_admin_baselines",
+        "rls": true,
+        "anon": false,
+        "authenticated": false,
+        "service_role": false
+      }
+    ],
+    "preconfiguredDelegationRows": 0,
+    "default": "fail-closed-until-authorized-configuration"
+  },
+  "originalRowsRetained": 1071,
+  "originalSaveFunctionMd5": "027960510750d58b26e739e5c75c6f2c",
+  "fullSchemaAndRealAuthRestored": true,
+  "sourceTableCountsVerified": 104,
+  "productionWrites": 0,
+  "rawRowsPrinted": false,
+  "credentialsPrinted": false,
+  "ownedFixtureCleaned": true,
+  "revisionLimits": [
+    "This data proof executed the recorded migration revisions. Later code-only changes and the additive exact-function restore-point table require the separate final canonical-schema code gate.",
+    "The final exact settings_save_role rollback definition assertion failed in this run; this file claims only the completed canonical restore, row retention and executed ACL checks, not a completed release gate."
+  ],
+  "originalCompleteEvidence": "role-admin-full-restore-before-code-fix.json"
+}

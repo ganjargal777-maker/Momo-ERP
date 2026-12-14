@@ -16,7 +16,7 @@ const defer=()=>{let resolve,reject;const promise=new Promise((yes,no)=>{resolve
 const fixtureResult=name=>({profiles:{data:[{id:'employee',email:'synthetic@example.invalid',first_name:name,status:'active'}]},roles:{data:[{id:'role',name:'Synthetic role',description:'Synthetic',role_permissions:[]}]},user_roles:{data:[{user_id:'employee',role_id:'role',roles:{name:'Synthetic role'}}]}});
 function loaderFixture(){
   const plans=[],toasts=[],renders=[];let requests=0;
-  const client={from(table){const plan=plans[Math.floor(requests++/3)];assert.ok(plan,'only expected fixture requests are allowed');const query={select(){return query},order(){return query},then(yes,no){return plan.promise.then(result=>result[table]).then(yes,no)}};return query;},rpc(name){assert.equal(name,'settings_employee_archive_context');const plan=plans[Math.floor((requests-1)/3)];return plan.promise.then(result=>result.archive??{data:{organization_id:'organization-a',archives:[],protected_user_ids:[]}});}};
+  const client={from(table){const plan=plans[Math.floor(requests++/3)];assert.ok(plan,'only expected fixture requests are allowed');const query={select(){return query},order(){return query},then(yes,no){return plan.promise.then(result=>result[table]).then(yes,no)}};return query;},rpc(name){assert.ok(['settings_employee_archive_context','settings_role_context'].includes(name));const plan=plans[Math.floor((requests-1)/3)];return plan.promise.then(result=>name==='settings_role_context'?(result.roleContext??{data:{is_owner:true,roles:[]}}):(result.archive??{data:{organization_id:'organization-a',archives:[],protected_user_ids:[]}}));}};
   const window={nexerpAuth:{client,profile:{id:'actor-a',organizationId:'organization-a'},settingsOwner:true,can:code=>code==='settings.manage'}};
   const sandbox={window,showToast:(message,type)=>toasts.push({message,type}),refreshRoleOptions:()=>{},renderSettings:()=>renders.push(sandbox.state())};
   runInNewContext('let users=[],roles=[],usersBackedBySupabase=false;\n'+loaderCode+'\nthis.load=loadUserManagementData;this.state=()=>JSON.parse(JSON.stringify({users,roles,usersBackedBySupabase}));',sandbox);
@@ -81,7 +81,7 @@ function inviteFixture({refresh=true}={}){
   const button={disabled:false,setAttribute(){},removeAttribute(){}};
   const values={lastName:'Synthetic',firstName:'Staff',email:'synthetic@example.invalid',phone:'99000000',department:'Test',position:'Test',role:'role',startDate:'',active:'on'};
   const userForm={querySelector:()=>button,reset(){resets++;}};
-  const window={nexerpAuth:{invokeAuthenticated:async(...args)=>{calls.push(args);return pending.promise;}}};
+  const window={nexerpAuth:{settingsOwner:true,employeeAccess:true,invokeAuthenticated:async(...args)=>{calls.push(args);return pending.promise;}}};
   const sandbox={window,userForm,FormData:class{get(key){return values[key];}},showToast:(message,type)=>toasts.push({message,type}),closeUserModal:()=>{closes++;},loadUserManagementData:async()=>{loads++;return refresh;}};
   runInNewContext(submitCode,sandbox);
   return{window,userForm,button,pending,calls,toasts,replaceForm:()=>runInNewContext('userModalRevision++;',sandbox),state:()=>({resets,closes,loads})};
@@ -155,4 +155,17 @@ test('cancelled or superseded create preparation cannot open an employee modal',
   let opened=0;const code=source.slice(source.indexOf('async function openUserModal()'),source.indexOf('function closeUserModal()'));
   const sandbox={window:{nexerpAuth:{profile:{}},MomoSettingsPermissions:{prepareUserCreate:async()=>false}},loadUserManagementData:async()=>true,userForm:{reset(){},elements:{active:{},organization:{}}},userModal:{classList:{add(){opened++;}},setAttribute(){}},showToast(){},setTimeout(){},userModalRevision:0};
   runInNewContext(code+';this.open=openUserModal;',sandbox);await sandbox.open();assert.equal(opened,0);
+});
+
+
+test('role context preserves server capabilities, system editing, disabled status and employee counts',async()=>{
+  const f=loaderFixture(),plan=defer();f.plans.push(plan);const loading=f.load(),result=fixtureResult('Synthetic');
+  result.roles.data[0].is_system=true;result.roleContext={data:{is_owner:true,roles:[{id:'role',name:'Synthetic localized role',is_system:true,is_active:false,is_core_admin:false,can_edit:true,can_copy:true,can_delete:true,can_set_active:true,can_merge:true,employee_count:7,permission_codes:['social.tasks.delete'],protection_reason:'Synthetic protected reason'}]}};
+  plan.resolve(result);assert.equal(await loading,true);const role=f.state().roles[0];assert.equal(role.name,'Synthetic localized role');assert.equal(role.locked,false);assert.equal(role.is_system,true);assert.equal(role.employee_count,7);assert.equal(role.is_active,false);assert.equal(role.can_merge,true);assert.deepEqual(Array.from(role.permissions),['social.tasks.delete']);
+});
+
+
+test('scoped loader uses only filtered Settings RPC and retains hierarchy capabilities',async()=>{
+ const calls=[],context={employeeAccess:true,settingsOwner:false,settingsAccess:true,profile:{id:'synthetic-manager',organizationId:'synthetic-org'},can:()=>false};context.client={from(){throw new Error('Unscoped directory query forbidden');},async rpc(name){calls.push(name);assert.equal(name,'settings_role_context');return {data:{can_manage:true,can_manage_roles:true,can_invite:true,is_owner:false,management_level:2,roles:[{id:'synthetic-role',name:'SYNTHETIC Team Employee',hierarchy_level:0,can_edit:true,can_copy:true,permission_codes:['social.tasks.read']}],employees:[{id:'synthetic-employee',first_name:'SYNTHETIC Team employee',department:'Team A',status:'active',role_id:'synthetic-role',management:{can_edit:true,can_assign_role:true,allowed_role_ids:['synthetic-role']}}]}};}};
+ const snapshots=[],window={nexerpAuth:context,MomoSettingsPermissions:{rememberContext(value){snapshots.push(value);}}},sandbox={window,showToast(){throw new Error('Unexpected loader error');},refreshRoleOptions(){},renderSettings(){}};runInNewContext('let users=[],roles=[],usersBackedBySupabase=false;\n'+loaderCode+'\nthis.load=loadUserManagementData;this.snapshot=()=>JSON.parse(JSON.stringify({users,roles,settingsManagementContext}));',sandbox);assert.equal(await sandbox.load(),true);assert.deepEqual(calls,['settings_role_context']);assert.equal(sandbox.snapshot().roles[0].hierarchy_level,0);assert.equal(sandbox.snapshot().roles[0].can_edit,true);assert.equal(sandbox.snapshot().users[0].department,'Team A');assert.equal(sandbox.snapshot().users[0].archiveProtected,true);assert.equal(snapshots[0].management_level,2);
 });

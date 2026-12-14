@@ -37,7 +37,7 @@ function fixture(options = {}) {
   const resultFor = async table => {
     calls.queries.push(table);
     if (table === 'profiles') return options.profileResult ?? { data: { organization_id: 'fixture-org', first_name: 'Synthetic', last_name: 'Person', email: SESSION.user.email, status: options.inactive ? 'inactive' : 'active' } };
-    if (table === 'user_roles') return options.roleError?{error:{code:'42501'}}:{ data: options.noRoles ? [] : [{ roles: { name: options.roleName??'Synthetic role', role_permissions: (options.permissions ?? ['orders.read']).map(permission_code => ({permission_code})) } }] };
+    if (table === 'user_roles') return options.roleError?{error:{code:'42501'}}:{ data: options.assignments ?? (options.noRoles ? [] : [{ roles: { name: options.roleName??'Synthetic role', is_active: options.roleActive ?? true, role_permissions: (options.permissions ?? ['orders.read']).map(permission_code => ({permission_code})) } }]) };
     if (table === 'organizations') return { data: { name: 'Synthetic organization' } };
     throw new Error('Unexpected fixture query.');
   };
@@ -46,6 +46,7 @@ function fixture(options = {}) {
     async rpc(name) {
       calls.rpc.push(name);
       if (name === 'is_settings_owner') return options.ownerProof ? options.ownerProof() : { data: options.settingsOwner === true };
+      if (name === 'settings_access_context') return options.settingsProof ? options.settingsProof() : {data:{actor_id:SESSION.user.id,organization_id:'fixture-org',can_manage:options.settingsOwner===true,is_global_admin:options.settingsOwner===true,management_level:options.settingsOwner?4:0}};
       if (name === 'report_access_capabilities') return options.reportProof ? options.reportProof() : { data: options.reportCapabilities ?? {can_view:false,can_edit:false,can_manage:false} };
       throw new Error('Unexpected fixture RPC.');
     },
@@ -92,8 +93,67 @@ test('protected settings and report administration require server owner proof ev
     assert.equal(f.window.nexerpAuth.settingsOwner, settingsOwner);
     assert.equal(f.window.nexerpAuth.can('reports.edit'), true);
     for (const code of ['users.manage', 'settings.manage', 'reports.manage']) assert.equal(f.window.nexerpAuth.can(code), settingsOwner);
-    assert.deepEqual(f.calls.rpc, ['is_settings_owner', 'report_access_capabilities']);
+    assert.deepEqual(f.calls.rpc, ['is_settings_owner', 'settings_access_context', 'report_access_capabilities']);
   }
+});
+
+test('disabled roles retain assignments without exposing their UI permissions', async () => {
+  const f=fixture({session:SESSION,roleActive:false,permissions:['orders.read','settings.manage'],settingsOwner:true});await flush();
+  assert.equal(f.node('#auth-gate').hidden,true);
+  assert.equal(f.window.nexerpAuth.can('orders.read'),false);
+  assert.equal(f.window.nexerpAuth.can('settings.manage'),false);
+  assert.equal(f.window.nexerpAuth.employeeAccess,false);
+  assert.equal(f.window.nexerpAuth.profile.roleName,'Идэвхгүй эрх');
+});
+
+test('mixed role assignments expose only enabled grants and keep reviewer isolation', async () => {
+  const assignments=[{roles:{name:'Disabled',is_active:false,role_permissions:[{permission_code:'finance.manage'}]}},
+    {roles:{name:'Employee',is_active:true,role_permissions:[{permission_code:'orders.read'}]}}];
+  const f=fixture({session:SESSION,assignments});await flush();
+  assert.equal(f.window.nexerpAuth.can('orders.read'),true);
+  assert.equal(f.window.nexerpAuth.can('finance.manage'),false);
+  assert.equal(f.window.nexerpAuth.profile.roleName,'Employee');
+  const reviewer=fixture({session:SESSION,assignments:[...assignments,{roles:{name:'Meta App Reviewer',is_active:false,role_permissions:[]}}]});await flush();
+  assert.equal(reviewer.window.nexerpAuth.employeeAccess,false);
+});
+
+test('explicit authorization refresh invalidates a live UI after role disable', async () => {
+  const f=fixture({session:SESSION});await flush();
+  const previous=f.window.nexerpAuth;f.options.roleActive=false;
+  await previous.refreshAuthorization();
+  assert.equal(f.window.nexerpAuth,undefined);
+  assert.equal(f.calls.reload,1);
+});
+
+const settingsProof=(level,extra={})=>({actor_id:SESSION.user.id,organization_id:'fixture-org',can_manage:level>0,is_global_admin:level>=3,management_level:level,...extra});
+test('scoped Settings proof enables head navigation without global management grants', async()=>{
+  const f=fixture({session:SESSION,permissions:['orders.read','users.manage','settings.manage'],settingsProof:async()=>({data:settingsProof(1)})});await flush();
+  assert.equal(f.window.nexerpAuth.settingsAccess,true);
+  assert.equal(f.window.nexerpAuth.settingsManagementLevel,1);
+  assert.equal(f.window.nexerpAuth.settingsGlobalAdmin,false);
+  assert.equal(f.window.nexerpAuth.settingsOwner,false);
+  assert.equal(f.window.nexerpAuth.can('users.manage'),false);
+  assert.equal(f.window.nexerpAuth.can('settings.manage'),false);
+});
+test('Director Settings proof permits explicit global management without fabricating owner identity',async()=>{
+  const f=fixture({session:SESSION,permissions:['users.manage','settings.manage','reports.manage'],settingsProof:async()=>({data:settingsProof(3)})});await flush();
+  assert.equal(f.window.nexerpAuth.settingsGlobalAdmin,true);
+  assert.equal(f.window.nexerpAuth.settingsOwner,false);
+  assert.equal(f.window.nexerpAuth.can('users.manage'),true);
+  assert.equal(f.window.nexerpAuth.can('settings.manage'),true);
+  assert.equal(f.window.nexerpAuth.can('reports.manage'),false);
+});
+test('mismatched and malformed scoped Settings proofs cannot expose administration',async()=>{
+  for(const proof of [settingsProof(2,{actor_id:'another-user'}),settingsProof(2,{organization_id:'another-org'}),settingsProof(1,{is_global_admin:true}),settingsProof(0,{can_manage:true})]){
+    const f=fixture({session:SESSION,settingsProof:async()=>({data:proof})});await flush();
+    assert.equal(f.window.nexerpAuth.settingsAccess,false);
+    assert.equal(f.window.nexerpAuth.settingsGlobalAdmin,false);
+  }
+});
+test('scoped Settings revocation clears previously loaded private administration state',async()=>{
+  let active=true;const f=fixture({session:SESSION,settingsProof:async()=>({data:settingsProof(active?2:0)})});await flush();
+  const previous=f.window.nexerpAuth;active=false;await previous.refreshAuthorization();
+  assert.equal(f.window.nexerpAuth,undefined);assert.equal(f.calls.reload,1);
 });
 
 test('owner proof errors fail closed without blocking ordinary authenticated access', async () => {
