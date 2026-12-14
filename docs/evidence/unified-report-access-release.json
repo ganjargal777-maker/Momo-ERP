@@ -1,6 +1,6 @@
 {
-  "status": "PREPARED_WAITING_FOR_FRESH_104_TABLE_RESTORE",
-  "checkedAtUtc": "2026-12-14T05:18:27.402Z",
+  "status": "READY_PENDING_SUPABASE_CONNECTOR_CONFIRMATION",
+  "checkedAtUtc": "2026-12-14T05:22:21.029Z",
   "scope": "MOMO_ERP_PERIODIC_REPORT_ACCESS_ONLY",
   "baseCommit": "b53dd3ecc6b473383bc0dca2bfcc6f08b57b4092",
   "tests": {
@@ -41,7 +41,7 @@
       "legacyCatalogPublished": false
     }
   },
-  "backupGate": "PENDING_CURRENT_104_TABLE_RESTORE",
+  "backupGate": "PASS_CURRENT_104_TABLE_RESTORE_AUTH_RETENTION_CODE_ROLLBACK_REAPPLY",
   "production": {
     "mutationsThisRelease": 0,
     "deployed": false,
@@ -126,5 +126,7 @@
   ],
   "originalBaseCommit": "160f9d2e81e89678201a3ee3662462a1804a93af",
   "codeCommit": "2ae598889d9d1dc4c87d58f8866e5aac5b07ad74",
-  "latestBackupEvidence": "unified-report-access-backup-preflight-20261214.json"
+  "latestBackupEvidence": "unified-report-access-backup-preflight-20261214.json",
+  "backupEvidenceSha256": "4b0bedcec94b91f0617de2723d6ef2d67117257ab0de392f308622a8f62ac53f",
+  "preparedSourceCommit": "a5197e7044bf47ac163c505953ba423bf51c877a"
 }

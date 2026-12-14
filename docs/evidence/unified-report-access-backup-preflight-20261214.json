@@ -1,0 +1,519 @@
+{
+  "schemaVersion": 1,
+  "checkedAtUtc": "2026-12-14T05:21:18.919Z",
+  "scope": "Fresh consistent current 9-schema application/Auth/history read-only capture; isolated PG17 restore; sole unified report access DDL; transaction, archive and exact post-deployment code rollback/reapply",
+  "projectRef": "lxjkkqypiwnnrjmnpick",
+  "status": "PASS",
+  "productionWrites": 0,
+  "productionDeploymentPerformed": false,
+  "paidProviderRequests": 0,
+  "earlierValidatorAttempts": [
+    {
+      "status": "FAIL",
+      "reason": "The existing Docker Desktop engine was stopped after the three-day approval gap. The first fresh capture stopped before pg_dump at Docker preflight; the existing local runtime was started hidden, then capture and the strict full gate reran. No production writes occurred."
+    }
+  ],
+  "rawBusinessRowsPrinted": false,
+  "secretsPrinted": false,
+  "freshCapture": {
+    "status": "PASS",
+    "capturedAtUtc": "2026-12-14T05:16:56.546Z",
+    "protectedDirectory": "C:\\Users\\begii\\AppData\\Local\\Temp\\MomoERP-report-access-predeploy-20261214-RggkRa\\momo-consistent-capture-2811830c-ae80-44bc-a798-cd375075f8f8",
+    "ownerOnlyAclVerified": true,
+    "roleGlobalsIncluded": false,
+    "fullDatabaseBackup": false,
+    "storageObjectsIncluded": false,
+    "providerConfigurationIncluded": false,
+    "largeObjectsIncluded": false,
+    "sourceTransactionReadOnly": true,
+    "singleConsistentSnapshotVerified": true,
+    "originalPgDumpInvocations": 1,
+    "allSqlDerivedOfflineFromSameArchive": true,
+    "sourceTablesVerified": 104,
+    "schemas": [
+      "public",
+      "momo_bot_private",
+      "momo_core_private",
+      "momo_messaging",
+      "momo_social_private",
+      "momo_reports_private",
+      "momo_employee_private",
+      "auth",
+      "supabase_migrations"
+    ],
+    "tableCountsBySchema": {
+      "public": 38,
+      "momo_bot_private": 1,
+      "momo_core_private": 1,
+      "momo_messaging": 27,
+      "momo_social_private": 0,
+      "momo_reports_private": 2,
+      "momo_employee_private": 7,
+      "auth": 27,
+      "supabase_migrations": 1
+    },
+    "archiveSha256": "6aa42f84bb1817f2d7e66471797e2789599c14ce613d2e741ee7578433488d68",
+    "manifestSha256": "66feedb51ddd9f0d7ecdfb3b8d57bf07f54f65110f7e67f022524285d6cd5e30",
+    "sslMode": "verify-full",
+    "endpoint": "existing exact authorized session pooler",
+    "temporaryCredentialFileRemoved": true,
+    "includesPrivateEmployeeReportsAndRolePermissionScopes": true,
+    "includesEmployeeArchiveAndRequestTables": true,
+    "currentManifestCoverageGuard": {
+      "status": "PASS",
+      "attendanceRequired": true,
+      "employeeArchiveRequired": true,
+      "employeeArchiveTablesCovered": [
+        "employee_archives",
+        "employee_archive_requests"
+      ],
+      "authorizationTablesCovered": [
+        "public.roles",
+        "public.role_permissions",
+        "public.user_roles",
+        "public.role_permission_scopes"
+      ]
+    },
+    "concurrentScopeNote": "All current public/private application tables, including already-existing boost archive data, are included and strictly retained. No unrelated feature deployment or mutation was performed.",
+    "offlineSchemaAclProjectionRepair": {
+      "canonicalArchiveUnchanged": true,
+      "canonicalSchemaAclSectionBoundariesVerified": true,
+      "tocMatchedSections": 6,
+      "statementsByFile": {
+        "schema.sql": 10,
+        "auth_schema.sql": 6
+      },
+      "originalManifestSha256": "faa4dd1c00c990e9d9cf9ad7e2c23a2c711fc054fce7bd0aa12b513fe084e429"
+    }
+  },
+  "reviewedMigration": {
+    "name": "20261211155116_unified_periodic_report_access.sql",
+    "sha256": "2e8db4db9927ca2747c9dee124fe93665be631876079c891ec6a3c9d017a17bb",
+    "selectedPendingMigrations": 1,
+    "ddlOnly": true,
+    "permittedAdditionalBusinessRows": [],
+    "permittedOriginalRowMutations": 0,
+    "migrationHistoryEffect": "One new local applied-migration ledger row; code rollback preserves the ledger and reapply does not insert again."
+  },
+  "restoreValidation": {
+    "status": "PASS",
+    "database": "isolated-local-postgresql17.6.1.166",
+    "restoredPublicTables": 38,
+    "restoredApplicationTables": 76,
+    "restoredAuthTables": 27,
+    "restoredMigrationCount": 37,
+    "privateSchemaRowsAndRollbackVerified": true,
+    "authMigrationHistoryDataIncluded": true,
+    "pendingMigrationsApplied": 1,
+    "pendingMigrationsRollbackRehearsed": 1,
+    "rollbackDatabaseRestored": true,
+    "realAuthApplicationCombinedRestoreVerified": true,
+    "realProfileTriggerVerified": true,
+    "restoredSessionLookupAndRpcGuardsVerified": true,
+    "combinedSyntheticAuthStubs": 0,
+    "noopProfileTriggerUsed": false,
+    "checkedForeignKeys": 196,
+    "syntheticProbes": {
+      "checks": [
+        "real_auth_profile_trigger_enabled_and_origin_mode",
+        "confirmed_and_invited_profiles_from_real_trigger",
+        "organization_uses_trusted_app_metadata",
+        "profile_and_session_foreign_keys_deny_missing_user",
+        "actual_session_live_user_binding_expiry_and_missing_cases",
+        "enforced_revocation_denies_existing_auth_session",
+        "restored_auth_claim_functions",
+        "authenticated_profile_RLS_own_only",
+        "authenticated_auth_session_read_denied",
+        "actual_user_RPC_live_session_reaches_permission_gate",
+        "deleted_session_denied_with_stale_claims",
+        "deleted_auth_user_cascades_only_synthetic_profile_and_session"
+      ],
+      "pass": 12,
+      "runs": 2,
+      "allSyntheticWritesRolledBack": true
+    },
+    "employeeSocialRestoredAuthProbes": {
+      "checks": [
+        "real_restored_Auth_trigger_creates_active_profiles",
+        "roleless_employee_context_and_narrow_directory",
+        "foreign_organization_and_external_reviewer_excluded",
+        "reviewer_legacy_Messenger_permission_preserved",
+        "finance_draft_private_and_developer_denied",
+        "unified_public_Settings_roles_and_permission_local_scopes",
+        "legacy_self_role_edit_guard_restored",
+        "configured_Owner_only_protected_Settings_permissions",
+        "published_payslip_recipient_only",
+        "department_head_approves_other_employee_leave",
+        "self_leave_approval_denied",
+        "inactive_employee_denied",
+        "all_synthetic_social_Auth_and_business_writes_rolled_back"
+      ],
+      "pass": 13,
+      "runs": 5,
+      "realSessionFixtures": true,
+      "allSyntheticWritesRolledBack": true
+    },
+    "localRestoreIsolation": {
+      "network": "none",
+      "publishedPorts": 0,
+      "verified": true
+    },
+    "fullRowRetention": {
+      "tablesVerified": 104,
+      "originalHistoryRowsStrictlyPreserved": true,
+      "onlyHistoryAddition": "One local applied-migration row; code rollback/reapply leaves it unchanged.",
+      "algorithm": "Private per-run HMAC-SHA256 row multiset; exact original columns/order/types and multiplicity; no raw rows or key printed",
+      "phases": {
+        "initialRestore": {
+          "application": {
+            "status": "PASS",
+            "tables": 76,
+            "originalRowMultiplicityPreserved": true,
+            "exactProjectionEqual": true,
+            "additionalRows": 0,
+            "baselineAggregateHmac": "0c8bd896dcdf1d316a8eaeec9cdaae8e5b3b47394cdcf1ebfec8712dd9a16e35",
+            "currentAggregateHmac": "0c8bd896dcdf1d316a8eaeec9cdaae8e5b3b47394cdcf1ebfec8712dd9a16e35"
+          },
+          "auth": {
+            "status": "PASS",
+            "tables": 27,
+            "originalRowMultiplicityPreserved": true,
+            "exactProjectionEqual": true,
+            "additionalRows": 0,
+            "baselineAggregateHmac": "3d2fa50e7651765f843ad991d13e267b372cf96e1dff2e8889753717251887de",
+            "currentAggregateHmac": "3d2fa50e7651765f843ad991d13e267b372cf96e1dff2e8889753717251887de"
+          },
+          "migrationHistory": {
+            "status": "PASS",
+            "tables": 1,
+            "baselineRows": 37,
+            "currentRows": 37,
+            "additionalRows": 0,
+            "baselineAggregateHmac": "f59dad0983107fc0b6424d0ba69a4b5a1cdf71916384226458cc4f14c04ccfac",
+            "currentAggregateHmac": "f59dad0983107fc0b6424d0ba69a4b5a1cdf71916384226458cc4f14c04ccfac",
+            "exactProjectionEqual": true,
+            "originalRowMultiplicityPreserved": true,
+            "rowsPrinted": false,
+            "keyPrinted": false
+          }
+        },
+        "probeRollback": {
+          "application": {
+            "status": "PASS",
+            "tables": 76,
+            "originalRowMultiplicityPreserved": true,
+            "exactProjectionEqual": true,
+            "additionalRows": 0,
+            "baselineAggregateHmac": "0c8bd896dcdf1d316a8eaeec9cdaae8e5b3b47394cdcf1ebfec8712dd9a16e35",
+            "currentAggregateHmac": "0c8bd896dcdf1d316a8eaeec9cdaae8e5b3b47394cdcf1ebfec8712dd9a16e35"
+          },
+          "auth": {
+            "status": "PASS",
+            "tables": 27,
+            "originalRowMultiplicityPreserved": true,
+            "exactProjectionEqual": true,
+            "additionalRows": 0,
+            "baselineAggregateHmac": "3d2fa50e7651765f843ad991d13e267b372cf96e1dff2e8889753717251887de",
+            "currentAggregateHmac": "3d2fa50e7651765f843ad991d13e267b372cf96e1dff2e8889753717251887de"
+          },
+          "migrationHistory": {
+            "status": "PASS",
+            "tables": 1,
+            "baselineRows": 37,
+            "currentRows": 37,
+            "additionalRows": 0,
+            "baselineAggregateHmac": "f59dad0983107fc0b6424d0ba69a4b5a1cdf71916384226458cc4f14c04ccfac",
+            "currentAggregateHmac": "f59dad0983107fc0b6424d0ba69a4b5a1cdf71916384226458cc4f14c04ccfac",
+            "exactProjectionEqual": true,
+            "originalRowMultiplicityPreserved": true,
+            "rowsPrinted": false,
+            "keyPrinted": false
+          }
+        },
+        "migrationTransactionRollback": {
+          "application": {
+            "status": "PASS",
+            "tables": 76,
+            "originalRowMultiplicityPreserved": true,
+            "exactProjectionEqual": true,
+            "additionalRows": 0,
+            "baselineAggregateHmac": "0c8bd896dcdf1d316a8eaeec9cdaae8e5b3b47394cdcf1ebfec8712dd9a16e35",
+            "currentAggregateHmac": "0c8bd896dcdf1d316a8eaeec9cdaae8e5b3b47394cdcf1ebfec8712dd9a16e35"
+          },
+          "auth": {
+            "status": "PASS",
+            "tables": 27,
+            "originalRowMultiplicityPreserved": true,
+            "exactProjectionEqual": true,
+            "additionalRows": 0,
+            "baselineAggregateHmac": "3d2fa50e7651765f843ad991d13e267b372cf96e1dff2e8889753717251887de",
+            "currentAggregateHmac": "3d2fa50e7651765f843ad991d13e267b372cf96e1dff2e8889753717251887de"
+          },
+          "migrationHistory": {
+            "status": "PASS",
+            "tables": 1,
+            "baselineRows": 37,
+            "currentRows": 37,
+            "additionalRows": 0,
+            "baselineAggregateHmac": "f59dad0983107fc0b6424d0ba69a4b5a1cdf71916384226458cc4f14c04ccfac",
+            "currentAggregateHmac": "f59dad0983107fc0b6424d0ba69a4b5a1cdf71916384226458cc4f14c04ccfac",
+            "exactProjectionEqual": true,
+            "originalRowMultiplicityPreserved": true,
+            "rowsPrinted": false,
+            "keyPrinted": false
+          }
+        },
+        "appliedReviewedMigrations": {
+          "application": {
+            "status": "PASS",
+            "tables": 76,
+            "originalRowMultiplicityPreserved": true,
+            "exactProjectionEqual": true,
+            "additionalRows": 0,
+            "baselineAggregateHmac": "0c8bd896dcdf1d316a8eaeec9cdaae8e5b3b47394cdcf1ebfec8712dd9a16e35",
+            "currentAggregateHmac": "0c8bd896dcdf1d316a8eaeec9cdaae8e5b3b47394cdcf1ebfec8712dd9a16e35"
+          },
+          "auth": {
+            "status": "PASS",
+            "tables": 27,
+            "originalRowMultiplicityPreserved": true,
+            "exactProjectionEqual": true,
+            "additionalRows": 0,
+            "baselineAggregateHmac": "3d2fa50e7651765f843ad991d13e267b372cf96e1dff2e8889753717251887de",
+            "currentAggregateHmac": "3d2fa50e7651765f843ad991d13e267b372cf96e1dff2e8889753717251887de"
+          },
+          "migrationHistory": {
+            "status": "PASS",
+            "tables": 1,
+            "baselineRows": 37,
+            "currentRows": 38,
+            "additionalRows": 1,
+            "baselineAggregateHmac": "f59dad0983107fc0b6424d0ba69a4b5a1cdf71916384226458cc4f14c04ccfac",
+            "currentAggregateHmac": "9596526293be8d44c5d8c306b2a41de1275066040a5d2877ecc746b13d8e24f3",
+            "exactProjectionEqual": false,
+            "originalRowMultiplicityPreserved": true,
+            "rowsPrinted": false,
+            "keyPrinted": false
+          }
+        },
+        "combinedArchiveRecovery": {
+          "application": {
+            "status": "PASS",
+            "tables": 76,
+            "originalRowMultiplicityPreserved": true,
+            "exactProjectionEqual": true,
+            "additionalRows": 0,
+            "baselineAggregateHmac": "0c8bd896dcdf1d316a8eaeec9cdaae8e5b3b47394cdcf1ebfec8712dd9a16e35",
+            "currentAggregateHmac": "0c8bd896dcdf1d316a8eaeec9cdaae8e5b3b47394cdcf1ebfec8712dd9a16e35"
+          },
+          "auth": {
+            "status": "PASS",
+            "tables": 27,
+            "originalRowMultiplicityPreserved": true,
+            "exactProjectionEqual": true,
+            "additionalRows": 0,
+            "baselineAggregateHmac": "3d2fa50e7651765f843ad991d13e267b372cf96e1dff2e8889753717251887de",
+            "currentAggregateHmac": "3d2fa50e7651765f843ad991d13e267b372cf96e1dff2e8889753717251887de"
+          },
+          "migrationHistory": {
+            "status": "PASS",
+            "tables": 1,
+            "baselineRows": 37,
+            "currentRows": 37,
+            "additionalRows": 0,
+            "baselineAggregateHmac": "f59dad0983107fc0b6424d0ba69a4b5a1cdf71916384226458cc4f14c04ccfac",
+            "currentAggregateHmac": "f59dad0983107fc0b6424d0ba69a4b5a1cdf71916384226458cc4f14c04ccfac",
+            "exactProjectionEqual": true,
+            "originalRowMultiplicityPreserved": true,
+            "rowsPrinted": false,
+            "keyPrinted": false
+          }
+        },
+        "postDeploymentCodeRollback": {
+          "application": {
+            "status": "PASS",
+            "tables": 76,
+            "originalRowMultiplicityPreserved": true,
+            "exactProjectionEqual": true,
+            "additionalRows": 0,
+            "baselineAggregateHmac": "0c8bd896dcdf1d316a8eaeec9cdaae8e5b3b47394cdcf1ebfec8712dd9a16e35",
+            "currentAggregateHmac": "0c8bd896dcdf1d316a8eaeec9cdaae8e5b3b47394cdcf1ebfec8712dd9a16e35"
+          },
+          "auth": {
+            "status": "PASS",
+            "tables": 27,
+            "originalRowMultiplicityPreserved": true,
+            "exactProjectionEqual": true,
+            "additionalRows": 0,
+            "baselineAggregateHmac": "3d2fa50e7651765f843ad991d13e267b372cf96e1dff2e8889753717251887de",
+            "currentAggregateHmac": "3d2fa50e7651765f843ad991d13e267b372cf96e1dff2e8889753717251887de"
+          },
+          "migrationHistory": {
+            "status": "PASS",
+            "tables": 1,
+            "baselineRows": 38,
+            "currentRows": 38,
+            "additionalRows": 0,
+            "baselineAggregateHmac": "9596526293be8d44c5d8c306b2a41de1275066040a5d2877ecc746b13d8e24f3",
+            "currentAggregateHmac": "9596526293be8d44c5d8c306b2a41de1275066040a5d2877ecc746b13d8e24f3",
+            "exactProjectionEqual": true,
+            "originalRowMultiplicityPreserved": true,
+            "rowsPrinted": false,
+            "keyPrinted": false
+          }
+        },
+        "reapplicationAfterCodeRollback": {
+          "application": {
+            "status": "PASS",
+            "tables": 76,
+            "originalRowMultiplicityPreserved": true,
+            "exactProjectionEqual": true,
+            "additionalRows": 0,
+            "baselineAggregateHmac": "0c8bd896dcdf1d316a8eaeec9cdaae8e5b3b47394cdcf1ebfec8712dd9a16e35",
+            "currentAggregateHmac": "0c8bd896dcdf1d316a8eaeec9cdaae8e5b3b47394cdcf1ebfec8712dd9a16e35"
+          },
+          "auth": {
+            "status": "PASS",
+            "tables": 27,
+            "originalRowMultiplicityPreserved": true,
+            "exactProjectionEqual": true,
+            "additionalRows": 0,
+            "baselineAggregateHmac": "3d2fa50e7651765f843ad991d13e267b372cf96e1dff2e8889753717251887de",
+            "currentAggregateHmac": "3d2fa50e7651765f843ad991d13e267b372cf96e1dff2e8889753717251887de"
+          },
+          "migrationHistory": {
+            "status": "PASS",
+            "tables": 1,
+            "baselineRows": 38,
+            "currentRows": 38,
+            "additionalRows": 0,
+            "baselineAggregateHmac": "9596526293be8d44c5d8c306b2a41de1275066040a5d2877ecc746b13d8e24f3",
+            "currentAggregateHmac": "9596526293be8d44c5d8c306b2a41de1275066040a5d2877ecc746b13d8e24f3",
+            "exactProjectionEqual": true,
+            "originalRowMultiplicityPreserved": true,
+            "rowsPrinted": false,
+            "keyPrinted": false
+          }
+        }
+      }
+    },
+    "sourceSnapshotLinkage": {
+      "status": "PASS",
+      "canonicalArchiveMatchesManifest": true,
+      "manifestProvesSingleConsistentSnapshot": true,
+      "allSixRestoredFilesMatchManifestAndActualHashes": [
+        {
+          "name": "schema.sql",
+          "sha256": "45df601d0ab085a3062d716842f9cdab1f131b8e3fdda198fa15003abfd24182",
+          "actualMatchesManifestAndRestoredInput": true
+        },
+        {
+          "name": "public_data.sql",
+          "sha256": "bdad49156f2bef746633766ed55c6d187e8c4e8658dcc077ae255321d31ad689",
+          "actualMatchesManifestAndRestoredInput": true
+        },
+        {
+          "name": "auth_schema.sql",
+          "sha256": "6e81adc3d2fb0896df3fff510fdb4bac94cf3118b828321dfc4efed6c5617f52",
+          "actualMatchesManifestAndRestoredInput": true
+        },
+        {
+          "name": "auth_data.sql",
+          "sha256": "632469f6e39b76bd524f3d10e4ff58ded23c7f2f91975b011cdaf8dea972df17",
+          "actualMatchesManifestAndRestoredInput": true
+        },
+        {
+          "name": "history_schema.sql",
+          "sha256": "bd6e9722ca24970f24682202cbce0c6639bb946772508b91859b38610fa09b36",
+          "actualMatchesManifestAndRestoredInput": true
+        },
+        {
+          "name": "history_data.sql",
+          "sha256": "b709bd6b71e0a63c7f05796fed9ab557f1a713b81f8ac024b268fddb602b2f3f",
+          "actualMatchesManifestAndRestoredInput": true
+        }
+      ],
+      "reviewedMigrationIdenticalToCurrentFile": true
+    },
+    "rawLegacyValidatorSnapshotFlag": false,
+    "legacyFlagExplanation": "The older raw validator hardcodes snapshot fields false. This composite proof independently verifies canonical capture manifest/archive and all six actual restore input hashes. Raw validator output is unchanged."
+  },
+  "postDeploymentCodeRollback": {
+    "targetedSchemaSyntaxRehearsal": {
+      "status": "NOT_RUN_SEPARATELY",
+      "scope": "Exact code rollback/reapply is exercised by this fresh full real-Auth restore gate; prior separate syntax rehearsal is recorded in the December11 evidence."
+    },
+    "status": "PASS_LOCAL_ONLY",
+    "protectedArtifactPath": "C:\\Users\\begii\\AppData\\Local\\Temp\\MomoERP-report-access-predeploy-20261214-RggkRa\\momo-consistent-capture-2811830c-ae80-44bc-a798-cd375075f8f8\\unified-report-access-code-rollback.sql",
+    "artifactSha256": "756a60798836cc45c864e90b91d4a5d94c57cadb6d8d912a2c5dbe8c6310ae7e",
+    "originalFunctions": [
+      {
+        "signature": "momo_reports_private.actor_department(uuid,uuid,boolean)",
+        "definitionSha256": "41997d41301550459e243c2fe48d99e77bbb8473b0b39815c3cf3657c61a1d4f",
+        "definitionAndAclSha256": "5b6b3b20346d8aa2115a949aa1f8dffa3faae7cdef7f526d5e35c4d9807e49a0",
+        "sourceDefinitionSha256": "41997d41301550459e243c2fe48d99e77bbb8473b0b39815c3cf3657c61a1d4f",
+        "sourceAclSha256": "c027e95beca64045f15d2075c66162eeeeb192e6756be61c73f91c7ce14dd4f3",
+        "originalDefinitionMatchesReadOnlySourceHash": true
+      },
+      {
+        "signature": "momo_reports_private.can_department(uuid,boolean)",
+        "definitionSha256": "766896d985e77ca147d2d50c4288e137e6910f11f21a3990928efddb05952efd",
+        "definitionAndAclSha256": "9bfdd65e0bc3d5125cedd30618df33bef4a7a6ae9ccee82851e8d9f928cc39f7",
+        "sourceDefinitionSha256": "766896d985e77ca147d2d50c4288e137e6910f11f21a3990928efddb05952efd",
+        "sourceAclSha256": "48cbe0bdca3235e1dba22f9504e61b3c8e254ede516a33fa6fe51f6537916ca9",
+        "originalDefinitionMatchesReadOnlySourceHash": true
+      },
+      {
+        "signature": "momo_reports_private.context()",
+        "definitionSha256": "0282ad7b215691eba2562a8c97f8fc60a26d8f047017caaebce12994a8dd9a2a",
+        "definitionAndAclSha256": "91dc949752be2aefd6dde565daf161cb220404a7c0016c6944656b26e0f206d3",
+        "sourceDefinitionSha256": "0282ad7b215691eba2562a8c97f8fc60a26d8f047017caaebce12994a8dd9a2a",
+        "sourceAclSha256": "48cbe0bdca3235e1dba22f9504e61b3c8e254ede516a33fa6fe51f6537916ca9",
+        "originalDefinitionMatchesReadOnlySourceHash": true
+      },
+      {
+        "signature": "momo_reports_private.rollover(text)",
+        "definitionSha256": "7b6647276be1a63dcd894027cac498b4c7818c81ec862fc98d3e55c3d9ea9d31",
+        "definitionAndAclSha256": "0d5c91d0960d8c5845d4f867e49bf1cc3a8759ad053989e7d61fae3fec33b0d7",
+        "sourceDefinitionSha256": "7b6647276be1a63dcd894027cac498b4c7818c81ec862fc98d3e55c3d9ea9d31",
+        "sourceAclSha256": "48cbe0bdca3235e1dba22f9504e61b3c8e254ede516a33fa6fe51f6537916ca9",
+        "originalDefinitionMatchesReadOnlySourceHash": true
+      },
+      {
+        "signature": "momo_reports_private.set_assignment(jsonb)",
+        "definitionSha256": "ebaece5aff95da7b840f07baee9ff77891cd05c9f8092f4f05f0a23de1d8c355",
+        "definitionAndAclSha256": "cf8c00bacdbfa300c9dfe2ec9814bf9a8032c81d6a0775068b3778e001492948",
+        "sourceDefinitionSha256": "ebaece5aff95da7b840f07baee9ff77891cd05c9f8092f4f05f0a23de1d8c355",
+        "sourceAclSha256": "48cbe0bdca3235e1dba22f9504e61b3c8e254ede516a33fa6fe51f6537916ca9",
+        "originalDefinitionMatchesReadOnlySourceHash": true
+      }
+    ],
+    "originalPolicySha256": "a581f80bd4fa131e2621d5d300665f41988704262b8e065fa4c7aac6189dd487",
+    "baselineDefinitionsAndAclFingerprint": "7b476ce4784f91a5aa00cc9266e500686baee64b7840362fb66b75920e110037",
+    "baselineDefinitionsAndAclsRestored": true,
+    "reapplicationRestoresFinalDefinitionsAndAcls": true,
+    "dropOrder": [
+      "public.report_set_access(jsonb)",
+      "public.report_access_capabilities()",
+      "momo_reports_private.set_access(jsonb)",
+      "momo_reports_private.access_capabilities()"
+    ],
+    "tablesDropped": 0,
+    "migrationLedgerNotDeletedOrRewritten": true,
+    "productionExecuted": false,
+    "procedure": [
+      "Pause report writes and verify exact target, deployed definitions and fresh backup before use.",
+      "Run protected SQL transaction: restore five exact prior function definitions and prior assignment read policy; drop the two new public wrappers before their two private implementations, without CASCADE.",
+      "Do not drop tables or delete reports, assignments or migration history.",
+      "After rollback verify function/policy/ACL metadata and original data fingerprints; perform hosted acceptance separately."
+    ],
+    "scopeNote": "Original definitions were exported from the restored canonical production archive and each matches a read-only production definition SHA256. CREATE OR REPLACE preserves existing function owner/ACL; sandbox verifies exact local baseline ACL and metadata. Production ACL hashes are recorded without plaintext and must be rechecked at use."
+  },
+  "limitations": [
+    "Offline restore does not verify hosted Auth service/JWT signatures, provider configuration or storage objects.",
+    "Global role definitions and large objects are outside this scoped backup; canonical archive is retained unchanged.",
+    "Snapshot proves source at capturedAtUtc; later production changes are not asserted absent.",
+    "Separate application-only baseline uses lightweight Auth references; combined real Auth/application proof uses zero synthetic Auth stubs.",
+    "No production migration, code rollback, deployment, OpenAI call or paid test was performed by this gate."
+  ]
+}
