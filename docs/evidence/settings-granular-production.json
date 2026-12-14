@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "status": "PASS",
-  "checkedAtUtc": "2026-12-14T12:23:32.280Z",
+  "checkedAtUtc": "2026-12-14T12:23:32.28Z",
   "projectRef": "lxjkkqypiwnnrjmnpick",
   "scope": "Independent Settings menu/staff/role capabilities with protected core Admin and scoped hierarchy",
   "migration": {
@@ -95,5 +95,15 @@
   },
   "providerAndProductionSendChanges": false,
   "autoReplyEnabled": false,
-  "uiDeploymentAndBrowserVerification": "Pending commit publication; root verifies next"
+  "uiDeploymentAndBrowserVerification": {
+    "InitialCommit": "b5939c68573cf333d7f4e41dcc394de75fb55529",
+    "Vercel": "SUCCESS",
+    "PublicAssets": 6,
+    "AssetHashesMatch": true,
+    "AuthenticatedAdminCheckboxesEnabled": 8,
+    "SaveButtonEnabled": true,
+    "ErrorVisible": false,
+    "RealEmployeeSavePerformed": false,
+    "RetainedScopeFollowup": "Focused browser save/reopen test PASS 1; original own/department values preserved; final UI followup deploy verified by root after publication"
+  }
 }

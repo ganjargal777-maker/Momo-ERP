@@ -136,5 +136,41 @@
   "productionEmployeeAssignmentsChangedByThisGate": false,
   "credentialsPrinted": false,
   "rawBusinessRowsPrinted": false,
-  "fullSuiteRepeated": false
+  "fullSuiteRepeated": false,
+  "retainedScopeFollowUp": {
+    "status": "PASS",
+    "checkedAtUtc": "2026-12-14T12:29:03.2325809Z",
+    "scope": "Read-only independent review of minimal retained-scope checkbox-save fix",
+    "rootCause": "Disabled non-grantable permissions were forcibly rendered as organization scope, mutating the submit state even when only Settings checkbox changed.",
+    "fix": "Existing checked non-grantable own/department/organization scope remains the sole disabled option and exact submit value.",
+    "test": {
+      "networkAborted": true,
+      "name": "Admin role edits preserve original checked non-grantable scopes while adding Settings menu access",
+      "assertions": [
+        "Original selected protected codes remain disabled and retain department/own values.",
+        "Adding settings.read submits unchanged prior scopes with organization for the new Settings menu capability.",
+        "Saved fixture role reopens with exact persisted scopes and Settings checkbox selected."
+      ],
+      "fail": 0,
+      "skipped": 0,
+      "status": "PASS",
+      "pass": 1,
+      "syntheticBrowserOnly": true,
+      "reportedBy": "settings_granular_ui"
+    },
+    "sourcePins": [
+      {
+        "file": "dist/settings-permissions.js",
+        "sha256": "5c5dcee24b96fe54fe390a8f51cae5237a3ebd0ebf7328cde50974568261a853"
+      },
+      {
+        "file": "test/settings-permissions-ui.test.mjs",
+        "sha256": "9d790d2693ae27a5eea1e80e8ff3eee82036f101631777fc6e376cbfa41d14af"
+      }
+    ],
+    "sqlChanged": false,
+    "productionRoleChangesPerformedByReview": false,
+    "fullSuiteRerun": false,
+    "diffCheck": "PASS"
+  }
 }
