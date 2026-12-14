@@ -20,7 +20,7 @@
     const prior=new Map(array(automatic?.previous?.metrics).map(row=>[key(row),row]));
     return array(automatic?.current?.metrics).map(row=>metric({...row,previous:prior.get(key(row))?.available===false?null:prior.get(key(row))?.actual}));
   }
-  function textPages(value,width=95,maxLines=14){
+  function textPages(value,width=80,maxLines=10){
     const lines=[];
     for(const paragraph of (text(value)||'Бөглөгдөөгүй').split(/\r?\n/u)){
       if(!paragraph){lines.push('');continue;}
@@ -85,9 +85,10 @@
         const details=[];
         for(const [page,rows]of chunks(rawRows,6).entries()){
           const {s,box}=base({title:title+(rawRows.length>6?' '+(page+1)+'/'+Math.ceil(rawRows.length/6):''),subtitle});
-          const body=rows.map((r,rowIndex)=>cols.map(i=>{const full=typeof r[i]==='number'?fmt(r[i]):text(r[i])||'—';if(full.length>58){details.push((text(r[0])||'Мөр '+(page*6+rowIndex+1))+' / '+headers[i]+': '+full);return full.slice(0,55)+'…';}return full;}));
+          const columnWidths=widths??cols.map((_,i)=>i===0?2.7:6.4/Math.max(1,cols.length-1));
+          const body=rows.map((r,rowIndex)=>cols.map((i,column)=>{const full=typeof r[i]==='number'?fmt(r[i]):text(r[i])||'—',limit=Math.max(14,Math.floor(columnWidths[column]*16));if(full.length>limit){details.push((text(r[0])||'Мөр '+(page*6+rowIndex+1))+' / '+headers[i]+': '+full);return full.slice(0,limit-1)+'…';}return full;}));
           const head=cols.map(i=>({text:headers[i],options:{bold:true,color:STYLE.background,fill:STYLE.ink}}));
-          s.addTable([head,...body],{x:.45,y:1.4,w:9.1,colW:widths??cols.map((_,i)=>i===0?2.7:6.4/Math.max(1,cols.length-1)),fontFace:STYLE.bodyFont,fontSize:10.5,color:STYLE.ink,border:{type:'solid',pt:.4,color:STYLE.rule},fill:STYLE.background,margin:4,autoPage:false,rowH:.48,headerRows:1});
+          s.addTable([head,...body],{x:.45,y:1.4,w:9.1,colW:columnWidths,fontFace:STYLE.bodyFont,fontSize:10.5,color:STYLE.ink,border:{type:'solid',pt:.4,color:STYLE.rule},fill:STYLE.background,margin:4,autoPage:false,rowH:.48,headerRows:1});
           box('—: Бөглөгдөөгүй. Хоосон утгыг 0 гэж тооцоогүй.',{x:.5,y:4.91,w:9,h:.15,fontSize:7.5,color:STYLE.muted});
         }
         if(details.length)paragraphs(title+' / Дэлгэрэнгүй',details.join('\n\n'),subtitle);
@@ -100,7 +101,7 @@
       const byUnit=new Map();for(const m of values)if(m.actual!==null&&m.previous!==null){if(!byUnit.has(m.unit))byUnit.set(m.unit,[]);byUnit.get(m.unit).push(m);}
       for(const [unit,rows]of byUnit)for(const group of chunks(rows,6)){
         const {s,box}=base({title:title+' / Харьцуулалт',subtitle:subtitle+' / '+(unit||'Нэгж оруулаагүй')});
-        s.addChart(deck.ChartType.bar,[{name:'Өмнөх үе',labels:group.map(m=>m.label),values:group.map(m=>m.previous)},{name:'Гүйцэтгэл',labels:group.map(m=>m.label),values:group.map(m=>m.actual)}],{x:.55,y:1.5,w:8.9,h:3.25,barDir:'col',catName:'',grouping:'clustered',showLegend:true,legendPos:'b',legendFontFace:STYLE.bodyFont,legendFontSize:9,showTitle:false,showValue:true,showBorder:false,chartColors:[STYLE.blue,STYLE.yellow],catAxisLabelFontFace:STYLE.bodyFont,catAxisLabelFontSize:9,valAxisLabelFontFace:STYLE.bodyFont,valAxisLabelFontSize:9,dataLabelFormatCode:'#,##0.##',dataLabelPosition:'outEnd',showMarker:false,showCatName:false});
+        s.addChart(deck.ChartType.bar,[{name:'Өмнөх үе',labels:group.map(m=>m.label+(m.scope?' · '+m.scope:'')),values:group.map(m=>m.previous)},{name:'Гүйцэтгэл',labels:group.map(m=>m.label+(m.scope?' · '+m.scope:'')),values:group.map(m=>m.actual)}],{x:.55,y:1.5,w:8.9,h:3.25,barDir:'col',catName:'',grouping:'clustered',showLegend:true,legendPos:'b',legendFontFace:STYLE.bodyFont,legendFontSize:9,showTitle:false,showValue:true,showBorder:false,chartColors:[STYLE.blue,STYLE.yellow],catAxisLabelFontFace:STYLE.bodyFont,catAxisLabelFontSize:9,valAxisLabelFontFace:STYLE.bodyFont,valAxisLabelFontSize:9,dataLabelFormatCode:'#,##0.##',dataLabelPosition:'outEnd',showMarker:false,showCatName:false});
         box('Өмнөх болон одоогийн утга хоёул бүртгэлтэй үзүүлэлтийг харуулав.',{x:.5,y:4.91,w:9,h:.15,fontSize:7.5,color:STYLE.muted});
       }
     }
@@ -132,7 +133,7 @@
       if(!rows.length)paragraphs('Гүйцэтгэл, асуудал, дараагийн төлөвлөгөө','Бөглөгдөөгүй',subtitle);
       for(const row of rows){
         const source=text(row.period_start)+' — '+text(row.period_end),sourceSubtitle=department.title+' / '+source;
-        if(!savedMetrics.length||row.period_start<report.from||row.period_end>report.to){const manual=array(row.data?.metrics).map(metric);if(manual.length)metricSlides('Эх тайлангийн үзүүлэлт',manual,sourceSubtitle+(row.period_start<report.from||row.period_end>report.to?' / Хугацаа хэсэгчлэн давхцсан':''));}
+        if(!savedMetrics.length||row.period_start<report.from||row.period_end>report.to||array(row.data?.metrics).some(value=>text(value?.scope))){const manual=array(row.data?.metrics).map(metric);if(manual.length)metricSlides('Эх тайлангийн үзүүлэлт',manual,sourceSubtitle+(row.period_start<report.from||row.period_end>report.to?' / Хугацаа хэсэгчлэн давхцсан':''));}
         if(department.type==='purchasing'&&row.data?.product_order)operations(row.data.product_order,null,sourceSubtitle+' / Хадгалсан');
         for(const [field,label]of Object.entries(PARTS))paragraphs(label,row.data?.[field]||'Бөглөгдөөгүй',sourceSubtitle);
         const actions=array(row.data?.actions);table('Хариуцсан ажил, хугацаа',['Ажил','Хариуцагч','Дуусах огноо','Төлөв','Үр дүн, тайлбар'],actions.map(a=>[a.title,a.owner,a.due_date||a.due,STATUS[a.status]||a.status,a.note]),sourceSubtitle,[3,1.25,1.25,1.25,2.35]);

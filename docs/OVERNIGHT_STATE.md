@@ -1,3 +1,17 @@
+# Active overnight mission — 2026-12-14 / 15
+
+Current deadline: **2026-12-15 09:00 Asia/Ulaanbaatar**. This section supersedes the historical November schedule below. Repository ganjargal777-maker/Momo-ERP; worktree C:/Users/begii/.codex/worktrees/erp-overnight-20261214/Momo-ERP; branch codex/erp-overnight-20261214; starting main690c663. Heartbeat5fc72d91-08ca-4883-a066-bf933f72e183 is ACTIVE hourly through the deadline in this same chat. Stop new coding at09:00 and pause it, then report actual usable functions, deployed fixes, blockers and essential owner actions.
+
+Already live: granular Settings capabilities, Admin hierarchy and retained-scope fix (b5939c6 /690c663); report operations and five-department12.14-style PPT (dcd2c55/c061ae7); password recoveryad469d8. Do not recreate them or rerun old suites without a relevant change.
+
+Current work: product manual-summary fallback bug (detail-free data must preserve manual values), Excel import identity validation, scoped progress/weekly task integration, PPT scope/readability fixes. Root owns release coordination. Agents own disjoint product/import, report/PPT, task/portal paths; do not overwrite dirty files or stage unfinished work. Use this shared checkout only under current coordinator; subsequent same-chat heartbeat is serialized. Inspect latest git status/remote and this section before choosing another change.
+
+Boundaries: no paid resources; no AutoBoost,SAGE,Messenger/Meta/provider configuration; no synthetic production rows, real employee role changes or financial/report edits. Production code rollout is authorized only after relevant backup/rollback/permission checks. Preserve current real rows and prior grants. Exact task-function source backup is outside Git at C:/Users/begii/AppData/Local/Temp/momo-overnight-task-before-20261214.json; current task migration still local pending focused validation. Broader same-day backup/restore proof remains in docs/evidence/role-admin-*; verify its physical pins before a dependent migration.
+
+## First ready batch — manual product values, Excel identity and complete PPT
+
+Ready source fixes: preserve manually entered purchasing overview values when detailed source tables are absent; preserve SKU punctuation so AB-1/AB1/AB/1 are distinct during Excel duplicate validation; retain per-Page/branch KPI observations and scope labels in combined PPT, plus width-aware table continuation and denser-text pagination. Targeted synthetic save/import/native-PPT acceptance passed. No migration or real report/employee changes in this batch. Root is publishing these ready files independently of unfinished task/weekly panel work.
+## Historical checkpoints (retain for reference)
 # MOMO ERP overnight state
 
 Updated: 2026-11-30, Asia/Ulaanbaatar. The owner resumed local ERP and bot work
