@@ -1,0 +1,213 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { createAgentManagementHandler } from '../supabase/functions/agent-management/handler.mjs';
+
+const ORG='11000000-0000-4000-8000-000000000001', ACTOR='11000000-0000-4000-8000-000000000002';
+const PAGE='11000000-0000-4000-8000-000000000003', SOURCE='11000000-0000-4000-8000-000000000004';
+const SETTINGS='11000000-0000-4000-8000-000000000005', OTHER='22000000-0000-4000-8000-000000000001';
+const JWT='synthetic.private.jwt', KEY='synthetic-openai-key-not-real', META='synthetic-meta-page-token';
+const settings={schema:'momo.agent.v1',revision:1,kind:'settings',name:'Синтетик туслах',instructions:'Зөвхөн баталгаатай мэдээлэл хэл.',enabled:true,messengerEnabled:true,commentsEnabled:true};
+const source={schema:'momo.agent.v1',revision:1,kind:'product',title:'Синтетик аяга',text:'Үнэ 12000₮. Цагаан өнгөтэй.',url:'',enabled:true};
+const managed=(id,marker,content)=>({id,organization_id:ORG,page_id:PAGE,title:content.title||content.name,answer:JSON.stringify(content),is_active:true,updated_at:'2026-12-14T05:00:00Z',source_reply_id:marker});
+const complete=text=>Response.json({status:'completed',output:[{type:'message',role:'assistant',content:[{type:'output_text',text:JSON.stringify({text,needsReview:false})}]}]});
+
+function fixture(options={}) {
+  const state={revoked:false,writes:[],rows:options.empty?[]:[managed(SETTINGS,'momo-agent:settings:v1',{...settings,...options.settings}),managed(SOURCE,'momo-agent:source:v1',{...source,...options.source})]};
+  const calls=[],queries=[],clients=[],rpc=[];
+  const env={SUPABASE_URL:'http://127.0.0.1:54321',SUPABASE_ANON_KEY:'synthetic-public-key',SUPABASE_SERVICE_ROLE_KEY:'synthetic-service-role-never-used',
+    OPENAI_API_KEY:KEY,AGENT_AI_MODEL:'synthetic-test-model',AGENT_META_PAGE_ID:'12345',AGENT_META_PAGE_TOKEN:META,AGENT_ALLOWED_ORIGINS:'http://localhost:4173',...options.env};
+  let profiles=0;
+  const createClient=(url,key,config)=>{
+    clients.push({url,key,config});assert.equal(key,env.SUPABASE_ANON_KEY,'Only caller public client may be created.');
+    assert.equal(config.global.headers.Authorization,`Bearer ${JWT}`);
+    return {auth:{getUser:async token=>{assert.equal(token,JWT);if(options.authHang)return new Promise(()=>{});return {data:{user:options.badJwt?null:{id:ACTOR,is_anonymous:options.anonymous===true}},error:null};}},
+      rpc:async(name,args)=>{rpc.push({name,args});if(options.rpcError)return {error:{message:KEY+META}};
+        if(name==='has_permission') {assert.ok(['ai_assistant.use','ai_suggestions.create'].includes(args.required_permission));return {data:!state.revoked&&!(options.readOnly&&args.required_permission==='ai_suggestions.create')};}
+        assert.equal(name,'can_access_social_page');assert.equal(args.target_page,PAGE);assert.ok(['read','reply'].includes(args.required_action));
+        return {data:options.noPageAccess!==true&&!state.revoked};},
+      from:table=>{
+        const query={table,filters:[]};queries.push(query);let operation='select',payload;
+        query.select=columns=>{query.columns=columns;return query;};query.eq=(name,value)=>{query.filters.push([name,value]);return query;};
+        query.in=(name,value)=>{query.filters.push([name,value]);return query;};query.limit=value=>{query.limitValue=value;return query;};
+        query.insert=value=>{operation='insert';payload=structuredClone(value);return query;};query.update=value=>{operation='update';payload=structuredClone(value);return query;};
+        const resolve=async()=>{
+          if(table==='profiles') {profiles++;return {data:{organization_id:options.changedTenant&&profiles>1?OTHER:ORG,status:options.inactive||state.revoked?'disabled':'active'},error:options.sessionRevoked?{code:'42501',message:'private-session-not-live'}:null};}
+          if(table==='facebook_pages') return {data:{id:PAGE,organization_id:options.foreignPage?OTHER:ORG,is_active:options.disabledPage!==true,external_page_id:'12345'},error:null};
+          if(table==='social_knowledge_entries') {
+            if(options.knowledgeDenied)return {error:{code:'42501',message:JWT}};
+            const selected=state.rows.filter(row=>query.filters.every(([name,value])=>Array.isArray(value)?value.includes(row[name]):row[name]===value));
+            if(operation==='insert') {
+              if(state.rows.some(row=>row.id===payload.id))return {error:{code:'23505'}};
+              state.rows.push(payload);state.writes.push(operation);return {data:{id:payload.id}};
+            }
+            if(operation==='update') {
+              if(!selected.length)return {data:null};
+              Object.assign(selected[0],payload);state.writes.push(operation);return {data:{id:payload.id}};
+            }
+            return {data:structuredClone(selected)};
+          }
+          throw new Error('Unexpected table');
+        };
+        query.single=resolve;query.maybeSingle=resolve;query.then=(yes,no)=>resolve().then(yes,no);return query;
+      }};
+  };
+  const fetchImpl=async(url,init)=>{
+    calls.push({url:String(url),init});
+    if(options.providerHang)return new Promise(()=>{});
+    if(options.fetch) return options.fetch(url,init,state,calls);
+    if(String(url).startsWith('https://graph.facebook.com/'))return Response.json({id:'12345_9001',from:{id:'12345'},message:'Синтетик пост\nҮнэ 12000₮.'});
+    assert.equal(String(url),'https://api.openai.com/v1/responses');return complete('Синтетик аяга 12000₮.');
+  };
+  const handler=createAgentManagementHandler({createClient,env,fetchImpl,timeoutMs:options.timeoutMs??1000,providerTimeoutMs:options.providerTimeoutMs??500});
+  const submit=(body={action:'status',pageId:PAGE},override={})=>handler(new Request('http://localhost/functions/v1/agent-management',{
+    method:override.method||'POST',headers:{Origin:override.origin||'http://localhost:4173',Authorization:override.authorization??`Bearer ${JWT}`,'Content-Type':override.contentType||'application/json'},
+    ...((override.method||'POST')==='POST'?{body:override.raw??JSON.stringify(body)}:{}),
+  }));
+  const read=async response=>{const body=await response.json();assert.equal(body.requestId,response.headers.get('x-request-id'));
+    for(const secret of [KEY,META,JWT,env.SUPABASE_SERVICE_ROLE_KEY])assert.ok(!JSON.stringify(body).includes(secret),'No secret may enter an HTTP response.');
+    return {status:response.status,body};};
+  return {state,calls,clients,queries,rpc,env,submit,read};
+}
+
+test('Agent status uses caller JWT and live RLS gates without provider requests or privileged clients',async()=>{
+  const f=fixture();const r=await f.read(await f.submit());assert.equal(r.status,200);
+  assert.deepEqual(r.body.capabilities,{aiConfigured:true,facebookConfigured:true,model:'synthetic-test-model',suggestionOnly:true});
+  assert.equal(f.clients.length,1);assert.equal(f.calls.length,0);
+  assert.ok(f.queries.some(q=>q.table==='profiles'));assert.ok(f.rpc.some(q=>q.name==='can_access_social_page'&&q.args.required_action==='read'));
+});
+
+test('unconfigured AI/model and a token bound to another Page are reported honestly',async()=>{
+  const f=fixture({env:{OPENAI_API_KEY:'',AGENT_AI_MODEL:'',AGENT_META_PAGE_ID:'67890'}});const r=await f.read(await f.submit());
+  assert.equal(r.status,200);assert.deepEqual(r.body.capabilities,{aiConfigured:false,facebookConfigured:false,model:null,suggestionOnly:true});assert.equal(f.calls.length,0);
+  assert.equal((await f.read(await f.submit({action:'preview',pageId:PAGE,channel:'messenger',message:'Аяга хэд вэ?',sourceId:SOURCE}))).status,503);
+  assert.equal(f.calls.length,0);
+});
+
+test('Origin, HTTP method, JWT and malformed body are rejected before external calls',async()=>{
+  const f=fixture();
+  assert.equal((await f.submit(undefined,{origin:'https://outside.invalid'})).status,403);
+  assert.equal((await f.submit(undefined,{method:'GET'})).status,405);
+  assert.equal((await f.submit(undefined,{authorization:''})).status,401);
+  assert.equal((await f.submit(undefined,{raw:'{"bad":'})).status,400);
+  assert.equal((await f.submit({action:'status',pageId:PAGE,organizationId:OTHER})).status,400);
+  assert.equal((await f.submit(undefined,{contentType:'text/plain'})).status,415);assert.equal(f.calls.length,0);
+});
+
+test('anonymous, inactive, revoked-session, cross-tenant and Page-denied callers fail closed',async()=>{
+  for(const options of [{anonymous:true},{badJwt:true},{inactive:true},{sessionRevoked:true},{foreignPage:true},{noPageAccess:true},{disabledPage:true},{rpcError:true}]) {
+    const f=fixture(options);const r=await f.read(await f.submit());assert.ok([401,403].includes(r.status),JSON.stringify(options));assert.equal(f.calls.length,0);
+  }
+});
+
+test('a viewer can read status but cannot import or request a paid preview',async()=>{
+  const f=fixture({readOnly:true});assert.equal((await f.submit()).status,200);
+  assert.equal((await f.submit({action:'preview',pageId:PAGE,channel:'messenger',message:'Аяга хэд вэ?',sourceId:SOURCE})).status,403);
+  assert.equal((await f.submit({action:'import',pageId:PAGE,kind:'post',reference:'9001'})).status,403);assert.equal(f.calls.length,0);
+});
+
+test('preview uses saved scoped knowledge, system/admin instruction separation and minimized customer text',async()=>{
+  const f=fixture();const message='Аяга хэд вэ?\nУтас: 99112233\nХаяг: БЗД жишээ байр\nmail@example.invalid';
+  const r=await f.read(await f.submit({action:'preview',pageId:PAGE,channel:'messenger',message,sourceId:SOURCE}));
+  assert.equal(r.status,200);assert.equal(r.body.source,'openai-responses');assert.equal(r.body.text,'Синтетик аяга 12000₮.');
+  assert.equal(f.calls.length,1);const call=f.calls[0],body=JSON.parse(call.init.body);
+  assert.equal(call.url,'https://api.openai.com/v1/responses');assert.equal(call.init.redirect,'error');assert.equal(body.store,false);
+  assert.equal(body.input[0].role,'system');assert.equal(body.input[1].role,'developer');assert.equal(body.input[2].role,'user');
+  assert.ok(!JSON.stringify(body.input.slice(0,2)).includes(source.text));const input=JSON.parse(body.input[2].content);
+  assert.equal(input.knowledge[0].text,source.text);for(const value of ['99112233','жишээ байр','mail@example.invalid',ACTOR,JWT])assert.ok(!JSON.stringify(input).includes(value));
+  assert.ok(f.rpc.filter(call=>call.name==='has_permission'&&call.args.required_permission==='ai_suggestions.create').length>=3);
+  assert.ok(f.queries.filter(q=>q.table==='social_knowledge_entries').every(q=>q.filters.some(([name,value])=>name==='organization_id'&&value===ORG)&&q.filters.some(([name,value])=>name==='page_id'&&value===PAGE)));
+});
+
+test('generic price questions ask for a product without choosing unrelated knowledge or spending an API request',async()=>{
+  const f=fixture();const r=await f.read(await f.submit({action:'preview',pageId:PAGE,channel:'comment',message:'Үнэ хэд вэ?'}));
+  assert.equal(r.status,200);assert.equal(r.body.source,'knowledge-fallback');assert.equal(r.body.needsReview,true);assert.deepEqual(r.body.matchedSources,[]);assert.equal(f.calls.length,0);
+});
+
+test('disabled sources and disabled agent channels cannot reach the model',async()=>{
+  const f=fixture({source:{enabled:false}});assert.equal((await f.submit({action:'preview',pageId:PAGE,channel:'messenger',message:'Аяга хэд вэ?',sourceId:SOURCE})).status,404);assert.equal(f.calls.length,0);
+  const g=fixture({settings:{commentsEnabled:false}});assert.equal((await g.submit({action:'preview',pageId:PAGE,channel:'comment',message:'Аяга хэд вэ?',sourceId:SOURCE})).status,409);assert.equal(g.calls.length,0);
+});
+
+test('knowledge changes while the model is running reject stale facts',async()=>{
+  const f=fixture({fetch:async(url,init,state)=>{state.rows[1].answer=JSON.stringify({...source,revision:2,text:'Үнэ 14000₮.'});return complete('Синтетик аяга 12000₮.');}});
+  const r=await f.read(await f.submit({action:'preview',pageId:PAGE,channel:'messenger',message:'Аяга хэд вэ?',sourceId:SOURCE}));
+  assert.equal(r.status,409);assert.equal(r.body.error.code,'knowledge_changed');assert.ok(!JSON.stringify(r.body).includes('12000'));
+});
+
+test('revocation or a tenant change during an outstanding preview suppresses its result',async()=>{
+  const f=fixture({fetch:async(url,init,state)=>{state.revoked=true;return complete('Синтетик аяга 12000₮.');}});
+  const r=await f.read(await f.submit({action:'preview',pageId:PAGE,channel:'messenger',message:'Аяга хэд вэ?',sourceId:SOURCE}));
+  assert.equal(r.status,403);assert.ok(!JSON.stringify(r.body).includes('12000'));
+  const g=fixture({changedTenant:true});assert.equal((await g.submit({action:'preview',pageId:PAGE,channel:'messenger',message:'Аяга хэд вэ?',sourceId:SOURCE})).status,403);assert.equal(g.calls.length,0);
+});
+
+test('provider failures, secret echoes and public personal-contact output return generic errors',async()=>{
+  for(const fetch of [async()=>{throw new Error(KEY+META+JWT);},async()=>new Response(KEY+META,{status:403}),async()=>complete(KEY),async()=>complete('Утас 99112233 руу залгаарай.')]) {
+    const f=fixture({fetch});const r=await f.read(await f.submit({action:'preview',pageId:PAGE,channel:'comment',message:'Аяга хэд вэ?',sourceId:SOURCE}));
+    assert.equal(r.status,502);assert.equal(r.body.error.code,'ai_provider_error');
+  }
+});
+
+test('own Page post imports use fixed Graph GET, verified owner and canonical token-free URL',async()=>{
+  const f=fixture();const r=await f.read(await f.submit({action:'import',pageId:PAGE,kind:'post',reference:'https://www.facebook.com/12345/posts/9001'}));
+  assert.equal(r.status,200);assert.equal(r.body.source.url,'https://www.facebook.com/12345_9001');assert.equal(r.body.source.text,'Синтетик пост\nҮнэ 12000₮.');
+  assert.equal(f.calls.length,1);const call=f.calls[0],url=new URL(call.url);assert.equal(url.origin,'https://graph.facebook.com');assert.equal(url.pathname,'/v27.0/12345_9001');
+  assert.equal(call.init.method,'GET');assert.equal(call.init.redirect,'error');assert.equal(call.init.headers.Authorization,`Bearer ${META}`);assert.ok(!call.url.includes(META));
+});
+
+test('foreign URLs, mismatched owners and video media are never followed or downloaded',async()=>{
+  const f=fixture();assert.equal((await f.submit({action:'import',pageId:PAGE,kind:'post',reference:'https://outside.invalid/private'})).status,400);
+  assert.equal((await f.submit({action:'import',pageId:PAGE,kind:'post',reference:'67890_9001'})).status,403);assert.equal(f.calls.length,0);
+  const g=fixture({fetch:async()=>Response.json({id:'9001',from:{id:'67890'},description:'Өөр Page-ийн тайлбар',source:'https://video.invalid/private.mp4'})});
+  assert.equal((await g.submit({action:'import',pageId:PAGE,kind:'video',reference:'9001'})).status,403);assert.equal(g.calls.length,1);
+  const h=fixture({fetch:async()=>Response.json({id:'9001',from:{id:'12345'},description:'Синтетик бичлэгийн тайлбар'})});
+  const r=await h.read(await h.submit({action:'import',pageId:PAGE,kind:'video',reference:'https://www.facebook.com/watch/?v=9001'}));
+  assert.equal(r.status,200);assert.equal(r.body.source.kind,'video');assert.ok(!new URL(h.calls[0].url).searchParams.get('fields').includes('source'));assert.equal(h.calls.length,1);
+});
+
+test('oversized request and a stalled provider have bounded, sanitized outcomes',async()=>{
+  const f=fixture();assert.equal((await f.submit(undefined,{raw:JSON.stringify({action:'status',pageId:PAGE,extra:'x'.repeat(65536)})})).status,413);assert.equal(f.calls.length,0);
+  const g=fixture({providerHang:true,timeoutMs:40,providerTimeoutMs:20});const start=Date.now();
+  const r=await g.read(await g.submit({action:'preview',pageId:PAGE,channel:'messenger',message:'Аяга хэд вэ?',sourceId:SOURCE}));
+  assert.equal(r.status,504);assert.ok(Date.now()-start<1000);
+});
+
+test('a rejected overlapping request cannot release another in-flight request lock',async()=>{
+  let release;const held=new Promise(resolve=>{release=resolve;});
+  const f=fixture({fetch:async()=>{await held;return complete('Синтетик аяга 12000₮.');}});
+  const body={action:'preview',pageId:PAGE,channel:'messenger',message:'Аяга хэд вэ?',sourceId:SOURCE};
+  const first=f.submit(body);while(f.calls.length===0)await new Promise(resolve=>setTimeout(resolve,1));
+  assert.equal((await f.submit(body)).status,429);assert.equal((await f.submit(body)).status,429);assert.equal(f.calls.length,1);
+  release();assert.equal((await first).status,200);
+});
+
+test('authenticated storage saves settings and source, rejects stale versions and archives without deleting',async()=>{
+  const f=fixture({empty:true});const call=async(action,input={})=>f.read(await f.submit({action,pageId:PAGE,...input}));
+  assert.equal((await call('load')).body.settings.version,0);
+  let r=await call('saveSettings',{settings:{expectedVersion:0,name:settings.name,instructions:settings.instructions,enabled:true,messengerEnabled:true,commentsEnabled:true}});
+  assert.equal(r.status,200);assert.equal(f.state.rows.length,1);assert.equal(f.state.rows[0].approved_by,ACTOR);assert.equal(f.state.rows[0].organization_id,ORG);
+  r=await call('saveSource',{source:{kind:'product',title:source.title,text:source.text,url:'',enabled:true}});assert.equal(r.status,200);
+  let loaded=(await call('load')).body;assert.equal(loaded.settings.version,1);assert.equal(loaded.sources.length,1);const saved=loaded.sources[0];
+  assert.equal((await call('saveSource',{source:{id:saved.id,expectedVersion:1,kind:'product',title:source.title,text:'Үнэ 14000₮.',url:'',enabled:false}})).status,200);
+  assert.equal((await call('saveSource',{source:{id:saved.id,expectedVersion:1,kind:'product',title:source.title,text:'Хуучин үнэ',url:'',enabled:true}})).status,409);
+  loaded=(await call('load')).body;assert.equal(loaded.sources[0].text,'Үнэ 14000₮.');assert.equal(loaded.sources[0].enabled,false);
+  assert.equal((await call('archiveSource',{id:saved.id,expectedVersion:2})).status,200);
+  assert.equal((await call('load')).body.sources.length,0);assert.equal(f.state.rows.length,2);
+  assert.equal(f.state.rows.find(row=>row.id===saved.id).source_reply_id,'momo-agent:archived:v1');assert.equal(f.calls.length,0);
+});
+
+test('storage mutation rechecks the live profile and rejects viewers or revoked sessions before writing',async()=>{
+  const input={action:'saveSettings',pageId:PAGE,settings:{expectedVersion:0,name:settings.name,instructions:settings.instructions,enabled:true,messengerEnabled:true,commentsEnabled:true}};
+  for(const options of [{empty:true,readOnly:true},{empty:true,sessionRevoked:true}]) {
+    const f=fixture(options);assert.equal((await f.submit(input)).status,403);assert.equal(f.state.writes.length,0);
+  }
+  const f=fixture({empty:true});f.state.revoked=true;assert.equal((await f.submit(input)).status,403);assert.equal(f.state.writes.length,0);
+});
+
+test('an inactive database source stays editable in load but explicit preview rejects it without a model call',async()=>{
+  const f=fixture();f.state.rows.find(row=>row.id===SOURCE).is_active=false;
+  const loaded=await f.read(await f.submit({action:'load',pageId:PAGE}));
+  assert.equal(loaded.status,200);assert.equal(loaded.body.sources.length,1);assert.equal(loaded.body.sources[0].enabled,false);
+  const preview=await f.read(await f.submit({action:'preview',pageId:PAGE,channel:'messenger',message:'Аяга хэд вэ?',sourceId:SOURCE}));
+  assert.equal(preview.status,404);assert.equal(preview.body.error.code,'source_not_found');assert.equal(f.calls.length,0);
+});

@@ -141,7 +141,7 @@
         agents: presence.data.map(x => ({ id: x.user_id, name: displayName(x.user_id), status: x.status, load: x.active_conversations })),
         conversations: conversations.data,
         saved: replies.data,
-        knowledge: knowledge.data,
+        knowledge: knowledge.data.filter(entry=>!String(entry.source_reply_id||'').startsWith('momo-agent:')),
         flags: Object.fromEntries(flags.data.map(flag => [flag.key, flag.enabled]))
       };
     }
