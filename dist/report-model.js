@@ -2,7 +2,7 @@
 (function (global) {
   'use strict';
   const kinds = Object.freeze({ weekly: 'Долоо хоног', monthly: 'Сар', quarterly: 'Улирал' });
-  const types = Object.freeze({ management: 'Удирлагын тайлан', marketing: 'Маркетингийн тайлан', online_sales: 'Цахим борлуулалтын тайлан', retail: 'Шууд борлуулалтын тайлан', finance: 'Санхүүгийн тайлан' });
+  const types = Object.freeze({ management: 'Удирлагын тайлан', marketing: 'Маркетингийн тайлан', online_sales: 'Цахим борлуулалтын тайлан', retail: 'Шууд борлуулалтын тайлан', finance: 'Санхүүгийн тайлан', purchasing: 'Бүтээгдэхүүн болон захиалга' });
   const accessLevels = Object.freeze({ none: 'Эрхгүй', view: 'Харах', edit: 'Засах' });
   const units = Object.freeze(['₮', '$', 'тоо', '%', 'хоног']);
   const definitions = {
@@ -11,7 +11,7 @@
     online_sales: ['Цахим борлуулалтын алба', [['leads','Нийт дугаар','тоо'],['orders','Нийт захиалга','тоо'],['delivered','Хүргэгдсэн захиалга','тоо'],['cancelled','Цуцалсан захиалга','тоо'],['missed_calls','Алдсан дуудлага','тоо'],['conversion','Дугаараас захиалга болсон хувь','%'],['delivery_rate','Амжилттай хүргэлтийн хувь','%'],['website_revenue','Сайтын орлого','₮']]],
     retail: ['Шууд борлуулалтын алба', [['revenue','Борлуулалтын орлого','₮'],['transactions','Худалдан авалтын тоо','тоо'],['items_sold','Борлуулсан бараа','тоо'],['basket_average','Сагсны дундаж','₮'],['target_progress','Зорилтын биелэлт','%']]],
     finance: ['Санхүүгийн алба', [['revenue','Нийт орлого','₮'],['delivery_revenue','Хүргэлтийн орлого','₮'],['retail_revenue','Дэлгүүрийн орлого','₮'],['cost','Барааны өртөг','₮'],['expenses','Нийт зардал','₮'],['net_result','Орлого − өртөг − зардал','₮'],['purchases','Бараа захиалгын төлбөр','₮'],['planned_expenses','Дараагийн үеийн зардлын төлөвлөгөө','₮'],['payables','Өглөг','₮']]],
-    purchasing: ['Бүтээгдэхүүн, захиалга', [['stock_quantity','Агуулахын үлдэгдэл','тоо'],['stock_value','Үлдэгдлийн өртөг','₮'],['items_sold','Борлуулсан бараа','тоо'],['received','Ирсэн бараа','тоо'],['ordered','Захиалсан бараа','тоо'],['stock_days','Нөөц хүрэлцэх хоног','хоног']]]
+    purchasing: ['Бүтээгдэхүүн болон захиалга', [['stock_quantity','Агуулахын үлдэгдэл','тоо'],['stock_value','Үлдэгдлийн өртөг','₮'],['items_sold','Борлуулсан бараа','тоо'],['received','Ирсэн бараа','тоо'],['ordered','Захиалсан бараа','тоо'],['stock_days','Нөөц хүрэлцэх хоног','хоног']]]
   };
   const text = (value, limit = 1000) => String(value ?? '').trim().slice(0, limit);
   function departmentsFor(context,type,{actorId,manage=false}={}) {
@@ -20,6 +20,7 @@
       (manage||(context.assignments??[]).some(assignment=>assignment.department_id===department.id&&assignment.user_id===actorId)));
   }
   function access(value) {
+    if(value&&typeof value==='object'&&!Array.isArray(value)&&!Object.hasOwn(value,'purchasing'))value={...value,purchasing:'none'};
     if(!value||typeof value!=='object'||Array.isArray(value)||Object.keys(types).some(type=>!Object.hasOwn(value,type)||!Object.hasOwn(accessLevels,value[type])))throw new Error('Тайлангийн эрхийг Эрхгүй, Харах эсвэл Засах гэж сонгоно уу.');
     return Object.fromEntries(Object.keys(types).map(type=>[type,value[type]]));
   }
@@ -73,11 +74,12 @@
     if ((raw.metrics?.length ?? 0)>150 || (raw.actions?.length ?? 0)>100) throw new Error('Нэг тайланд 150 үзүүлэлт, 100 хүртэл ажил оруулна уу.');
     if (raw.metrics !== undefined && !Array.isArray(raw.metrics) || raw.actions !== undefined && !Array.isArray(raw.actions)) throw new Error('Тайлангийн мөрүүд буруу байна.');
     return { metrics: (raw.metrics ?? []).map(metric), summary: text(raw.summary,12000), completed: text(raw.completed,12000), issues: text(raw.issues,12000), next_plan: text(raw.next_plan,12000),
-      actions: (raw.actions ?? []).map(raw => ({ title: text(raw.title,500), owner: text(raw.owner,160), due_date: raw.due_date ? iso(date(raw.due_date)) : '', status: ['planned','in_progress','done','blocked'].includes(raw.status) ? raw.status : 'planned', note: text(raw.note,2000) })), exchange_rate: number(raw.exchange_rate) };
+      actions: (raw.actions ?? []).map(raw => ({ title: text(raw.title,500), owner: text(raw.owner,160), due_date: raw.due_date ? iso(date(raw.due_date)) : '', status: ['planned','in_progress','done','blocked'].includes(raw.status) ? raw.status : 'planned', note: text(raw.note,2000) })), exchange_rate: number(raw.exchange_rate), ...(raw.product_order!==undefined?{product_order:productOrder(raw.product_order)}:{}) };
   }
+  function productOrder(raw){if(!global.MomoProductOrderReport)throw Error('Бүтээгдэхүүний тайлангийн модуль ачаалагдсангүй. Хуудсаа шинэчилнэ үү.');return global.MomoProductOrderReport.normalize(raw);}
   function template(key) {
     const source = Object.hasOwn(definitions,key) ? definitions[key] : definitions.management;
-    return data({ metrics: source[1].map(([key,label,unit]) => ({key,label,unit,scope:'',aggregation:aggregation(key,unit)})) });
+    return data({ metrics: source[1].map(([key,label,unit]) => ({key,label,unit,scope:'',aggregation:aggregation(key,unit)})), ...(key==='purchasing'&&global.MomoProductOrderReport?{product_order:global.MomoProductOrderReport.normalize()}:{}) });
   }
   function comparison(current, previous, unit) {
     current = number(current); previous = number(previous);
@@ -103,7 +105,7 @@
     });
     return {metrics:rows,computed};
   }
-  function withDerived(raw) {const result=data(raw);result.metrics=derivedMetrics(result.metrics).metrics;return result;}
+  function withDerived(raw) {const result=data(raw);result.metrics=derivedMetrics(result.metrics).metrics;if(result.product_order&&global.MomoProductOrderReport)result.metrics=global.MomoProductOrderReport.metrics(result);return result;}
   function totals(metrics) {
     const groups = new Map();
     metrics.map(metric).forEach(row => { const id = JSON.stringify([row.key,row.unit]); if(!groups.has(id)) groups.set(id,[]); groups.get(id).push(row); });
@@ -125,6 +127,7 @@
     const expected=period(row.period_type,row.period_start);
     if(expected.period_start!==row.period_start || expected.period_end!==row.period_end) throw new Error('Долоо хоног Даваа–Ням, сар болон улирал бүтэн хугацаатай байна.');
     const result=withDerived(row.data);
+    if(result.product_order)result.product_order=global.MomoProductOrderReport.validate(result.product_order);
     if(result.metrics.some(row=>!row.label)) throw new Error('Үзүүлэлт бүрд нэр оруулна уу.');
     if(result.actions.some(row=>!row.title)) throw new Error('Төлөвлөсөн ажил бүрд нэр оруулна уу.');
     if(result.exchange_rate!==null && (result.exchange_rate<=0||result.exchange_rate>1e6)) throw new Error('Валютын ханш 0-ээс их, 1 саяас ихгүй байна.');
