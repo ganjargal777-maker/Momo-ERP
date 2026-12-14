@@ -22,7 +22,7 @@ Settings дэх байгууллагын хуучин статистикийн `
 
 ## Баталгаажуулалт
 
-Эцсийн тоо болон байрлуулалтын төлөвийг `docs/evidence/unified-report-access-release.json`-д тэмдэглэнэ.
+2026-12-14-нд production-д байрлуулж шалгасан. Нийт 547 PASS / 10 SKIPPED / 0 FAIL; тусдаа PostgreSQL15/17 дээр 24 PASS; локал бодит Auth/RLS/browser 14 PASS. Production-ийн 28 public файл (27 Git blob + runtime шалгалт) release `e4f8401`-тэй таарсан. Supabase migration remote `20261214052506`, Edge `report-analysis` v8 (`verify_jwt=true`). Одоо байгаа 5 хуваарилалт, 5 тайлангийн fingerprint өөрчлөгдөөгүй. Дэлгэрэнгүй: `docs/evidence/unified-report-access-release.json`. AI шинэ түлхүүрийн аюулгүй баталгаажуулалт хүлээгдэж байгаа; paid request болон billing өөрчлөлт 0.
 
 - Браузер: тусдаа PostgreSQL15 + GoTrue + PostgREST + Chromium, provider mock. Production өгөгдөл, имэйл, OpenAI хүсэлт ашиглахгүй. View/Edit/revoke, role-less ажилтан, owner-only Settings, хуучин табын зөрчил, хадгалаагүй draft, слайд, архив, сарын/улирлын тайланг шалгана.
 - PostgreSQL15 болон17: owner/other Admin, tenant тусгаарлалт, бодит session/expiry/revocation, atomic CAS/concurrency, шууд DML хориг, архив хадгалалт, хуучин аналитик өргөжихгүйг тусад нь шалгана.

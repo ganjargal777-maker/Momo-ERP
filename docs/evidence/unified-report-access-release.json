@@ -1,6 +1,6 @@
 {
-  "status": "READY_PENDING_SUPABASE_CONNECTOR_CONFIRMATION",
-  "checkedAtUtc": "2026-12-14T05:22:21.029Z",
+  "status": "PERMISSIONS_DEPLOYED_AND_VERIFIED_AI_KEY_SETUP_PENDING",
+  "checkedAtUtc": "2026-12-14T05:27:47.590Z",
   "scope": "MOMO_ERP_PERIODIC_REPORT_ACCESS_ONLY",
   "baseCommit": "b53dd3ecc6b473383bc0dca2bfcc6f08b57b4092",
   "tests": {
@@ -43,8 +43,8 @@
   },
   "backupGate": "PASS_CURRENT_104_TABLE_RESTORE_AUTH_RETENTION_CODE_ROLLBACK_REAPPLY",
   "production": {
-    "mutationsThisRelease": 0,
-    "deployed": false,
+    "mutationsThisRelease": 3,
+    "deployed": true,
     "priorFrontendVercel": "https://vercel.com/momoshop1/momo-erp/EMTxbpUj5rMUWS6YatuFwYSgJ6Z2",
     "priorEdge": {
       "version": 7,
@@ -92,8 +92,45 @@
       ]
     },
     "migrationConfirmation": {
-      "status": "EXPIRED",
-      "message": "Supabase connector confirmation expired after 10 minutes; read-only verification confirms migration not applied. Retry only after fresh current-state gates."
+      "status": "APPROVED_AND_APPLIED"
+    },
+    "businessDataWrites": 0,
+    "existingReportAndAssignmentFingerprintsUnchanged": true,
+    "migration": {
+      "localFile": "20261211155116_unified_periodic_report_access.sql",
+      "sha256": "2e8db4db9927ca2747c9dee124fe93665be631876079c891ec6a3c9d017a17bb",
+      "remoteVersion": "20261214052506"
+    },
+    "edge": {
+      "version": 8,
+      "verify_jwt": true,
+      "checks": [
+        {
+          "file": "index.ts",
+          "remoteSha256": "a5f6f69425959b6cabf63f80e606b58757dcca3cac70c26c3263826a639abfbe",
+          "expectedGitSha256": "a5f6f69425959b6cabf63f80e606b58757dcca3cac70c26c3263826a639abfbe",
+          "match": true
+        },
+        {
+          "file": "handler.mjs",
+          "remoteSha256": "7e4b3745ee206dc6feb8716e0a3c7c14feda1ed2f16befbe199c4d64270c7edf",
+          "expectedGitSha256": "7e4b3745ee206dc6feb8716e0a3c7c14feda1ed2f16befbe199c4d64270c7edf",
+          "match": true
+        }
+      ]
+    },
+    "frontend": {
+      "commit": "e4f8401c64e1f8b7fa51b7620a8826b914ef882b",
+      "vercel": [
+        {
+          "context": "Vercel",
+          "state": "success",
+          "target_url": "https://vercel.com/momoshop1/momo-erp/A76mfc6HCpogAU2rMEeq87gcfbD5"
+        }
+      ],
+      "status": "PASS",
+      "httpEvidence": "two-module-production-http.json",
+      "filesVerified": 28
     }
   },
   "ai": {
@@ -110,7 +147,8 @@
     },
     "paidRequests": 0,
     "billingChanges": 0,
-    "automaticPaidAnalysisEnabled": false
+    "automaticPaidAnalysisEnabled": false,
+    "remaining": "Secure picker target confirmation, ignored local destination confirmation, new key creation and MOMO-only server secret staging. Paid model activation/live API request remains excluded."
   },
   "intentionallyUntouched": [
     "AutoboosT",

@@ -1,8 +1,8 @@
 {
-  "checkedAtUtc": "2026-12-11T16:02:07.031Z",
+  "checkedAtUtc": "2026-12-14T05:27:47.590Z",
   "projectRef": "lxjkkqypiwnnrjmnpick",
-  "scope": "READ_ONLY_PRODUCTION_PREFLIGHT",
-  "productionWrites": 0,
+  "scope": "PRODUCTION_DEPLOYMENT_METADATA_AND_READ_ONLY_POSTCHECKS",
+  "productionWrites": 3,
   "before": {
     "owner": {
       "count": 1,
@@ -147,6 +147,106 @@
       }
     ]
   },
-  "productionMutationsThisTask": 0,
-  "deployed": false
+  "productionMutationsThisTask": 3,
+  "deployed": true,
+  "after": {
+    "reports": [
+      {
+        "rows": 2,
+        "table_name": "report_departments",
+        "fingerprint": "d585dd80969a84288b25d2ec4b223662"
+      },
+      {
+        "rows": 5,
+        "table_name": "report_assignments",
+        "fingerprint": "72c534eca7ad2bce6fe6bdfdef381a44"
+      },
+      {
+        "rows": 5,
+        "table_name": "periodic_reports",
+        "fingerprint": "9fc09af267fb89e591d4844ba8d83e34"
+      }
+    ],
+    "migration": {
+      "name": "unified_periodic_report_access",
+      "version": "20261214052506"
+    },
+    "checked_at": "2026-12-14T05:25:30.919292+00:00",
+    "new_rpc_metadata": [
+      {
+        "name": "report_access_capabilities",
+        "anon_execute": false,
+        "security_definer": false,
+        "service_role_execute": false,
+        "authenticated_execute": true
+      },
+      {
+        "name": "report_set_access",
+        "anon_execute": false,
+        "security_definer": false,
+        "service_role_execute": false,
+        "authenticated_execute": true
+      }
+    ],
+    "legacy_permissions": {
+      "actor_permission_md5": "0a72f82cc9ac5d3c8f88cedb14ca0f2a",
+      "public_has_permission_md5": "b3574f01b9c2bcc10e362424f08b63f9"
+    },
+    "role_grants_fingerprint": "a1b7202042bc10f357e97ed759d96bdb"
+  },
+  "existingReportAndAssignmentFingerprintsUnchanged": true,
+  "legacyRoleGrantFingerprintUnchanged": true,
+  "advisorsAfter": [
+    {
+      "name": "rls_enabled_no_policy",
+      "level": "INFO",
+      "count": 37,
+      "remediation": "https://supabase.com/docs/guides/database/database-linter?lint=0008_rls_enabled_no_policy"
+    },
+    {
+      "name": "authenticated_security_definer_function_executable",
+      "level": "WARN",
+      "count": 14,
+      "remediation": "https://supabase.com/docs/guides/database/database-linter?lint=0029_authenticated_security_definer_function_executable"
+    },
+    {
+      "name": "auth_leaked_password_protection",
+      "level": "WARN",
+      "count": 1,
+      "remediation": "https://supabase.com/docs/guides/auth/password-security#password-strength-and-leaked-password-protection"
+    }
+  ],
+  "newSecurityAdvisors": 0,
+  "edge": {
+    "version": 8,
+    "verify_jwt": true,
+    "checks": [
+      {
+        "file": "index.ts",
+        "remoteSha256": "a5f6f69425959b6cabf63f80e606b58757dcca3cac70c26c3263826a639abfbe",
+        "expectedGitSha256": "a5f6f69425959b6cabf63f80e606b58757dcca3cac70c26c3263826a639abfbe",
+        "match": true
+      },
+      {
+        "file": "handler.mjs",
+        "remoteSha256": "7e4b3745ee206dc6feb8716e0a3c7c14feda1ed2f16befbe199c4d64270c7edf",
+        "expectedGitSha256": "7e4b3745ee206dc6feb8716e0a3c7c14feda1ed2f16befbe199c4d64270c7edf",
+        "match": true
+      }
+    ]
+  },
+  "edgeBundleSha256": "23266aa04f2f8b4fa61e06c7151d44a65670cf126e3437fc733d3c7045103e4a",
+  "frontend": {
+    "commit": "e4f8401c64e1f8b7fa51b7620a8826b914ef882b",
+    "status": "PASS",
+    "filesVerified": 28,
+    "exactGitBlobs": 27,
+    "checkedAtUtc": "2026-12-14T05:26:53.507Z"
+  },
+  "productionChanges": [
+    "one reviewed DDL migration",
+    "report-analysis source v8",
+    "frontend main publication"
+  ],
+  "businessDataWritesByThisTask": 0
 }
