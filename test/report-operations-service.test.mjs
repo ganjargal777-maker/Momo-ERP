@@ -12,3 +12,26 @@ test('meeting data uses fresh management authority, five scoped components and e
  const service=new window.MomoReportService(auth),payload=await service.meetingData({from:'2026-12-14',to:'2026-12-20'});assert.deepEqual(plain(payload.departments.map(d=>d.type)),types);assert.equal(payload.departments[0].rows[0].data.metrics[0].previous,80);assert.equal(payload.departments[0].summary.totals[0].actual,100);assert.equal(payload.departments[0].summary.totals[0].previous,80);assert.equal(payload.departments[0].rows[0].data.actions[0].owner,'SYNTHETIC person');assert.equal(queries.length,0);assert.equal(calls.filter(c=>c.name==='report_data_summary').length,2);assert.ok(calls.filter(c=>c.name==='report_data_summary').every(c=>c.args.payload.department_id===id(4)));
  const found=await service.previousWeek(current);assert.equal(found.id,prior.id);assert.deepEqual(queries[0].filters,[['organization_id',id(1)],['department_id',id(3)],['period_type','weekly'],['period_start','2026-12-07'],['period_end','2026-12-13']]);managementAllowed=false;await assert.rejects(()=>service.meetingData({from:'2026-12-14',to:'2026-12-20'}),e=>e.code==='42501');managementAllowed=true;replaceAuth=true;await assert.rejects(()=>service.meetingData({from:'2026-12-14',to:'2026-12-20'}),e=>e.code==='42501');
 });
+
+test('meeting PPT reads only fresh scoped weekly tasks, strips contacts and degrades optional task outages safely',async()=>{
+ const calls=[],window={},ORG=id(1),ACTOR=id(2),MANAGEMENT=id(4);let mode='ok',socialAllowed=true;
+ const zero=()=>({total:0,done:0,in_progress:0,overdue:0,known_progress:0,average_progress:null,completed_in_period:0,unknown_completion_date:0,truncated:false});
+ const task={id:id(50),title:'SYNTHETIC authorized task',assignee_label:'SYNTHETIC team employee',department:'SYNTHETIC team',due_date:'2026-12-20',status:'review',progress_percent:50,completed_at:null,email:'SYNTHETIC_CONTACT_MUST_NOT_EXPORT'};
+ const source={week_start:'2026-12-14',week_end:'2026-12-20',scope_label:'SYNTHETIC only this team',previous:[],current:[task],next:[],previous_summary:zero(),summary:{...zero(),total:1,in_progress:1,known_progress:1,average_progress:50},next_summary:zero(),private_note:'SYNTHETIC_CONTACT_MUST_NOT_EXPORT'};
+ const auth={profile:{id:ACTOR,organizationId:ORG},employeeAccess:true,can:code=>code==='periodic_reports.view'||code==='social.tasks.read'&&socialAllowed,client:{from(){throw Error('Task integration must not read raw tables');},async rpc(name,args){
+  calls.push({name,args:plain(args??{})});
+  if(name==='report_context')return{data:{departments:[{id:MANAGEMENT,template_key:'management',active:true}],assignments:[],employees:[]}};
+  if(name==='report_data_summary'){const p=args.payload;return{data:{source:'momo_erp',department:{id:MANAGEMENT,template_key:'management'},from:p.from,to:p.to,current:{metrics:[]},previous:{metrics:[]},series:[],manual:{rows:[]},warnings:[],components:[]}};}
+  if(name==='employee_task_week'){if(mode==='deny')return{error:{code:'42501',message:'SYNTHETIC private server detail'}};if(mode==='stale')window.nexerpAuth={...auth};return{data:plain(source)};}
+  throw Error('Unexpected '+name);
+ }}};
+ window.nexerpAuth=auth;
+ for(const file of ['report-model.js','product-order-report.js','report-weekly-comparison.js','report-statistics-model.js','employee-social-model.js','employee-social-service.js','report-service.js'])runInNewContext(readFileSync(new URL('../dist/'+file,import.meta.url),'utf8'),{window,Intl,Date,URL,TextEncoder});
+ const service=new window.MomoReportService(auth),request={from:'2026-12-14',to:'2026-12-20',kind:'weekly'};
+ const value=await service.meetingData(request);assert.equal(value.workPlanStatus,'available');assert.equal(value.workPlan.scope_label,source.scope_label);assert.equal(value.workPlan.current[0].progress_percent,50);assert.equal(value.workPlan.actor_id,ACTOR);assert.equal(value.workPlan.organization_id,ORG);assert.equal(value.workPlan.source,'momo_employee_tasks');assert.ok(!JSON.stringify(value.workPlan).includes('SYNTHETIC_CONTACT_MUST_NOT_EXPORT'));assert.deepEqual(calls.filter(c=>c.name==='employee_task_week').map(c=>c.args),[{week_start:request.from}]);
+ const before=calls.length,partial=await service.meetingData({...request,to:'2026-12-17'});assert.equal(partial.workPlan,null);assert.equal(partial.workPlanStatus,'range_unsupported');assert.equal(calls.slice(before).some(c=>c.name==='employee_task_week'),false);
+ socialAllowed=false;const unauthorized=await service.meetingData(request);assert.equal(unauthorized.workPlan,null);assert.equal(unauthorized.workPlanStatus,'not_authorized');socialAllowed=true;
+ mode='deny';const denied=await service.meetingData(request);assert.equal(denied.departments.length,5);assert.equal(denied.workPlan,null);assert.equal(denied.workPlanStatus,'unavailable');assert.ok(!JSON.stringify(denied).includes('SYNTHETIC private server detail'));
+ mode='stale';await assert.rejects(()=>service.meetingData(request),error=>error.code==='42501');
+ assert.ok(calls.every(c=>['report_context','report_data_summary','employee_task_week'].includes(c.name)));
+});

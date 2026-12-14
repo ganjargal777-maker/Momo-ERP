@@ -3,7 +3,7 @@
   'use strict';
   const TYPES=Object.freeze({marketing:'Маркетингийн алба',online_sales:'Цахим борлуулалтын алба',retail:'Шууд борлуулалтын алба',finance:'Санхүүгийн алба',purchasing:'Бүтээгдэхүүн, захиалга'});
   const STYLE=Object.freeze({width:10,height:5.625,background:'ECE7D7',ink:'191919',blue:'0164C1',red:'DA0233',yellow:'EEB003',muted:'64645C',rule:'B5B0A2',coverFont:'Unbounded ExtraBold',dividerFont:'Unbounded ExtraLight',bodyFont:'Comfortaa'});
-  const STATUS={planned:'Төлөвлөсөн',in_progress:'Хийгдэж буй',done:'Дууссан',blocked:'Саадтай'};
+  const STATUS={planned:'Төлөвлөсөн',review:'Хянагдаж байгаа',in_progress:'Хийгдэж буй',done:'Дууссан',blocked:'Саадтай'};
   const PARTS={summary:'Товч дүгнэлт',completed:'Төлөвлөсөн ажлын гүйцэтгэл',issues:'Асуудал, шийдвэрлэх арга хэмжээ',next_plan:'Дараагийн хугацааны төлөвлөгөө'};
   const array=v=>Array.isArray(v)?v:[];
   const text=v=>typeof v==='string'?v.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/gu,''):typeof v==='number'||typeof v==='boolean'?String(v):'';
@@ -35,8 +35,29 @@
     if(!auth||!actor||!organization||auth.can?.('periodic_reports.view')!==true)throw Error('Удирдлагын тайлан татах эрх байхгүй.');
     return {auth,actor,organization};
   }
-  function current(state){
+  function current(state,workPlan=null){
     if(global.nexerpAuth!==state.auth||state.auth.profile?.id!==state.actor||(state.auth.profile?.organizationId??state.auth.profile?.organization_id)!==state.organization||state.auth.can?.('periodic_reports.view')!==true)throw Error('Нэвтрэх эрх шинэчлэгдсэн тул таталтыг зогсоолоо.');
+    if(workPlan&&state.auth.can?.('social.tasks.read')!==true)throw Error('Ажлын төлөвлөгөө харах эрх өөрчлөгдсөн тул таталтыг зогсоолоо.');
+  }
+  function normalizeWorkPlan(value,input,state){
+    if(value==null)return null;
+    const M=global.MomoReportModel,week=M.period('weekly',input.from),uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
+    if(state.auth.can?.('social.tasks.read')!==true)throw Error('Ажлын төлөвлөгөө харах эрх байхгүй.');
+    if(value.source!=='momo_employee_tasks'||value.actor_id!==state.actor||value.organization_id!==state.organization||input.kind!=='weekly'||week.period_start!==input.from||week.period_end!==input.to||value.week_start!==input.from||value.week_end!==input.to||typeof value.scope_label!=='string')throw Error('Ажлын төлөвлөгөөний эрхийн хүрээ, хугацаа таарахгүй байна.');
+    const result={scope_label:text(value.scope_label),week_start:value.week_start,week_end:value.week_end};
+    for(const key of ['previous','current','next']){
+      const rows=value[key],summary=value[key==='current'?'summary':key+'_summary'];
+      if(!Array.isArray(rows)||rows.length>200||!summary||!Number.isSafeInteger(summary.total)||summary.total<rows.length||typeof summary.truncated!=='boolean')throw Error('Ажлын төлөвлөгөөний бүтэц буруу байна.');
+      const stats={total:summary.total,truncated:summary.truncated};
+      for(const field of ['done','in_progress','overdue','known_progress','completed_in_period','unknown_completion_date']){if(!Number.isSafeInteger(summary[field])||summary[field]<0||summary[field]>summary.total)throw Error('Ажлын гүйцэтгэлийн тоо буруу байна.');stats[field]=summary[field];}
+      if(summary.average_progress!==null&&(typeof summary.average_progress!=='number'||!Number.isFinite(summary.average_progress)||summary.average_progress<0||summary.average_progress>100))throw Error('Ажлын гүйцэтгэлийн хувь буруу байна.');stats.average_progress=summary.average_progress;
+      result[key]=rows.map(row=>{
+        if(!uuid.test(row?.id??'')||typeof row.title!=='string'||row.title.length>200||typeof row.assignee_label!=='string'||typeof row.department!=='string'||!['planned','in_progress','review','done'].includes(row.status)||row.progress_percent!==null&&(!Number.isSafeInteger(row.progress_percent)||row.progress_percent<0||row.progress_percent>100))throw Error('Ажлын төлөвлөгөөний мөр буруу байна.');
+        if(row.due_date!==null)M.date(row.due_date);if(row.completed_at!==null&&!Number.isFinite(new Date(row.completed_at).getTime()))throw Error('Ажлын дууссан огноо буруу байна.');
+        return{title:text(row.title),assignee_label:text(row.assignee_label),department:text(row.department),due_date:row.due_date,status:row.status,progress_percent:row.progress_percent,completed_at:row.completed_at};
+      });result[key==='current'?'summary':key+'_summary']=stats;
+    }
+    return result;
   }
   function normalize(input,state){
     const M=global.MomoReportModel;
@@ -54,7 +75,7 @@
     }
     const allRows=[...management.manual.rows,...management.components.flatMap(c=>array(c?.rows)),...input.departments.flatMap(d=>[...d.rows,...array(d.automatic?.manual?.rows),...array(d.automatic?.components).flatMap(c=>array(c?.rows))])];
     for(const row of allRows)if(row?.organization_id&&row.organization_id!==state.organization)throw Error('Өөр байгууллагын тайланг экспортлохгүй.');
-    return {from:input.from,to:input.to,kind:input.kind,management,departments:[...Object.entries(TYPES)].map(([type,title])=>({...departments.get(type),type,title,rows:array(departments.get(type)?.rows)}))};
+    return {from:input.from,to:input.to,kind:input.kind,management,workPlan:normalizeWorkPlan(input.workPlan,input,state),workPlanStatus:['unavailable','range_unsupported','not_authorized'].includes(input.workPlanStatus)?input.workPlanStatus:'',departments:[...Object.entries(TYPES)].map(([type,title])=>({...departments.get(type),type,title,rows:array(departments.get(type)?.rows)}))};
   }
   function loadedLogo(){
     const image=global.document?.querySelector?.('.brand-mark img');
@@ -115,6 +136,19 @@
         if(t.note)paragraphs(t.title+' / Тайлбар',t.note,subtitle);
       }
     }
+    function workPlanSlides(){
+      const plan=report.workPlan;
+      if(!plan){const note={unavailable:'Ажлын төлөвлөгөөний мэдээллийг уншиж чадсангүй. Албадын хадгалсан тайлан, төлөвлөгөө энэ файлд хэвээр багтсан.',range_unsupported:'Ажлын долоо хоногийн төлөвлөгөөг оруулахын тулд бүтэн Даваа–Ням хугацааг, долоо хоногийн тайлангаар сонгоно уу. Албадын хадгалсан төлөвлөгөө хэвээр багтсан.',not_authorized:'Ажлын төлөвлөгөө харах тусдаа эрх олгогдоогүй тул ажлын бүртгэлийг энэ файлд оруулаагүй. Албадын зөвшөөрөгдсөн тайлан хэвээр багтсан.'}[report.workPlanStatus];if(note)paragraphs('Ажлын төлөвлөгөөний мэдээлэл',note,period);return;}
+      const date=value=>{if(value===null)return '—';const parts=new Intl.DateTimeFormat('mn-MN',{timeZone:'Asia/Ulaanbaatar',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date(value));return ['year','month','day'].map(type=>parts.find(part=>part.type===type).value).join('-');};
+      for(const [key,title]of [['previous','Өмнөх долоо хоногийн ажлууд'],['current','Тухайн долоо хоногийн ажлууд'],['next','Дараагийн долоо хоногийн төлөвлөгөө']]){
+        const rows=plan[key],summary=plan[key==='current'?'summary':key+'_summary'],start=global.MomoReportModel.date(plan.week_start);start.setUTCDate(start.getUTCDate()+({previous:-7,current:0,next:7})[key]);const end=new Date(start);end.setUTCDate(end.getUTCDate()+6);const scope=plan.scope_label+' / '+start.toISOString().slice(0,10)+' — '+end.toISOString().slice(0,10)+' / Одоогийн хадгалсан төлөв';
+        const notes=[plan.scope_label,'Төлөв ба гүйцэтгэлийн хувь нь одоогийн бүртгэл. Дууссан тоо нь бүртгэсэн дууссан огноонд үндэслэнэ.','Энэ долоо хоногт бүртгэлээр дууссан: '+fmt(summary.completed_in_period)+'.','Одоогоор дууссан: '+fmt(summary.done)+'. Хийгдэж байгаа: '+fmt(summary.in_progress)+'. Хоцорсон: '+fmt(summary.overdue)+'.','Одоогийн дундаж гүйцэтгэл: '+(summary.average_progress===null?'—':fmt(summary.average_progress)+' %')+' ('+fmt(summary.known_progress)+' ажлын бүртгэсэн хувь).'];
+        if(summary.unknown_completion_date)notes.push('Дууссан огноо бүртгэлгүй: '+fmt(summary.unknown_completion_date)+'. Тухайн долоо хоногт дууссан гэж тооцоогүй.');
+        if(summary.truncated)notes.push('Харуулсан ажил: '+rows.length+' / '+fmt(summary.total)+'. Жагсаалт хязгаартай; бүх ажлыг Ажилтны порталд харна уу.');
+        paragraphs(title+' / Товч',notes.join('\n\n'),scope);
+        table(title,['Ажил','Хариуцагч / алба','Дуусах хугацаа','Одоогийн төлөв','Гүйцэтгэл','Дууссан огноо'],rows.map(row=>[row.title,row.assignee_label+(row.department?' / '+row.department:''),row.due_date,STATUS[row.status]||row.status,row.progress_percent===null?null:fmt(row.progress_percent)+' %',date(row.completed_at)]),scope,[2.8,1.5,1.15,1.25,.95,1.45]);
+      }
+    }
     const cover=base({cover:true});cover.box('Удирдлагын\nбагийн хурал',{x:1.15,y:.64,w:7.7,h:3.15,fontFace:STYLE.coverFont,fontSize:64,align:'center',valign:'bottom',bold:false});cover.box(period,{x:1.9,y:3.96,w:6.2,h:.5,fontSize:17,align:'center'});cover.s.addShape(deck.ShapeType.line,{x:0,y:4.853,w:10,h:0,line:{color:STYLE.ink,width:1}});
     cover.box('MOMO ERP',{x:.45,y:5.12,w:3,h:.2,fontFace:STYLE.coverFont,fontSize:13});if(logo)cover.s.addImage({data:logo.data,x:8.9,y:5.01,w:.4*logo.ratio,h:.4});
     const agenda=base({title:'Хурлын дараалал',subtitle:period});
@@ -140,8 +174,9 @@
       }
       const warnings=[...array(summary?.warnings),...array(department.automatic?.warnings)];if(warnings.length)paragraphs('Албын тайлбар',warnings.join('\n\n'),subtitle);
     }
+    workPlanSlides();
     paragraphs('Хурлын шийдвэр, дараагийн ажил',report.departments.flatMap(department=>department.rows.flatMap(row=>array(row.data?.actions).map(a=>department.title+'\n'+(text(a.title)||'Бөглөгдөөгүй')+'\nХариуцагч: '+(text(a.owner)||'Бөглөгдөөгүй')+'\nДуусах огноо: '+(text(a.due_date||a.due)||'Бөглөгдөөгүй')+'\nТөлөв: '+(STATUS[a.status]||text(a.status)||'Бөглөгдөөгүй')))).join('\n\n')||'Бөглөгдөөгүй',period);
-    const blob=await deck.write({outputType:'blob',compression:true});current(identity);if(!(blob instanceof Blob)||!blob.size)throw Error('Хурлын PowerPoint файл үүссэнгүй.');
+    const blob=await deck.write({outputType:'blob',compression:true});current(identity,report.workPlan);if(!(blob instanceof Blob)||!blob.size)throw Error('Хурлын PowerPoint файл үүссэнгүй.');
     const fileName='MOMO_Удирдлагын_хурал_'+report.from+'_'+report.to+'.pptx',url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download=fileName;link.hidden=true;document.body.appendChild(link);link.click();link.remove();global.setTimeout(()=>URL.revokeObjectURL(url),30000);
     return {format:'pptx',fileName,bytes:blob.size,slides:slideCount,departments:report.departments.length};
   }

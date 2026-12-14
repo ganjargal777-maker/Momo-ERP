@@ -1,0 +1,45 @@
+{
+  "schemaVersion": 1,
+  "status": "PASS",
+  "checkedAtUtc": "2026-12-14T13:07:38.878Z",
+  "projectRef": "lxjkkqypiwnnrjmnpick",
+  "adminAuthority": {
+    "migration": {
+      "sha256": "72014fa66d277df5b153540c5efd3caaa552320ea4ac32aa017f58e009866449",
+      "version": "20261214130440"
+    },
+    "sourceBackupSha256": "05500a3136e7c09e74f90bee82faa59e951232ec99383bc6fa35e93ccbca8ae7",
+    "exactSourceFunctions": 2,
+    "actualAdmin": {
+      "grant_scope_rank": 2,
+      "daily_permission_still_false": true,
+      "can_grant_unheld_task_assignment": true
+    },
+    "roleGrantScopeAndDelegationRowsUnchanged": true,
+    "runtimePermissionsAutomaticallyAdded": false,
+    "protectedLegacyPermissions": [
+      "users.manage",
+      "settings.manage",
+      "reports.manage"
+    ],
+    "syntheticPostgres": "PASS 8; explicit own-core-role save/fresh persistence/noncore ceilings/revocation/lastAdmin/exact rollback"
+  },
+  "taskPpt": {
+    "scope": "Optional fresh taskWeek only for whole Monday-Sunday weekly range with held social.tasks.read",
+    "service": "PASS 2",
+    "nativeBrowser": "PASS normal/scoped-task/unavailable native PPT downloads plus organization/revocation/privacy/date guards",
+    "realEmployeeTaskOrReportWrites": false,
+    "manualDepartmentPlansPreserved": true,
+    "selectedScopeLabelIncluded": true,
+    "contactsExcluded": true,
+    "unknownHistoryAndTruncatedListsDisclosed": true,
+    "missingTaskServiceDoesNotBlockDepartmentExport": true
+  },
+  "safety": {
+    "newWarningCategories": false,
+    "securityWarningCountsUnchanged": true,
+    "privateBaselineTablesIntentionallyNoApiPolicies": true,
+    "unrelatedProviderServicesTouched": false
+  },
+  "frontendRollout": "Root verifies deployed source and actual UI after publication"
+}

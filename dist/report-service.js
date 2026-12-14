@@ -34,7 +34,26 @@
       const [current,previous]=await Promise.allSettled([this.dataSummary({departmentId:department.id,from,to,kind}),kind==='weekly'?this.dataSummary({departmentId:department.id,from:priorFrom,to:priorTo,kind}):Promise.resolve(null)]);this.ensure();if(current.status!=='fulfilled')throw current.reason;
       const management=current.value,old=previous.status==='fulfilled'?previous.value:null;if(previous.status==='rejected')management.warnings=[...(management.warnings??[]),'Өмнөх долоо хоногийн эх тайланг уншиж чадсангүй; дутуу харьцуулалтын утга — хэвээр.'];
       const types=['marketing','online_sales','retail','finance','purchasing'],departments=types.map(type=>{const component=management.components.find(c=>c.department?.template_key===type),past=old?.components?.find(c=>c.department?.template_key===type),rows=component?.rows??[];const combined=W?.rows?.([...(past?.rows??[]),...rows])??rows;const byId=new Map(combined.map(r=>[r.id,r]));const comparedRows=rows.map(r=>byId.get(r.id)||r);return{type,title:M.types[type],rows:comparedRows,automatic:component?.product_order?{product_order:component.product_order}:null,summary:global.MomoReportStatisticsModel?.summarize(comparedRows,{from,to})??null};});
-      return{from,to,kind,management,departments};
+      let workPlan=null,workPlanStatus='not_authorized';
+      if(this.auth.can?.('social.tasks.read')===true){
+        const week=M.period('weekly',from);workPlanStatus='range_unsupported';
+        if(kind==='weekly'&&week.period_start===from&&week.period_end===to){
+          workPlanStatus='unavailable';
+          try{
+            if(typeof global.MomoEmployeeSocialService!=='function')throw Error('Task service unavailable');
+            const value=await new global.MomoEmployeeSocialService(this.auth).taskWeek({week_start:from});this.ensure();
+            if(this.auth.can?.('social.tasks.read')!==true)throw friendly({code:'42501'});
+            if(value.week_start!==from||value.week_end!==to)throw Error('Task range mismatch');
+            const fields=['total','done','in_progress','overdue','average_progress','known_progress','completed_in_period','unknown_completion_date','truncated'];
+            const summary=raw=>Object.fromEntries(fields.map(key=>[key,raw?.[key]]));
+            const rows=raw=>raw.map(row=>Object.fromEntries(['id','title','assignee_label','department','due_date','status','progress_percent','completed_at'].map(key=>[key,row[key]])));
+            workPlan={source:'momo_employee_tasks',actor_id:this.actorId,organization_id:this.organizationId,week_start:from,week_end:to,scope_label:value.scope_label,
+              previous:rows(value.previous),current:rows(value.current),next:rows(value.next),previous_summary:summary(value.previous_summary),summary:summary(value.summary),next_summary:summary(value.next_summary)};
+            workPlanStatus='available';
+          }catch{this.ensure();}
+        }
+      }
+      return{from,to,kind,management,departments,workPlan,workPlanStatus};
     }
     async rollover(kind){if(!Object.hasOwn(global.MomoReportModel.kinds,kind))throw new Error('Тайлангийн давтамж буруу.');return this.rpc('report_rollover',{period_kind:kind});}
     async list({kind='weekly',departmentId='',archived=false,page=0,pageSize=30}={}) {
