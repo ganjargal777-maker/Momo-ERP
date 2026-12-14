@@ -126,6 +126,63 @@ test(`unified periodic access with unchanged analytics grants: PostgreSQL${major
       assert.deepEqual(await caps(ids.editor),{can_view:false,can_edit:false,can_manage:false});
       assert.equal((await actor(ids.editor,'select id from public.periodic_reports')).rowCount,0);await denied(()=>rpc(ids.editor,'report_context'));
     });
+    await t.test('Trash retains exact report levels and data while revoking old sessions across active and disabled restores',async()=>{
+      const target=(await admin.query("select to_jsonb(r) row from public.periodic_reports r where department_id=$1 and period_type='monthly' order by period_start desc limit 1",[management.id])).rows[0].row;
+      const selected=level('edit','view');
+      const noReportRows=async user=>{
+        // Disabled profiles can fail the organization predicate before the
+        // live-session predicate runs. Both an empty RLS result and 42501 deny
+        // all data; do not require a particular planner evaluation order.
+        const result=await actor(user,'select id from public.periodic_reports').catch(error=>{assert.equal(error.code,'42501');return {rowCount:0};});
+        assert.equal(result.rowCount,0);
+      };
+      for(const previousStatus of ['active','disabled']){
+        const user=uid();
+        await admin.query('insert into auth.users(id,email,raw_app_meta_data,email_confirmed_at) values($1,$2,$3,now())',[user,'synthetic-trash-'+user+'@example.invalid',JSON.stringify({organization_id:ids.org})]);
+        const oldSession=await createEmployeeAuthSession(admin,user,sessions);
+        await setAccess(user,selected,level('none','none'));
+        assert.deepEqual(await caps(user),{can_view:true,can_edit:true,can_manage:false});
+        const claim=await rpc(null,'report_claim_ai',[target.id,target.version,user],'service_role');assert.equal(claim.claimed,true);
+        if(previousStatus==='disabled')await admin.query("update public.profiles set status='disabled' where id=$1",[user]);
+        const assignments=await snapshotAccess(user),reports=(await admin.query('select to_jsonb(r) row from public.periodic_reports r order by id')).rows;
+        const authUser=(await admin.query('select to_jsonb(u) row from auth.users u where id=$1',[user])).rows;
+        const roleLinks=(await admin.query('select to_jsonb(ur) row from public.user_roles ur where user_id=$1 order by role_id',[user])).rows;
+        const retained=async()=>{
+          assert.deepEqual(await snapshotAccess(user),assignments);
+          assert.deepEqual((await admin.query('select to_jsonb(r) row from public.periodic_reports r order by id')).rows,reports);
+          assert.deepEqual((await admin.query('select to_jsonb(u) row from auth.users u where id=$1',[user])).rows,authUser);
+          assert.deepEqual((await admin.query('select to_jsonb(ur) row from public.user_roles ur where user_id=$1 order by role_id',[user])).rows,roleLinks);
+        };
+        const archived=await rpc(ids.owner,'settings_archive_employee',[user,uid()]);assert.equal(archived.archive.previous_status,previousStatus);
+        assert.equal((await admin.query('select status from public.profiles where id=$1',[user])).rows[0].status,'disabled');
+        assert.equal((await admin.query('select id from auth.sessions where id=$1',[oldSession])).rowCount,0);
+        await denied(()=>caps(user));await noReportRows(user);
+        await denied(()=>rpc(user,'report_context'));await denied(()=>rpc(user,'report_save',[{...target,expected_version:target.version,title:'SYNTHETIC forbidden archived save'}]));
+        await denied(()=>setAccess(user,level('view','none'),selected));
+        await denied(()=>rpc(null,'report_claim_ai',[target.id,target.version,user],'service_role'));
+        await denied(()=>rpc(null,'report_store_ai',[target.id,target.version,user,{summary:'SYNTHETIC forbidden archived AI'},claim.claim_token],'service_role'));
+        assert.equal((await rpc(ids.owner,'report_context')).employees.some(employee=>employee.id===user),false);await retained();
+        await rpc(ids.owner,'settings_restore_employee',[archived.archive.id,uid()]);
+        assert.equal((await admin.query('select status from public.profiles where id=$1',[user])).rows[0].status,previousStatus);
+        assert.equal((await admin.query('select id from auth.sessions where id=$1',[oldSession])).rowCount,0);
+        await denied(()=>caps(user));await noReportRows(user);
+        await denied(()=>rpc(user,'report_save',[{...target,expected_version:target.version,title:'SYNTHETIC forbidden stale-session save'}]));
+        const freshSession=await createEmployeeAuthSession(admin,user,sessions);assert.notEqual(freshSession,oldSession);
+        if(previousStatus==='active'){
+          assert.deepEqual(await caps(user),{can_view:true,can_edit:true,can_manage:false});
+          assert.equal(await rpc(user,'has_permission',['reports.view']),false);
+          const context=await rpc(user,'report_context'),actual={management:'none',marketing:'none'};
+          for(const assignment of context.assignments){const type=context.departments.find(department=>department.id===assignment.department_id)?.template_key;if(type in actual)actual[type]=assignment.can_edit?'edit':'view';}
+          assert.deepEqual(actual,selected);assert.ok((await actor(user,'select id from public.periodic_reports where id=$1',[target.id])).rowCount>0);
+          await rpc(null,'report_release_ai',[target.id,target.version,user,claim.claim_token],'service_role');
+        }else{
+          await denied(()=>caps(user));await noReportRows(user);
+          await denied(()=>rpc(null,'report_claim_ai',[target.id,target.version,user],'service_role'));
+          await denied(()=>rpc(null,'report_store_ai',[target.id,target.version,user,{summary:'SYNTHETIC forbidden disabled restore'},claim.claim_token],'service_role'));
+        }
+        await retained();
+      }
+    });
     await t.test('live-session revocation, expiry, disabled profile and foreign tenant checks fail before access',async()=>{
       await denied(()=>caps(ids.disabled));
       await admin.query('delete from auth.sessions where id=$1',[sessions.get(ids.revoked)]);await denied(()=>caps(ids.revoked));await denied(()=>actor(ids.revoked,'select id from public.periodic_reports'));

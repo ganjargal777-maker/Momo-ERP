@@ -79,5 +79,74 @@
       "count": 1,
       "remediation": "https://supabase.com/docs/guides/auth/password-security#password-strength-and-leaked-password-protection"
     }
-  ]
+  ],
+  "resumedPreflight": {
+    "resumedAtUtc": "2026-12-14T05:18:27.402Z",
+    "before": {
+      "reports": [
+        {
+          "rows": 2,
+          "table_name": "report_departments",
+          "fingerprint": "d585dd80969a84288b25d2ec4b223662"
+        },
+        {
+          "rows": 5,
+          "table_name": "report_assignments",
+          "fingerprint": "72c534eca7ad2bce6fe6bdfdef381a44"
+        },
+        {
+          "rows": 5,
+          "table_name": "periodic_reports",
+          "fingerprint": "9fc09af267fb89e591d4844ba8d83e34"
+        }
+      ],
+      "server_time": "2026-12-14T05:11:37.876725+00:00",
+      "writer_exists": false,
+      "latest_migration": {
+        "name": "employee_archive_restore",
+        "version": "20261211162547"
+      },
+      "capability_exists": false,
+      "legacy_permissions": {
+        "actor_permission_md5": "0a72f82cc9ac5d3c8f88cedb14ca0f2a",
+        "public_has_permission_md5": "b3574f01b9c2bcc10e362424f08b63f9"
+      }
+    },
+    "edge": {
+      "version": 7,
+      "verify_jwt": true,
+      "ezbr_sha256": "c68e9664409eac604e50a345eee2396465e76a1e38f468594af7d80d84e132dc",
+      "files": [
+        "index.ts",
+        "handler.mjs"
+      ],
+      "rollback": {
+        "version": 7,
+        "verify_jwt": true,
+        "checks": [
+          {
+            "file": "index.ts",
+            "remoteSha256": "6f3c3c3972eb35849357042e598aac1109cd87727bd360a82f332e8a994fb6f9",
+            "rollbackGitSha256": "6f3c3c3972eb35849357042e598aac1109cd87727bd360a82f332e8a994fb6f9",
+            "match": true
+          },
+          {
+            "file": "handler.mjs",
+            "remoteSha256": "c8de5497fcaf808409a97aec7142c98ff9ad54a7ee5ac507ff8a23c387511b9c",
+            "rollbackGitSha256": "c8de5497fcaf808409a97aec7142c98ff9ad54a7ee5ac507ff8a23c387511b9c",
+            "match": true
+          }
+        ]
+      }
+    },
+    "frontend": [
+      {
+        "context": "Vercel",
+        "state": "success",
+        "target_url": "https://vercel.com/momoshop1/momo-erp/EMTxbpUj5rMUWS6YatuFwYSgJ6Z2"
+      }
+    ]
+  },
+  "productionMutationsThisTask": 0,
+  "deployed": false
 }

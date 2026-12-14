@@ -1,26 +1,27 @@
 {
-  "status": "PREPARED",
-  "checkedAtUtc": "2026-12-11T16:08:44.766Z",
+  "status": "PREPARED_WAITING_FOR_FRESH_104_TABLE_RESTORE",
+  "checkedAtUtc": "2026-12-14T05:18:27.402Z",
   "scope": "MOMO_ERP_PERIODIC_REPORT_ACCESS_ONLY",
-  "baseCommit": "160f9d2e81e89678201a3ee3662462a1804a93af",
+  "baseCommit": "b53dd3ecc6b473383bc0dca2bfcc6f08b57b4092",
   "tests": {
     "unit": {
       "command": "node --test --test-concurrency=1 test/*.test.mjs",
       "execution": "Windows owner context; sandbox ACL failure was rerun without weakening validator",
-      "total": 547,
-      "pass": 538,
+      "total": 557,
+      "pass": 547,
       "fail": 0,
-      "skipped": 9
+      "skipped": 10
     },
     "newDatabase": {
-      "pass": 22,
+      "pass": 24,
       "fail": 0,
       "skipped": 0,
       "postgresMajors": [
         15,
         17
       ],
-      "evidence": "unified-report-access-db.json"
+      "evidence": "unified-report-access-db-20261214.json",
+      "archiveRestoreIntegration": true
     },
     "browser": {
       "pass": 14,
@@ -28,7 +29,8 @@
       "evidence": "periodic-reports-browser.json",
       "realLocalAuthAndRls": true,
       "provider": "synthetic mock",
-      "productionDataUsed": false
+      "productionDataUsed": false,
+      "appliedMigrations": 28
     },
     "build": {
       "status": "PASS",
@@ -39,19 +41,37 @@
       "legacyCatalogPublished": false
     }
   },
-  "backupGate": "PENDING_FULL_RESTORE_AND_CODE_ROLLBACK",
+  "backupGate": "PENDING_CURRENT_104_TABLE_RESTORE",
   "production": {
     "mutationsThisRelease": 0,
     "deployed": false,
-    "priorFrontendVercel": "https://vercel.com/momoshop1/momo-erp/Hjvhvd4aqiap89qy1ewV9JmXir6K",
+    "priorFrontendVercel": "https://vercel.com/momoshop1/momo-erp/EMTxbpUj5rMUWS6YatuFwYSgJ6Z2",
     "priorEdge": {
-      "version": 5,
+      "version": 7,
       "verify_jwt": true,
       "ezbr_sha256": "c68e9664409eac604e50a345eee2396465e76a1e38f468594af7d80d84e132dc",
       "files": [
         "index.ts",
         "handler.mjs"
-      ]
+      ],
+      "rollback": {
+        "version": 7,
+        "verify_jwt": true,
+        "checks": [
+          {
+            "file": "index.ts",
+            "remoteSha256": "6f3c3c3972eb35849357042e598aac1109cd87727bd360a82f332e8a994fb6f9",
+            "rollbackGitSha256": "6f3c3c3972eb35849357042e598aac1109cd87727bd360a82f332e8a994fb6f9",
+            "match": true
+          },
+          {
+            "file": "handler.mjs",
+            "remoteSha256": "c8de5497fcaf808409a97aec7142c98ff9ad54a7ee5ac507ff8a23c387511b9c",
+            "rollbackGitSha256": "c8de5497fcaf808409a97aec7142c98ff9ad54a7ee5ac507ff8a23c387511b9c",
+            "match": true
+          }
+        ]
+      }
     },
     "edgeRollbackGitSourceVerified": {
       "version": 5,
@@ -70,6 +90,10 @@
           "match": true
         }
       ]
+    },
+    "migrationConfirmation": {
+      "status": "EXPIRED",
+      "message": "Supabase connector confirmation expired after 10 minutes; read-only verification confirms migration not applied. Retry only after fresh current-state gates."
     }
   },
   "ai": {
@@ -79,7 +103,7 @@
     "organizationId": "org-4vYQj0Jyo6jNm3iblwAPCtEH",
     "keySetup": "PICKER_CONFIRMATION_PENDING",
     "serverPresence": {
-      "checkedAtUtc": "2026-12-11T16:04:47.8872597Z",
+      "checkedAtUtc": "2026-12-14T05:15:35.7896990Z",
       "OPENAI_API_KEY": false,
       "REPORT_AI_MODEL": false,
       "valuesPrinted": false
@@ -96,8 +120,11 @@
     "production report/assignment/role data"
   ],
   "limits": [
-    "9 opt-in database/environment tests skipped in the generic suite are not production PASS.",
+    "10 opt-in database/environment tests skipped in the generic suite are not production PASS.",
     "New database checks and browser acceptance ran only in isolated local environments.",
     "No live paid OpenAI request will run without a new spending authorization."
-  ]
+  ],
+  "originalBaseCommit": "160f9d2e81e89678201a3ee3662462a1804a93af",
+  "codeCommit": "2ae598889d9d1dc4c87d58f8866e5aac5b07ad74",
+  "latestBackupEvidence": "unified-report-access-backup-preflight-20261214.json"
 }

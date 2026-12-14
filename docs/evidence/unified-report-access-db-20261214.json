@@ -1,0 +1,75 @@
+{
+  "status": "PASS",
+  "checkedAtUtc": "2026-12-14T05:17:27.501Z",
+  "scope": "fresh-owned-local-synthetic-postgresql-only-with-current-employee-Trash-migration",
+  "reviewedUpstreamMain": "b53dd3ecc6b473383bc0dca2bfcc6f08b57b4092",
+  "migration": "20261211155116_unified_periodic_report_access.sql",
+  "migrationSha256": "2e8db4db9927ca2747c9dee124fe93665be631876079c891ec6a3c9d017a17bb",
+  "employeeTrashMigration": "20261211155035_employee_archive_restore.sql",
+  "employeeTrashMigrationSha256": "6a2bb4a857396d18c84975ad10e0339e435b0f211ed0c2ecc2e0a6b794fc2f2b",
+  "testFile": "test/unified-report-access-db.local.test.mjs",
+  "testSha256": "0fafb180e7e1dc41a877cfc62c718004a918575cbb54a1cc80bffd92a24357b6",
+  "productionWrites": 0,
+  "realProviderRequests": 0,
+  "hostedBehaviorVerified": false,
+  "runs": [
+    {
+      "postgresMajor": 17,
+      "command": "$env:MOMO_LOCAL_DOCKER_BIN='C:/Users/begii/AppData/Local/Programs/DockerDesktop/resources/bin/docker.exe'; $env:MOMO_REPORT_ACCESS_PG_MAJOR='17'; node --test test/unified-report-access-db.local.test.mjs",
+      "exitCode": 0,
+      "pass": 12,
+      "fail": 0,
+      "skipped": 0,
+      "durationMs": 4983.1326
+    },
+    {
+      "postgresMajor": 15,
+      "command": "$env:MOMO_LOCAL_DOCKER_BIN='C:/Users/begii/AppData/Local/Programs/DockerDesktop/resources/bin/docker.exe'; $env:MOMO_REPORT_ACCESS_PG_MAJOR='15'; node --test test/unified-report-access-db.local.test.mjs",
+      "exitCode": 0,
+      "pass": 12,
+      "fail": 0,
+      "skipped": 0,
+      "durationMs": 4438.9042
+    }
+  ],
+  "total": {
+    "pass": 24,
+    "fail": 0,
+    "skipped": 0
+  },
+  "newIntegration": {
+    "previousStatuses": [
+      "active",
+      "disabled"
+    ],
+    "assignmentLevels": {
+      "management": "edit",
+      "marketing": "view"
+    },
+    "verified": [
+      "Real public archive/restore RPCs delete old sessions and retain exact assignment rows, report/archive rows, Auth users and role links.",
+      "Archived profiles disappear from the owner access matrix and are denied scoped capabilities, direct report RLS reads, report context/save, owner matrix changes and service AI claim/store.",
+      "Restoring never recreates a deleted old SID; old-session capabilities, report RLS and save remain denied.",
+      "A fresh session recovers the same scoped View/Edit levels only for a previously active employee, without adding legacy organization analytics grants.",
+      "A restored previously disabled employee remains denied even with a fresh synthetic Auth session."
+    ]
+  },
+  "retainedChecks": [
+    "Migration transaction rollback, no seed/business/role grant changes and exact legacy permission definitions.",
+    "Role-less scoped access, View-only rollover, Owner-only atomic level updates and cross-tenant/self/disabled rejection.",
+    "Stale/invalid payload atomic rollback and concurrent expected-state winner/conflict.",
+    "Assignment revocation, live-session expiry/revocation and anonymous/service ACL denial.",
+    "Direct assignment DML denied and pre-existing archived report inputs retained."
+  ],
+  "earlierAttempts": [
+    {
+      "status": "FAIL",
+      "total": {
+        "pass": 20,
+        "fail": 4,
+        "skipped": 0
+      },
+      "reason": "The first integrated assertion required disabled-profile RLS SELECT to throw. PostgreSQL returned zero rows instead after the inactive organization predicate. The test now strictly accepts only zero rows or SQLSTATE42501, without depending on planner predicate order; scoped capability/save/AI/setter rejection remains strict."
+    }
+  ]
+}
