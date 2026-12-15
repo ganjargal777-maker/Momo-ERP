@@ -1,0 +1,47 @@
+{
+  "status": "PASS",
+  "scope": "isolated synthetic PostgreSQL17",
+  "migration_sha256": "a3405c627a94d334be3227c12b408ef917c67aff65abaaa2fca54d51378757a9",
+  "checks": [
+    {
+      "name": "separate verification permission is Admin seeded; scoped lead workspace preserves source fields",
+      "status": "PASS"
+    },
+    {
+      "name": "six lead-facing statuses use calling flag and legacy enums without pretending an order exists",
+      "status": "PASS"
+    },
+    {
+      "name": "regional review computes price fee and exact total without reserving stock or creating orders",
+      "status": "PASS"
+    },
+    {
+      "name": "all aimags and Cyrillic case are guarded while explicit urban districts keep priority; regional requests cannot enter SIS preparation",
+      "status": "PASS"
+    },
+    {
+      "name": "screenshots flags wrong amounts reversed and cross-tenant income cannot verify payment",
+      "status": "PASS"
+    },
+    {
+      "name": "authorized exact income allocation is idempotent and never creates or changes cash entries",
+      "status": "PASS"
+    },
+    {
+      "name": "one canonical prepaid order retains source goods delivery and ledger reference; duplicate conversion is harmless",
+      "status": "PASS"
+    },
+    {
+      "name": "payment cannot be reused and changed price or reversed payment blocks later conversion atomically",
+      "status": "PASS"
+    },
+    {
+      "name": "feature rollback retains source cash allocations and orders while disabling new APIs",
+      "status": "PASS"
+    }
+  ],
+  "production_writes": 0,
+  "provider_requests": 0,
+  "payment_transactions": 0,
+  "fixture_cleaned": true
+}

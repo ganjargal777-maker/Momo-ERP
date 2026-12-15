@@ -5,6 +5,8 @@
   const uuid = value => { if (!uuidPattern.test(value ?? '')) throw new Error('Page эсвэл хэрэглэгчийн дугаар буруу байна.'); return value; };
   const account = value => { if (!/^act_[1-9]\d{0,31}$/u.test(value ?? '')) throw new Error('Зарын дансны дугаар буруу байна.'); return value; };
   const adId = value => { if (!/^[1-9]\d{0,31}$/u.test(value ?? '')) throw new Error('Зарын дугаар буруу байна.'); return value; };
+  const productAmount=value=>value!==null&&value!==undefined&&value!==''&&Number.isFinite(Number(value))&&Number(value)>=0&&Number(value)<1e12?Number(value):null;
+  const productImage=value=>{try{const u=new URL(value);return typeof value==='string'&&value.length<=2000&&u.protocol==='https:'&&!u.username&&!u.password&&![...u.searchParams.keys()].some(key=>/token|secret|password|api_key|authorization/iu.test(key))?u.href:null;}catch{return null;}};
   const calendarDate = value => {
     if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/u.test(value)) return false;
     try { return new Date(value + 'T00:00:00.000Z').toISOString().slice(0, 10) === value; } catch { return false; }
@@ -34,11 +36,11 @@
       this.ensure();
       const absent = state => ({ state, products: [], complete: false });
       if (!this.can('products.read')) return absent('forbidden');
-      const products = [], ids = new Set(); let total = null;
+      const products = [], ids = new Set(), verifiedAt=new Date().toISOString(); let total = null;
       while (products.length < 5000) {
         let result;
         try {
-          result = await this.client.from('products').select('id,organization_id,sku,name,created_at,is_active', { count: 'exact' })
+          result = await this.client.from('products').select('id,organization_id,sku,name,barcode,image_url,category:categories(name),sale_price,discount_price,updated_at,created_at,is_active', { count: 'exact' })
             .eq('organization_id', this.organizationId).eq('is_active', true).order('id', { ascending: true })
             .range(products.length, Math.min(products.length + 499, 4999));
         } catch {
@@ -50,14 +52,24 @@
         if (result?.error) return absent(result.error.code === '42501' ? 'forbidden' : 'unavailable');
         if (!Array.isArray(result?.data) || result.data.length > 500 || !Number.isSafeInteger(result.count) || result.count < 0 || total !== null && total !== result.count) return absent('unavailable');
         total = result.count;
+        const stocks=new Map();
+        if(result.data.length&&this.can('inventory.read'))try{const read=await this.client.rpc('core_product_stock',{product_ids:result.data.map(row=>row.id)});this.ensure();if(!read.error&&Array.isArray(read.data)&&this.can('inventory.read'))for(const row of read.data){const n=productAmount(row.quantity);if(uuidPattern.test(row.product_id??'')&&n!==null&&Number.isSafeInteger(n))stocks.set(row.product_id,n);}}catch{this.ensure();}
+        this.ensure();if(!this.can('products.read'))return absent('forbidden');
         for (const row of result.data) {
           if (!row || !uuidPattern.test(row.id ?? '') || ids.has(row.id) || row.organization_id !== this.organizationId || row.is_active !== true || typeof row.name !== 'string' || !row.name.trim() || row.name.length > 500 || row.sku !== null && (typeof row.sku !== 'string' || row.sku.length > 100) || row.created_at !== null && typeof row.created_at !== 'string') return absent('unavailable');
           ids.add(row.id);
-          products.push({ id: row.id, name: row.name, sku: row.sku ?? '', createdAt: row.created_at });
+          const salePrice=productAmount(row.sale_price),discountPrice=productAmount(row.discount_price);
+          products.push({ id: row.id, name: row.name, sku: row.sku ?? '', createdAt: row.created_at,
+            barcode:typeof row.barcode==='string'&&row.barcode.length<=100?row.barcode:null,imageUrl:productImage(row.image_url),
+            category:typeof row.category?.name==='string'&&row.category.name.length<=200?row.category.name:null,
+            salePrice,discountPrice,price:salePrice===null?null:discountPrice!==null&&discountPrice>0&&discountPrice<salePrice?discountPrice:salePrice,
+            stock:this.can('inventory.read')&&stocks.has(row.id)?stocks.get(row.id):null,stockKnown:this.can('inventory.read')&&stocks.has(row.id),
+            updatedAt:typeof row.updated_at==='string'?row.updated_at:null,verifiedAt });
         }
         if (products.length > total || !result.data.length && products.length < total) return absent('unavailable');
-        if (products.length === total) return { state: 'ready', products, complete: true };
+        if (products.length === total) {if(!this.can('inventory.read'))for(const p of products){p.stock=null;p.stockKnown=false;}return { state: 'ready', products, complete: true };}
       }
+      if(!this.can('inventory.read'))for(const p of products){p.stock=null;p.stockKnown=false;}
       return { state: 'ready', products, complete: false };
     }
     async pages() {

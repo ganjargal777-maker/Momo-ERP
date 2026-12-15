@@ -1,0 +1,50 @@
+{
+  "schemaVersion": 1,
+  "status": "PASS",
+  "scope": "fresh-single-snapshot-read-only-MOMO-role-admin-backup",
+  "projectRef": "lxjkkqypiwnnrjmnpick",
+  "startedAtUtc": "2026-12-15T07:31:10.060Z",
+  "productionBusinessWrites": 0,
+  "productionSchemaChanges": 0,
+  "credentialsPrinted": false,
+  "rawRowsPrinted": false,
+  "protectedStage": "C:\\Users\\begii\\AppData\\Local\\Temp\\MomoERP-sales-direct-capture-20261215-ceb51157-1caa-4794-a3e4-e8054402616c",
+  "temporaryAccount": {
+    "status": "PASS",
+    "readOnlyRequested": true,
+    "temporaryRolesIssued": 1,
+    "ttlSeconds": 300,
+    "expiresAtUtc": "2026-12-15T07:36:12.0560264+00:00",
+    "endpointSource": "current API direct primary IPv6 endpoint",
+    "credentialsPrinted": false
+  },
+  "capture": {
+    "status": "PASS",
+    "protectedDirectory": "C:\\Users\\begii\\AppData\\Local\\MomoShop\\production-backups\\sales-20261215-5194afaf-27eb-4d58-bb43-643e2a899cfa",
+    "capturedAtUtc": "2026-12-15T07:32:41.437Z",
+    "tables": 128,
+    "schemas": [
+      "public",
+      "momo_finance_private",
+      "momo_bot_private",
+      "momo_core_private",
+      "momo_messaging",
+      "momo_social_private",
+      "momo_reports_private",
+      "momo_employee_private",
+      "auth",
+      "supabase_migrations"
+    ],
+    "archiveSha256": "a4cf5d30ffb8a512ea377b45a8e44eb0555b9f6cfab6b49996b5f201756e0795",
+    "manifestSha256": "9ee14870940a6027b364f6d21a9df37fffd9a625db41baadfd0cff7a3f72ee7b",
+    "singleConsistentSnapshotVerified": true,
+    "sourceTableCountsVerified": true,
+    "allSqlDerivedOfflineFromSameArchive": true,
+    "sourceTransactionReadOnly": true,
+    "privilegeEscalationRequested": false,
+    "originalProtectedTemporaryDirectory": "C:\\Users\\begii\\AppData\\Local\\Temp\\MomoERP-sales-direct-capture-20261215-ceb51157-1caa-4794-a3e4-e8054402616c\\momo-consistent-capture-a4eb86e4-2e33-4cbc-86ca-c974ff1412a0",
+    "persistentOwnerOnlyCopyVerified": true
+  },
+  "temporaryCredentialFileRemoved": true,
+  "finishedAtUtc": "2026-12-15T07:32:42.657Z"
+}

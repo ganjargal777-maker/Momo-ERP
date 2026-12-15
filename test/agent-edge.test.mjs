@@ -242,6 +242,14 @@ test('ERP catalog and Page-linked drafts use live server price and stock with no
   draft=await call('preview',{channel:'messenger',message:'Үнэ хэд вэ?',sourceId:linked.id});assert.match(draft.body.text,/18.?000/u);assert.match(draft.body.text,/3 ширхэг/u);assert.ok(!/10.?000/u.test(draft.body.text));assert.equal(f.calls.length,0);
 });
 
+test('ERP product context carries safe image/code/category and verification time without internal cost',async()=>{
+ const f=fixture({empty:true,env:{OPENAI_API_KEY:''}});Object.assign(f.state.products[0],{barcode:'000123',image_url:'https://example.invalid/item.png',category_id:OTHER,category:{name:'Синтетик ангилал'},cost_price:987654321});
+ const response=await f.read(await f.submit({action:'catalog',pageId:PAGE,query:'аяга'})),p=response.body.products[0];
+ assert.equal(response.status,200);assert.equal(p.imageUrl,'https://example.invalid/item.png');assert.equal(p.barcode,'000123');assert.equal(p.category,'Синтетик ангилал');assert.ok(Number.isFinite(Date.parse(p.verifiedAt)));assert.equal(p.price,10000);assert.equal(p.stock,7);assert.equal(JSON.stringify(response.body).includes('987654321'),false);
+ f.state.products[0].image_url='https://example.invalid/item.png?access_token=private';
+ const guarded=await f.read(await f.submit({action:'catalog',pageId:PAGE}));assert.equal(guarded.body.products[0].imageUrl,null);
+});
+
 test('unavailable ERP facts remain unknown and Page delivery settings work in a standalone factual chat',async()=>{
   const f=fixture({source:{erpProductId:PRODUCT,text:'Хуучин үнэ 99999₮.'},settings:{enabled:false,deliveryConditions:'Зөвхөн Улаанбаатар хотод хүргэнэ.'},inventoryRead:false,env:{OPENAI_API_KEY:''}});
   let draft=await f.read(await f.submit({action:'preview',pageId:PAGE,channel:'messenger',message:'Аяга хүргэлттэй юу?',sourceId:SOURCE}));

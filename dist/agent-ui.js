@@ -264,6 +264,9 @@
     function factsList(product) {
       const result = node('dl', { className: 'agent-product-facts' });
       const values = [['Үнэ', amount(product.price, ' ₮')], ['Үлдэгдэл', product.stockKnown === false ? 'Тодорхойгүй' : amount(product.stock)]];
+      if(product.barcode)values.push(['Баркод',product.barcode]);
+      if(product.category)values.push(['Ангилал',product.category]);
+      if(product.verifiedAt)values.push(['ERP-ээс шалгасан',dateText(product.verifiedAt)]);
       if (typeof product.salePrice === 'number' && product.salePrice !== product.price) values.splice(1, 0, ['Үндсэн үнэ', amount(product.salePrice, ' ₮')]);
       for (const [label, value] of values) result.append(node('div', {}, node('dt', { text: label }), node('dd', { text: value })));
       return result;
@@ -274,6 +277,7 @@
         const linked = model?.sources.some(source => source.erpProductId === product.id);
         const row = node('article', { className: 'agent-catalog-card', 'data-agent-catalog-product': product.id },
           node('div', { className: 'agent-catalog-heading' }, node('strong', { text: product.name || 'ERP бараа' }), node('span', { className: 'agent-tag', text: product.sku || 'SKU байхгүй' })), factsList(product));
+        if(typeof product.imageUrl==='string')try{const image=new URL(product.imageUrl);if(image.protocol==='https:'&&!image.username&&!image.password){const element=node('img',{src:image.href,alt:product.name||'ERP бараа',loading:'lazy',referrerpolicy:'no-referrer'});element.style.cssText='width:100%;height:130px;object-fit:contain';row.prepend(element);}}catch{}
         if (typeof product.instructions === 'string' && product.instructions) row.append(help(product.instructions));
         const footer = node('div', { className: 'agent-catalog-footer' }, help(product.updatedAt ? 'ERP шинэчлэлт · ' + dateText(product.updatedAt) : 'Сүүлийн шинэчлэлтийн цаг тодорхойгүй'));
         if (writable()) {

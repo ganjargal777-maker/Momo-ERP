@@ -1,0 +1,347 @@
+{
+  "schema_version": 1,
+  "status": "CURRENT_ARCHIVE_RESTORE_GREEN_PRODUCTION_CAS_REQUIRED",
+  "project_ref": "lxjkkqypiwnnrjmnpick",
+  "pr": 6,
+  "branch": "codex/erp-independent-release-20261215",
+  "base_checkpoint": "4dcb291aae4ec14bacbc4ecb5a23caf3a7396535",
+  "fetched_main": "bc1b82ba624ceaf2aa6b48fe4863fa44592b51e0",
+  "production_metadata_checked_at_utc": "2026-12-15T07:29:46.05159+00:00",
+  "production_business_reads": 0,
+  "production_mutations": 0,
+  "already_installed": [
+    {
+      "name": "core_inventory_operations",
+      "version": "20261215054330",
+      "normalized_md5": "657a47d58a6b9754be31556c9e84785d",
+      "statement_count": 1,
+      "local_file": "20261215051819_core_inventory_operations.sql",
+      "deploy_again": false,
+      "local_normalized_md5": "657a47d58a6b9754be31556c9e84785d",
+      "match": true
+    },
+    {
+      "name": "core_finance_operations",
+      "version": "20261215054334",
+      "normalized_md5": "eff0386fd32fd8687cab393703057f03",
+      "statement_count": 1,
+      "local_file": "20261215051930_core_finance_operations.sql",
+      "deploy_again": false,
+      "local_normalized_md5": "eff0386fd32fd8687cab393703057f03",
+      "match": true
+    },
+    {
+      "name": "core_catalog_media_import",
+      "version": "20261215054339",
+      "normalized_md5": "0182052d3fcf261d8e7e76a7a5230bbc",
+      "statement_count": 1,
+      "local_file": "20261215051933_core_catalog_media_import.sql",
+      "deploy_again": false,
+      "local_normalized_md5": "0182052d3fcf261d8e7e76a7a5230bbc",
+      "match": true
+    },
+    {
+      "name": "core_report_source_alignment",
+      "version": "20261215054343",
+      "normalized_md5": "7d60be2db261af244ab1bed5f9775c66",
+      "statement_count": 1,
+      "local_file": "20261215053416_core_report_source_alignment.sql",
+      "deploy_again": false,
+      "local_normalized_md5": "7d60be2db261af244ab1bed5f9775c66",
+      "match": true
+    },
+    {
+      "name": "flexible_report_scope_filters",
+      "version": "20261215060945",
+      "normalized_md5": "3c07583478b67d7cc8bc439fce506e52",
+      "statement_count": 1,
+      "local_file": "20261215055805_flexible_report_scope_filters.sql",
+      "deploy_again": false,
+      "local_normalized_md5": "ead7bbd65d244dd52ad1152900af8354",
+      "match": "equivalent_after_production_source_gate_prefix"
+    },
+    {
+      "name": "employee_invitation_scope",
+      "version": "20261215061002",
+      "normalized_md5": "b8b55d27a14c1ca4205364bd4f4ec4b7",
+      "statement_count": 1,
+      "local_file": "20261215055649_employee_invitation_scope.sql",
+      "deploy_again": false,
+      "local_normalized_md5": "b8b55d27a14c1ca4205364bd4f4ec4b7",
+      "match": true
+    },
+    {
+      "name": "manager_head_invitation_defaults",
+      "version": "20261215064741",
+      "normalized_md5": "1f327ec6c544a181fb8edc186a3e18fd",
+      "statement_count": 1,
+      "local_file": "20261215064038_manager_head_invitation_defaults.sql",
+      "deploy_again": false,
+      "local_normalized_md5": "1f327ec6c544a181fb8edc186a3e18fd",
+      "match": true
+    },
+    {
+      "name": "marketing_content_tracker_scoped",
+      "version": "20261215073934",
+      "normalized_md5": "a1c9e8bf52fa06e3a2b6768f281d4a27",
+      "local_file": "20261215063954_marketing_content_tracker_scoped.sql",
+      "deploy_again": false,
+      "local_normalized_md5": "a1c9e8bf52fa06e3a2b6768f281d4a27",
+      "match": true
+    }
+  ],
+  "preconditions": {
+    "order_statuses": [
+      "new",
+      "preparing",
+      "in_transit",
+      "delivered",
+      "cancelled"
+    ],
+    "predecessor_md5": {
+      "public.core_create_order(jsonb)": "008038dfd05de718246e422c978d895c",
+      "momo_finance_private.reverse(jsonb)": "b60a9f83d967de454be939ff086b2e99",
+      "public.core_update_order(uuid,jsonb)": "bf2e9505d7dfd6317c9b28b8eb68d70b",
+      "public.core_update_delivery(uuid,jsonb)": "9df5c0fb71619ab604dd09c8b9b8dd83",
+      "momo_core_private.protect_order_line_cost()": "e754b9cb05cd86a6ae06086b378704c2",
+      "momo_reports_private.erp_period_summary(uuid,text,date,date)": "e2175797071e3f08edfd8546ef4c5d37"
+    },
+    "marketing_absence": true,
+    "order_delivery_columns": [],
+    "private_schema_absence": {
+      "momo_sis_private": true,
+      "momo_sales_private": true,
+      "momo_regional_private": true,
+      "momo_dashboard_private": true,
+      "momo_order_workflow_private": true,
+      "momo_delivery_workflow_private": true
+    }
+  },
+  "flexible_report_content_exception": {
+    "production_version": "20261215060945",
+    "local_file": "20261215055805_flexible_report_scope_filters.sql",
+    "difference": "Production prepends six-line momo_source_gate with four predecessor md5 checks; remaining SQL exactly equals local file.",
+    "deploy_again": false
+  },
+  "current_backup": {
+    "receipt": "docs/evidence/sales-production-backup-20261215-postmarketing.json",
+    "captured_at_utc": "2026-12-15T07:48:05Z",
+    "archive_sha256": "765acdd783fc0c1bc394a58ce8b21087e154db341f5dc5b901e73cb273de5181",
+    "tables": 133,
+    "schemas": 11,
+    "includes": "momo_marketing_private"
+  },
+  "new_migrations": [
+    {
+      "order": 1,
+      "file": "20261215054241_sis_read_only_integration.sql",
+      "sha256": "99ae94c9fd09b802490098806a85e035f6245d3ccbef7ac2c12e485ed5d1ebd1",
+      "normalized_lf_sha256": "e4b7a652f7328a19afb2faac78c9aaaeedc4328f3035e1ebe1133d71447c259f",
+      "transaction": "separate"
+    },
+    {
+      "order": 2,
+      "file": "20261215060203_core_product_detail.sql",
+      "sha256": "bbf15a3b1363aa76c70c0d5046c4c11b4c0000a25a75192f277de5e9b9ba48fd",
+      "normalized_lf_sha256": "bbf15a3b1363aa76c70c0d5046c4c11b4c0000a25a75192f277de5e9b9ba48fd",
+      "transaction": "separate"
+    },
+    {
+      "order": 3,
+      "file": "20261215060205_erp_order_workflow_preparation.sql",
+      "sha256": "87af0c2139a864db3ba7f79b3b89248188e273d46c69b2e5f100901aeb6d2d66",
+      "normalized_lf_sha256": "87af0c2139a864db3ba7f79b3b89248188e273d46c69b2e5f100901aeb6d2d66",
+      "transaction": "separate"
+    },
+    {
+      "order": 4,
+      "file": "20261215061229_messenger_sales_intake.sql",
+      "sha256": "a15084f276a90255fd5cc93207d2d833c118465dd99425bf9ba9d364033a487d",
+      "normalized_lf_sha256": "a15084f276a90255fd5cc93207d2d833c118465dd99425bf9ba9d364033a487d",
+      "transaction": "separate"
+    },
+    {
+      "order": 5,
+      "file": "20261215061309_erp_profit_advertising_attribution.sql",
+      "sha256": "129efac390b8664403b3f5685fec190c2573ef0de8a9a27afef4af550c1265db",
+      "normalized_lf_sha256": "129efac390b8664403b3f5685fec190c2573ef0de8a9a27afef4af550c1265db",
+      "transaction": "separate"
+    },
+    {
+      "order": 6,
+      "file": "20261215062435_regional_sales_workspace.sql",
+      "sha256": "a3405c627a94d334be3227c12b408ef917c67aff65abaaa2fca54d51378757a9",
+      "normalized_lf_sha256": "a3405c627a94d334be3227c12b408ef917c67aff65abaaa2fca54d51378757a9",
+      "transaction": "separate"
+    },
+    {
+      "order": 7,
+      "file": "20261215062439_delivery_workflow.sql",
+      "sha256": "c7dac564186a1665291dbbdc02ed90fd28ccbe780daa500e081a6c821ede5417",
+      "normalized_lf_sha256": "c7dac564186a1665291dbbdc02ed90fd28ccbe780daa500e081a6c821ede5417",
+      "transaction": "separate"
+    },
+    {
+      "order": 8,
+      "file": "20261215062503_sales_dashboard_verified_metrics.sql",
+      "sha256": "43f8c9596c7aa44be0dace4c805a667a04ec7b37a1759f5a8aead0f8f05774c9",
+      "normalized_lf_sha256": "43f8c9596c7aa44be0dace4c805a667a04ec7b37a1759f5a8aead0f8f05774c9",
+      "transaction": "separate"
+    },
+    {
+      "order": 9,
+      "file": "20261215064004_regional_finance_payment_hold.sql",
+      "sha256": "c7a8e214ad10a0a39e0c7b08fe1f937c57f6b9bde999c923e8ac90d52ed13344",
+      "normalized_lf_sha256": "c7a8e214ad10a0a39e0c7b08fe1f937c57f6b9bde999c923e8ac90d52ed13344",
+      "transaction": "separate"
+    },
+    {
+      "order": 10,
+      "file": "20261215073045_marketing_navigation_scope.sql",
+      "sha256": "f91db6742c1bc780097c214eb14486ff48782addcaa5fd292102935b741009e1",
+      "normalized_lf_sha256": "f91db6742c1bc780097c214eb14486ff48782addcaa5fd292102935b741009e1",
+      "transaction": "separate"
+    },
+    {
+      "order": 11,
+      "file": "20261215073434_marketing_department_read_scope.sql",
+      "sha256": "8b477abf6a7a9583e5b8d8986d7f1055404ea28fabe08413b09d8af96dd204d8",
+      "normalized_lf_sha256": "8b477abf6a7a9583e5b8d8986d7f1055404ea28fabe08413b09d8af96dd204d8",
+      "transaction": "separate"
+    }
+  ],
+  "rollback_sequence": [
+    {
+      "order": 1,
+      "file": "20261215073434_marketing_department_read_scope.sql",
+      "sha256": "1dc3dca16099e15fd25bb3a56ef706d0d70ab6b29dea29c78cb5b0b87124cb74",
+      "normalized_lf_sha256": "1dc3dca16099e15fd25bb3a56ef706d0d70ab6b29dea29c78cb5b0b87124cb74",
+      "preserve_data": true
+    },
+    {
+      "order": 2,
+      "file": "20261215073045_marketing_navigation_scope.sql",
+      "sha256": "c744319d963444b801bef7315104e17e76d226e621dc31a4bf1f0a818eaffa61",
+      "normalized_lf_sha256": "c744319d963444b801bef7315104e17e76d226e621dc31a4bf1f0a818eaffa61",
+      "preserve_data": true
+    },
+    {
+      "order": 3,
+      "file": "20261215064004_regional_finance_payment_hold.sql",
+      "sha256": "7b43d3d8bf7419cd7a38e9587699217f882bad4ce4447e119e630ceec63a940b",
+      "normalized_lf_sha256": "7b43d3d8bf7419cd7a38e9587699217f882bad4ce4447e119e630ceec63a940b",
+      "preserve_data": true
+    },
+    {
+      "order": 4,
+      "file": "20261215062503_sales_dashboard_verified_metrics.sql",
+      "sha256": "1264ddd911436c030a7785025f23793b00184b93b81880efda0517233ae35df8",
+      "normalized_lf_sha256": "1264ddd911436c030a7785025f23793b00184b93b81880efda0517233ae35df8",
+      "preserve_data": true
+    },
+    {
+      "order": 5,
+      "file": "20261215062439_delivery_workflow.sql",
+      "sha256": "873678f695f406d605cdb7b48d51b7c5e29048b66fe337c19c2fc92819f10a02",
+      "normalized_lf_sha256": "873678f695f406d605cdb7b48d51b7c5e29048b66fe337c19c2fc92819f10a02",
+      "preserve_data": true
+    },
+    {
+      "order": 6,
+      "file": "20261215062435_regional_sales_workspace.sql",
+      "sha256": "480abf38aea32930ba493f99314ed821e5f14cfc8c87df2dfe0991559077abc9",
+      "normalized_lf_sha256": "480abf38aea32930ba493f99314ed821e5f14cfc8c87df2dfe0991559077abc9",
+      "preserve_data": true
+    },
+    {
+      "order": 7,
+      "file": "20261215061309_erp_profit_advertising_attribution.sql",
+      "sha256": "f42b041fc833b9a9615633935bc6c803eb658a1f6e57a49c71497ba98f415bbb",
+      "normalized_lf_sha256": "f42b041fc833b9a9615633935bc6c803eb658a1f6e57a49c71497ba98f415bbb",
+      "preserve_data": true
+    },
+    {
+      "order": 8,
+      "file": "20261215061229_messenger_sales_intake.sql",
+      "sha256": "bf44e831940cf024c5cd35c0128723be0a4ca52899b2b8b9ed05250b55b1710f",
+      "normalized_lf_sha256": "bf44e831940cf024c5cd35c0128723be0a4ca52899b2b8b9ed05250b55b1710f",
+      "preserve_data": true
+    },
+    {
+      "order": 9,
+      "file": "20261215060205_erp_order_workflow_preparation.sql",
+      "sha256": "256aab048ef4813025808d4f988b08fb3ec67175940f89b977c05607c96183d5",
+      "normalized_lf_sha256": "256aab048ef4813025808d4f988b08fb3ec67175940f89b977c05607c96183d5",
+      "preserve_data": true
+    },
+    {
+      "order": 10,
+      "file": "20261215060203_core_product_detail.sql",
+      "sha256": "5c77e83ada055903792b7ece899a5a97ef09bf085fb7429be57cb793cba22030",
+      "normalized_lf_sha256": "5c77e83ada055903792b7ece899a5a97ef09bf085fb7429be57cb793cba22030",
+      "preserve_data": true
+    },
+    {
+      "order": 11,
+      "file": "20261215054241_sis_read_only_integration.sql",
+      "sha256": "b5126e442c6ad38d26d7352c610e58097cd6c2fe91524846c45ed2967b3649c6",
+      "normalized_lf_sha256": "26efe81ec1c7a5cd2740120b324c8f3fbf9ce4377379615071eaed445b76d298",
+      "preserve_data": true
+    }
+  ],
+  "guards": {
+    "pr5_unchanged": true,
+    "release_branch_auto_deploy": false,
+    "sis_sync_dispatch": false,
+    "openai_selector_default": false,
+    "automatic_meta_reply": false,
+    "page_team_memberships_changed": false,
+    "marketing_permissions": [
+      "ai_assistant.use",
+      "pages.read",
+      "social_inbox.read"
+    ],
+    "marketing_report_edit": false,
+    "finance_permissions_added": false,
+    "native_marketing_tracker_preserved": true,
+    "thin_hub_asset": "marketing-hub-ui.js"
+  },
+  "validation": {
+    "affected_main_and_marketing_tests": {
+      "pass": 91,
+      "fail": 0,
+      "skip": 0
+    },
+    "marketing_final_refresh": {
+      "pass": 1,
+      "fail": 0,
+      "skip": 0
+    },
+    "curated_build": "PASS_SYNTHETIC_LOOPBACK_ONLY",
+    "production_restore": "PASS_CURRENT_POST_MARKETING_ARCHIVE",
+    "concurrent_marketing_overlap": {
+      "pass": 34,
+      "fail": 0,
+      "skip": 0
+    },
+    "restore_gate_receipt": "docs/evidence/erp-independent-restore-gate.json",
+    "source_latest_migration": "20261215073934",
+    "original_rows_preserved": 1266,
+    "original_tables_preserved": 133,
+    "original_schemas_preserved": 11,
+    "original_native_marketing_preserved": true,
+    "exact_rollback_rls_restored": true,
+    "legacy_authenticated_orders_leads_reads": "PASS",
+    "marketing_department_exit_cleanup": "PASS"
+  },
+  "production_latest_version": "20261215073934",
+  "previous_snapshot": {
+    "receipt": "docs/evidence/sales-production-backup-20261215.json",
+    "captured_at_utc": "2026-12-15T07:32:41Z",
+    "archive_sha256": "a4cf5d30ffb8a512ea377b45a8e44eb0555b9f6cfab6b49996b5f201756e0795",
+    "tables": 128,
+    "schemas": 10,
+    "restore": "PASS_CAPTURED_ARCHIVE_ONLY",
+    "original_rows_preserved": 1236
+  }
+}

@@ -95,11 +95,12 @@ test('catalog pages use organization+active scope, stable offsets and a whitelis
   assert.equal(result.state, 'ready'); assert.equal(result.complete, true); assert.equal(result.products.length, 3);
   assert.deepEqual(calls.map(call => call.range), [[0, 499], [2, 501]]);
   for (const call of calls) {
-    assert.equal(call.columns, 'id,organization_id,sku,name,created_at,is_active');
+    assert.equal(call.columns, 'id,organization_id,sku,name,barcode,image_url,category:categories(name),sale_price,discount_price,updated_at,created_at,is_active');
     assert.deepEqual(call.filters, [['organization_id', org], ['is_active', true]]);
     assert.equal(call.order[0], 'id'); assert.equal(call.order[1].ascending, true);
   }
-  assert.deepEqual(Object.keys(result.products[0]).sort(), ['createdAt', 'id', 'name', 'sku']);
+  assert.deepEqual(Object.keys(result.products[0]).sort(), ['barcode','category','createdAt','discountPrice','id','imageUrl','name','price','salePrice','sku','stock','stockKnown','updatedAt','verifiedAt'].sort());
+  assert.equal(result.products[0].stock,null);assert.equal(result.products[0].stockKnown,false);
 });
 
 test('catalog reads stop at 5000 and mark partial data incomplete', async () => {
@@ -107,6 +108,14 @@ test('catalog reads stop at 5000 and mark partial data incomplete', async () => 
   const result = await service.products();
   assert.equal(result.state, 'ready'); assert.equal(result.complete, false); assert.equal(result.products.length, 5000);
   assert.equal(calls.length, 10);
+});
+
+test('ERP product context exposes verified metadata and authorized available stock without cost',async()=>{
+ const row={...product(1),barcode:'000123',image_url:'https://example.invalid/item.png',category:{name:'SYNTHETIC category'},sale_price:120,discount_price:100,cost_price:987654321,updated_at:'2026-12-15T00:00:00Z'};
+ const f=setup({permissions:['social_inbox.read','products.read','inventory.read'],read:()=>({data:[row],count:1})});let reads=0;
+ f.auth.client.rpc=async(name,args)=>{reads++;assert.equal(name,'core_product_stock');assert.deepEqual(plain(args),{product_ids:[row.id]});return{data:[{product_id:row.id,quantity:7}]};};
+ const value=await f.service.products(),p=value.products[0];assert.equal(p.price,100);assert.equal(p.stock,7);assert.equal(p.stockKnown,true);assert.equal(p.barcode,'000123');assert.equal(p.category,'SYNTHETIC category');assert.equal(p.imageUrl,'https://example.invalid/item.png');assert.ok(Number.isFinite(Date.parse(p.verifiedAt)));assert.equal(JSON.stringify(value).includes('987654321'),false);assert.equal(reads,1);
+ f.auth.client.rpc=async()=>{f.grants.delete('inventory.read');return{data:[{product_id:row.id,quantity:7}]};};const revoked=await f.service.products();assert.equal(revoked.products[0].stock,null);assert.equal(revoked.products[0].stockKnown,false);
 });
 
 test('foreign, duplicate, incomplete or changing catalog responses are unavailable rather than trusted', async () => {

@@ -40,7 +40,14 @@
     }
     function productCell(ad) {
       const match = productMatch(ad);
-      return match.state === 'matched' ? `<strong>${h(match.product.name)}</strong><small>${h(match.product.sku || 'Кодгүй')} · ${match.basis === 'sku' ? 'Бүтээгдэхүүний кодоор таарсан' : 'Нэрээр яг таарсан'}</small>` : `<strong>${h(ad.name)}</strong><small>Зарын гарчиг · ERP бүтээгдэхүүний холбоос ${match.state === 'ambiguous' ? 'тодорхойгүй' : 'батлагдаагүй'}</small>`;
+      return match.state === 'matched' ? `<strong>${h(match.product.name)}</strong><small>${h(match.product.sku || 'Кодгүй')} · ${match.basis === 'sku' ? 'Бүтээгдэхүүний кодоор таарсан' : 'Нэрээр яг таарсан'}</small>${productFacts(match.product)}` : `<strong>${h(ad.name)}</strong><small>Зарын гарчиг · ERP бүтээгдэхүүний холбоос ${match.state === 'ambiguous' ? 'тодорхойгүй' : 'батлагдаагүй'}</small>`;
+    }
+    function productFacts(product){
+      const p=product&&catalog.products.find(row=>row.id===product.id);if(!p)return '';
+      const price=typeof p.price==='number'&&Number.isFinite(p.price)?new Intl.NumberFormat('mn-MN',{maximumFractionDigits:2}).format(p.price)+' ₮':'Тодорхойгүй';
+      const stock=auth.can?.('inventory.read')===true&&p.stockKnown===true&&typeof p.stock==='number'?new Intl.NumberFormat('mn-MN').format(p.stock)+' ш':'Тодорхойгүй';
+      const date=new Date(p.verifiedAt),verified=Number.isFinite(date.getTime())?new Intl.DateTimeFormat('mn-MN',{timeZone:'Asia/Ulaanbaatar',dateStyle:'short',timeStyle:'short'}).format(date):'Тодорхойгүй';
+      return `${p.imageUrl?`<img src="${h(p.imageUrl)}" alt="${h(p.name)}" loading="lazy" referrerpolicy="no-referrer" style="max-width:140px;height:80px;object-fit:contain">`:''}${p.category?`<small>Ангилал: ${h(p.category)}</small>`:''}${p.barcode?`<small>Баркод: ${h(p.barcode)}</small>`:''}<small>ERP үнэ: ${h(price)} · Боломжтой үлдэгдэл: ${h(stock)}</small><small>ERP-ээс шалгасан: ${h(verified)}</small>`;
     }
     function postCell(ad) {
       const url = safeUrl(ad.originalPost?.url), text = ad.originalPost?.text?.trim();
@@ -109,7 +116,7 @@
         const first = group.ads[0], product = group.match.product;
         const spendError = group.ads.some(ad => ad.metricsState === 'error');
         const spendKnown = complete && group.ads.every(ad => ad.metricsState !== 'error' && ad.spend !== null);
-        return `<article class="boost-product-card"><div class="boost-product-head"><div><span class="boost-tag meta">Meta зар бүртгэлтэй</span><h3>${h(product?.name || first.name)}</h3><small>${product ? `${h(product.sku || 'Кодгүй')} · ERP бүтээгдэхүүн` : 'Зарын гарчиг · ERP бүтээгдэхүүний холбоос батлагдаагүй'}</small><small>${h(first.pageName)} · Page ${h(first.externalPageId)}</small></div><div class="boost-product-spend"><small>${complete ? '' : 'Уншсан '}${group.ads.length} зар · Зарцуулалт</small><strong>${spendError ? 'API алдаа' : spendKnown ? h(money(group.ads.reduce((sum, ad) => sum + ad.spend, 0))) : 'Өгөгдөл дутуу'}</strong></div></div><div class="boost-product-ads">${group.ads.map(ad => `<div class="boost-product-ad"><div><strong>${h(ad.name)}</strong><small>Зар ${h(ad.id)} · Зарцуулалт: ${ad.metricsState === 'error' ? 'API алдаа' : h(money(ad.spend))}</small>${postCell(ad)}</div><div class="boost-product-states">${metaTag(ad)}${localTag(ad)}</div></div>`).join('')}</div></article>`;
+        return `<article class="boost-product-card"><div class="boost-product-head"><div><span class="boost-tag meta">Meta зар бүртгэлтэй</span><h3>${h(product?.name || first.name)}</h3><small>${product ? `${h(product.sku || 'Кодгүй')} · ERP бүтээгдэхүүн` : 'Зарын гарчиг · ERP бүтээгдэхүүний холбоос батлагдаагүй'}</small><small>${h(first.pageName)} · Page ${h(first.externalPageId)}</small></div><div class="boost-product-spend"><small>${complete ? '' : 'Уншсан '}${group.ads.length} зар · Зарцуулалт</small><strong>${spendError ? 'API алдаа' : spendKnown ? h(money(group.ads.reduce((sum, ad) => sum + ad.spend, 0))) : 'Өгөгдөл дутуу'}</strong></div></div>${productFacts(product)}<div class="boost-product-ads">${group.ads.map(ad => `<div class="boost-product-ad"><div><strong>${h(ad.name)}</strong><small>Зар ${h(ad.id)} · Зарцуулалт: ${ad.metricsState === 'error' ? 'API алдаа' : h(money(ad.spend))}</small>${postCell(ad)}</div><div class="boost-product-states">${metaTag(ad)}${localTag(ad)}</div></div>`).join('')}</div></article>`;
       }).join('')}</div>` : '<p class="boost-empty">Уншсан Meta заруудаас хайлтад тохирох бүтээгдэхүүн, пост олдсонгүй.</p>');
     }
     function renderNewProducts() {
@@ -121,7 +128,7 @@
         const matched = rows.filter(ad => productMatch(ad).product?.id === product.id);
         const created = new Intl.DateTimeFormat('mn-MN', {timeZone:'Asia/Ulaanbaatar', dateStyle:'medium'}).format(new Date(product.createdAt || product.created_at));
         const connection = matched.length ? `Сонгосон Page-д ${matched.length} Meta зар бүртгэлтэй` : loadError || !account ? 'Meta зарын мэдээлэл батлагдаагүй' : 'Сонгосон Page-ийн Meta зартай холбоос батлагдаагүй';
-        return `<article class="boost-product-card"><span class="boost-tag new-product">Шинэ ERP бүртгэл</span><h3>${h(product.name)}</h3><small>${h(product.sku || 'Кодгүй')} · ERP-д бүртгэсэн: ${h(created)}</small><p>${h(connection)}</p>${matched.map(ad => `<div class="boost-product-ad"><div><strong>${h(ad.name)}</strong><small>Зар ${h(ad.id)} · Зарцуулалт: ${ad.metricsState === 'error' ? 'API алдаа' : h(money(ad.spend))}</small>${postCell(ad)}</div><div class="boost-product-states">${metaTag(ad)}${localTag(ad)}</div></div>`).join('')}</article>`;
+        return `<article class="boost-product-card"><span class="boost-tag new-product">Шинэ ERP бүртгэл</span><h3>${h(product.name)}</h3><small>${h(product.sku || 'Кодгүй')} · ERP-д бүртгэсэн: ${h(created)}</small><p>${h(connection)}</p>${productFacts(product)}${matched.map(ad => `<div class="boost-product-ad"><div><strong>${h(ad.name)}</strong><small>Зар ${h(ad.id)} · Зарцуулалт: ${ad.metricsState === 'error' ? 'API алдаа' : h(money(ad.spend))}</small>${postCell(ad)}</div><div class="boost-product-states">${metaTag(ad)}${localTag(ad)}</div></div>`).join('')}</article>`;
       }).join('')}</div>` : `<p class="boost-empty">${catalog.products.length ? 'Сүүлийн 30 хоногт ERP-д бүртгэсэн, хайлтад тохирох шинэ бүтээгдэхүүн олдсонгүй.' : 'ERP-д шинэ бүтээгдэхүүний бүртгэл алга. Зарын нэрээс шинэ бүтээгдэхүүн гэж таамаглахгүй.'}</p>`);
     }
     async function refreshProducts() {
@@ -222,6 +229,7 @@
     };
     ['#boost-search','#boost-min-spend','#boost-max-cost'].forEach(selector => { q(selector).oninput = render; });
     active = {refresh};
+    global.addEventListener('focus',()=>{if(!auth.can?.('inventory.read'))for(const p of catalog.products){p.stock=null;p.stockKnown=false;}render();});
     service.pages().then(data => {
       if (!current()) return;
       pages = data; q('#boost-page').innerHTML = data.length ? data.map(page => `<option value="${h(page.id)}">${h(page.name)}</option>`).join('') : '<option value="">Эрхтэй Page алга</option>';

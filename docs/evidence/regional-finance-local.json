@@ -1,0 +1,114 @@
+{
+  "status": "PASS",
+  "scope": "isolated synthetic PostgreSQL17 full merged ERP chain with canonical Phase8/9",
+  "checks": [
+    {
+      "name": "canonical finance counts original unlinked allocation once with prepaid obligation and no false receivable",
+      "status": "PASS"
+    },
+    {
+      "name": "cash reversal remains allowed and append-only while all dispatch paths hold the unpaid regional order",
+      "status": "PASS"
+    },
+    {
+      "name": "only designated verified exact unused replacement income clears hold without a new cash entry",
+      "status": "PASS"
+    },
+    {
+      "name": "actual delivered return exposes full customer refund and its later real reversal clears refund exactly once",
+      "status": "PASS"
+    },
+    {
+      "name": "direct replacement receipt uses total obligation and is counted once after allocation; delivered reversal becomes receivable",
+      "status": "PASS"
+    },
+    {
+      "name": "cancelled prepaid receipts remain refund liabilities without fabricating cash refunds or extra stock receipts",
+      "status": "PASS"
+    },
+    {
+      "name": "historical direct income with other category and its same-category reversal net to zero without phantom refunds",
+      "status": "PASS"
+    },
+    {
+      "name": "preserving rollback keeps accounting and payment holds for existing orders and disables only recovery entrypoints",
+      "status": "PASS"
+    }
+  ],
+  "erp_migrations": [
+    "202609170001_core_schema.sql",
+    "202609170002_auth_rbac_rls.sql",
+    "202609180003_user_invitation_provisioning.sql",
+    "202609180004_create_custom_role.sql",
+    "202609180005_harden_user_role_visibility.sql",
+    "202609250001_role_management.sql",
+    "202611260001_momo_ai_social_phase2.sql",
+    "202611260002_multi_page_team_management.sql",
+    "202611260003_social_operations.sql",
+    "202611260004_social_real_data.sql",
+    "20261126111223_social_contract_alignment.sql",
+    "20261126133809_core_production_readiness.sql",
+    "20261126142430_invitation_tenant_and_cleanup_guards.sql",
+    "20261126150430_core_product_stock.sql",
+    "20261126155806_dashboard_stock_by_product.sql",
+    "20261126210330_core_delivery_export.sql",
+    "20261127045507_harden_security_definer_execute.sql",
+    "202612010001_bot_staff_access_recheck.sql",
+    "202612010003_enable_bot_nonce_rls.sql",
+    "20261210071123_periodic_department_reports.sql",
+    "20261210081758_boost_dashboard_archives.sql",
+    "20261210090224_owner_settings_two_report_types.sql",
+    "20261210090643_employee_social_portal.sql",
+    "20261210095152_unified_employee_permissions.sql",
+    "20261211000100_employee_attendance_clock.sql",
+    "20261211045304_social_live_session_and_attendance_name_bounds.sql",
+    "20261211155035_employee_archive_restore.sql",
+    "20261211155116_unified_periodic_report_access.sql",
+    "20261214065833_department_data_reports.sql",
+    "20261214081057_role_administration_actions.sql",
+    "20261214081728_department_permission_delegation.sql",
+    "20261214091958_report_hierarchy_delegation.sql",
+    "20261214101602_product_order_reports.sql",
+    "20261214112425_product_order_import_capacity.sql",
+    "20261214112506_admin_director_assignment_override.sql",
+    "20261214121159_granular_settings_permissions.sql",
+    "20261214124740_employee_task_progress_weekly_plan.sql",
+    "20261214125908_core_admin_catalogue_grant_authority.sql",
+    "20261215051819_core_inventory_operations.sql",
+    "20261215051930_core_finance_operations.sql",
+    "20261215051933_core_catalog_media_import.sql",
+    "20261215053416_core_report_source_alignment.sql",
+    "20261215054241_sis_read_only_integration.sql",
+    "20261215055649_employee_invitation_scope.sql",
+    "20261215055805_flexible_report_scope_filters.sql",
+    "20261215060203_core_product_detail.sql",
+    "20261215060205_erp_order_workflow_preparation.sql",
+    "20261215061229_messenger_sales_intake.sql",
+    "20261215061309_erp_profit_advertising_attribution.sql",
+    "20261215062435_regional_sales_workspace.sql",
+    "20261215062439_delivery_workflow.sql",
+    "20261215062503_sales_dashboard_verified_metrics.sql",
+    "20261215064004_regional_finance_payment_hold.sql",
+    "20261215064038_manager_head_invitation_defaults.sql"
+  ],
+  "canonical_bot_migrations": [
+    "20261127130004_phase8_durable_messaging.sql",
+    "20261130051241_phase9_unified_messaging.sql",
+    "20261130083758_phase9_page_guard_hardening.sql",
+    "20261130090034_phase9_history_visibility.sql",
+    "20261130090806_phase9_assignment_filter_alignment.sql",
+    "20261130092143_phase9_raw_event_idempotency.sql",
+    "20261130184636_phase9_controlled_delivery.sql"
+  ],
+  "excluded_production_bootstrap": [
+    "202609170003_bootstrap_momo_erp.sql",
+    "202609180001_verify_admin_auth_rls.sql",
+    "202609180002_set_admin_first_name.sql",
+    "202612010002_bootstrap_khoroolol_social.sql"
+  ],
+  "migration_sha256": "c7a8e214ad10a0a39e0c7b08fe1f937c57f6b9bde999c923e8ac90d52ed13344",
+  "production_writes": 0,
+  "provider_requests": 0,
+  "payment_transactions": 0,
+  "fixture_cleaned": true
+}

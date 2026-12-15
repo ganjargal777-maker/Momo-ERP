@@ -1,0 +1,223 @@
+{
+  "status": "PASS",
+  "scope": "isolated synthetic PostgreSQL17 only",
+  "checked_at": "2026-12-15T05:56:41.922Z",
+  "migration_sha256": "e4b7a652f7328a19afb2faac78c9aaaeedc4328f3035e1ebe1133d71447c259f",
+  "prerequisite_migrations": [
+    {
+      "file": "202609170001_core_schema.sql",
+      "sha256": "43296033ed61ea58f4d02b67f48721cf7594307f9db95f7a09c1a6677aa36845"
+    },
+    {
+      "file": "202609170002_auth_rbac_rls.sql",
+      "sha256": "068aefab6fbe66e18c9703c8764a6d50d20d0340a8e44a18920703315708ed38"
+    },
+    {
+      "file": "202609180003_user_invitation_provisioning.sql",
+      "sha256": "bd461dbe3fbf9013da451356d4d0bd885dcc467754fd301fce1f465c1cf6b705"
+    },
+    {
+      "file": "202609180004_create_custom_role.sql",
+      "sha256": "4482da46b456c356b5239dde66e02deaefdb19f4e8c45f20cd31b22fe69b2462"
+    },
+    {
+      "file": "202609180005_harden_user_role_visibility.sql",
+      "sha256": "ac67eedbe19161bd10df7390b4b914417b76121cad61f7cfd4870c973a1e7f3e"
+    },
+    {
+      "file": "202609250001_role_management.sql",
+      "sha256": "cf9009ef865fdb8095603ed16ffccfb1a7ce3f4de97efe1962d550c60e86ef25"
+    },
+    {
+      "file": "202611260001_momo_ai_social_phase2.sql",
+      "sha256": "708d9e69dd842b728e7085ecca179c928c1cde67eb755db27ec550d076bad6bd"
+    },
+    {
+      "file": "202611260002_multi_page_team_management.sql",
+      "sha256": "1c2762abe1dda0f2dd3cf5c5688c180a9a1fed31c074914212ce9a5c2ed43f4b"
+    },
+    {
+      "file": "202611260003_social_operations.sql",
+      "sha256": "89acaeebff2d4fd13391ddeb6278766a098cef8f8373310d64744cba20bbc736"
+    },
+    {
+      "file": "202611260004_social_real_data.sql",
+      "sha256": "11bff78bcff0ce186f8fe91320bf8dcce2ca14f1252da9316b3fc290c3c449eb"
+    },
+    {
+      "file": "20261126111223_social_contract_alignment.sql",
+      "sha256": "dc00e11af9dd72d6110966811a20dce7a0db44a3f7b1ac32adbda72bf4f9dff4"
+    },
+    {
+      "file": "20261126133809_core_production_readiness.sql",
+      "sha256": "4c63257b3ab5eb7bf63bde3f1f3eb87faa6e53f0c791cd8896b64504a6495fc9"
+    },
+    {
+      "file": "20261126142430_invitation_tenant_and_cleanup_guards.sql",
+      "sha256": "c37b1eb5b16ecd65dc767889b04708d5ce40bc110b696f37fa2adff411318f6e"
+    },
+    {
+      "file": "20261126150430_core_product_stock.sql",
+      "sha256": "437585e1c50ae9e0268b81fdeee5c36b81f956d92a6f3a136960462df2c0e495"
+    },
+    {
+      "file": "20261126155806_dashboard_stock_by_product.sql",
+      "sha256": "ac6b55541f51202f8c298e89bdb20fc2ec08db73062487f965183fd97df6c535"
+    },
+    {
+      "file": "20261126210330_core_delivery_export.sql",
+      "sha256": "82ed1cbe1107dbc5725b848f9daa63376d8f242247da814dd061796fd239c0fb"
+    },
+    {
+      "file": "20261127045507_harden_security_definer_execute.sql",
+      "sha256": "14f11252f9e45bb36933264a9e0b2e012cea2ba70bd79235a2b1804a0f852bfb"
+    },
+    {
+      "file": "202612010001_bot_staff_access_recheck.sql",
+      "sha256": "96f7d2e2dad9d9af4530c07aa252d996bc7b4c91647818362df48f6ad7b72ec0"
+    },
+    {
+      "file": "202612010003_enable_bot_nonce_rls.sql",
+      "sha256": "29f22a3ae00409f7453fde568fb3a2f02bbeb46f07aa4bcead50bdb801745ca8"
+    },
+    {
+      "file": "20261210071123_periodic_department_reports.sql",
+      "sha256": "4942107ef6b0694289d64f959b484ae963810ae9c947f246ac6dcbe69159006b"
+    },
+    {
+      "file": "20261210081758_boost_dashboard_archives.sql",
+      "sha256": "582351664d1120a59adab2c26d87581a25c51b35c4ef3bf2e9247867299e0926"
+    },
+    {
+      "file": "20261210090224_owner_settings_two_report_types.sql",
+      "sha256": "96edc5dbd1cc31bead4978881a0fd9ebc243b9a13f39a9f7b86fcba459a9e185"
+    },
+    {
+      "file": "20261210090643_employee_social_portal.sql",
+      "sha256": "ec8b4537d01b39aacd3d31374876302f44fdc58c86e7c9a7550d7932c5e7a77b"
+    },
+    {
+      "file": "20261210095152_unified_employee_permissions.sql",
+      "sha256": "305cef3886d6b045da143e8aef53dad6225bebb0effc26ab2d5cff77c3c38762"
+    },
+    {
+      "file": "20261211000100_employee_attendance_clock.sql",
+      "sha256": "beab240c21a55761812c1e1ce93d54abcf586606cccef4884a199d7d0c6b7e5e"
+    },
+    {
+      "file": "20261211045304_social_live_session_and_attendance_name_bounds.sql",
+      "sha256": "229aac469a2c9a05ee8ba7c130434ba0a7c0444ec803215df24ec2d598d82520"
+    },
+    {
+      "file": "20261211155035_employee_archive_restore.sql",
+      "sha256": "6a2bb4a857396d18c84975ad10e0339e435b0f211ed0c2ecc2e0a6b794fc2f2b"
+    },
+    {
+      "file": "20261211155116_unified_periodic_report_access.sql",
+      "sha256": "7f38856280d36386182a8b32b88b32378a47ffa567d14c22214e3468b7fceb47"
+    },
+    {
+      "file": "20261214065833_department_data_reports.sql",
+      "sha256": "0af7c1e92038c127e90cf2ef739d01415b7bd8da1bb3db1f1096908cbb4b8138"
+    },
+    {
+      "file": "20261214081057_role_administration_actions.sql",
+      "sha256": "38a2d1a372dac50dee3d592446e2753b1951ac034aa74087707de62c8ebd07c4"
+    },
+    {
+      "file": "20261214081728_department_permission_delegation.sql",
+      "sha256": "39b37bcb50fb39a7abdc0f7982922cde8fc8e693e139e60e866bc1e8afc1c733"
+    },
+    {
+      "file": "20261214091958_report_hierarchy_delegation.sql",
+      "sha256": "ab35f0c6931c5e09a681b2ed475bcec887b17a7d4fb1cce4693073bccc14694b"
+    },
+    {
+      "file": "20261214101602_product_order_reports.sql",
+      "sha256": "12569ccf92a78b4a4ce23645aeb3431204388cb6a29a5eb02fe51195ea265f91"
+    },
+    {
+      "file": "20261214112425_product_order_import_capacity.sql",
+      "sha256": "62577be4f2c860e44079ecc3a9fe838b6fb65792f350daf72de733f5a9c3be4f"
+    },
+    {
+      "file": "20261214112506_admin_director_assignment_override.sql",
+      "sha256": "1aad0a90275d3b86927c3f9c694e2a8063b7f30fa3dadefbd461e87e6161a14e"
+    },
+    {
+      "file": "20261214121159_granular_settings_permissions.sql",
+      "sha256": "328e80dfc7f901440547c87f05d244e1d1143292cdbab4729db798d8f60a0788"
+    },
+    {
+      "file": "20261214124740_employee_task_progress_weekly_plan.sql",
+      "sha256": "317582be15f73c1ce0a466798b0c36b6f2265e85452061be48a392fea6c2462e"
+    },
+    {
+      "file": "20261214125908_core_admin_catalogue_grant_authority.sql",
+      "sha256": "a13333eb0cb80bcf7f5a6a63051fd12f49e896a612f4abd29a35af1c92e7e60e"
+    },
+    {
+      "file": "20261215051819_core_inventory_operations.sql",
+      "sha256": "f3bf1cff41ec0a65974e54aa81df5a8783be064e5bdf8b6cd62f94e6f140b3dd"
+    },
+    {
+      "file": "20261215051930_core_finance_operations.sql",
+      "sha256": "99709ce2a3b9ba115876f9207aa6a330f1c792c568b0cb712a829822c1603fea"
+    },
+    {
+      "file": "20261215051933_core_catalog_media_import.sql",
+      "sha256": "d175055d5af4144a353274122405ff2a84f0bbca1b0784d0359dd166c4507bf9"
+    },
+    {
+      "file": "20261215053416_core_report_source_alignment.sql",
+      "sha256": "828a0f9b0ded5e1c331332f5f930c34af7bce297990c8c831b77c837c68006d2"
+    }
+  ],
+  "checks": [
+    {
+      "name": "transaction rollback installs no objects and additive install preserves original core data",
+      "status": "PASS"
+    },
+    {
+      "name": "private RLS/ACL and public invoker RPCs deny anon service and nonadmin staff",
+      "status": "PASS"
+    },
+    {
+      "name": "manual catalog import is durable, exactly matches SKU and never updates core price or stock",
+      "status": "PASS"
+    },
+    {
+      "name": "file replay is stable and changed body duplicate codes malformed totals and old snapshots reject atomically",
+      "status": "PASS"
+    },
+    {
+      "name": "read requests and scheduling controls expose blockers and cannot enable automatic writes",
+      "status": "PASS"
+    },
+    {
+      "name": "quarantined source rows persist sanitized receipts and participate in immutable file replay",
+      "status": "PASS"
+    },
+    {
+      "name": "stored session revocation immediately denies SIS even with retained claims",
+      "status": "PASS"
+    },
+    {
+      "name": "optional core barcodes cannot override contradictory product codes or create double links",
+      "status": "PASS"
+    },
+    {
+      "name": "durable unknown outbound rows cannot blindly retry change payload or duplicate ERP identity",
+      "status": "PASS"
+    },
+    {
+      "name": "feature rollback revokes APIs while retaining every imported snapshot and request",
+      "status": "PASS"
+    }
+  ],
+  "production_writes": 0,
+  "provider_requests": 0,
+  "core_product_mutations": 0,
+  "core_stock_mutations": 0,
+  "owned_fixture_cleaned": true
+}

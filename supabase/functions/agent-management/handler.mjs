@@ -72,13 +72,20 @@ function optionalText(value,max,label) {
   if (typeof value !== 'string' || value.length > max || CONTROLS.test(value)) fail(422,'invalid_knowledge',`${label} буруу байна.`);
   return value.trim();
 }
-const PRODUCT_FIELDS = 'id,organization_id,name,sku,sale_price,discount_price,is_active,updated_at';
+const PRODUCT_FIELDS = 'id,organization_id,name,sku,barcode,image_url,category_id,category:categories(name),sale_price,discount_price,is_active,updated_at';
 const numeric = value => (typeof value === 'number' || (typeof value === 'string' && /^\d+(?:\.\d+)?$/u.test(value))) && Number.isFinite(Number(value)) && Number(value) >= 0 && Number(value) < 1e12 ? Number(value) : null;
-function productFact(row,stock) {
+function productImage(value) {
+  if(typeof value!=='string'||value.length>2000)return null;
+  try{const u=new URL(value);if(u.protocol!=='https:'||u.username||u.password||[...u.searchParams.keys()].some(key=>/token|secret|password|api_key|authorization/iu.test(key)))return null;return u.href;}catch{return null;}
+}
+function productFact(row,stock,verifiedAt) {
   const salePrice=numeric(row.sale_price),discountPrice=numeric(row.discount_price);
   return {id:row.id,name:row.name,sku:typeof row.sku==='string'?row.sku:null,salePrice,discountPrice,
+    barcode:typeof row.barcode==='string'&&row.barcode.length<=100&&!/[\u0000-\u001f]/u.test(row.barcode)?row.barcode:null,
+    imageUrl:productImage(row.image_url),categoryId:UUID.test(row.category_id??'')?row.category_id:null,
+    category:typeof row.category?.name==='string'&&row.category.name.length<=200?row.category.name:null,
     price:salePrice===null?null:discountPrice!==null&&discountPrice>0&&discountPrice<salePrice?discountPrice:salePrice,
-    stock:stock??null,stockKnown:stock!==undefined&&stock!==null,updatedAt:row.updated_at||null,available:true};
+    stock:stock??null,stockKnown:stock!==undefined&&stock!==null,updatedAt:row.updated_at||null,verifiedAt,available:true};
 }
 function factualDraft(selected,settings,input) {
   const delivery=settings.deliveryConditions||'', money=n=>new Intl.NumberFormat('mn-MN',{maximumFractionDigits:2}).format(n)+'₮';
@@ -266,7 +273,7 @@ export function createAgentManagementHandler({ createClient, env = {}, fetchImpl
     gatewayStatusCache.set(key,{token:config.token,until:Date.now()+(value.unavailable?3000:15000),value});return value;
   }
   return async request => {
-    const requestId = crypto.randomUUID(), origin = request.headers.get('origin') || ''; let allowed;
+    const requestId = crypto.randomUUID(), verifiedAt = new Date().toISOString(), origin = request.headers.get('origin') || ''; let allowed;
     const json = (status, value) => new Response(JSON.stringify({ ...value, requestId }), { status, headers: {
       'Content-Type':'application/json','Cache-Control':'no-store','Vary':'Origin','X-Request-Id':requestId,
       'Access-Control-Allow-Methods':'POST, OPTIONS','Access-Control-Allow-Headers':'authorization, x-client-info, apikey, content-type',
@@ -408,7 +415,7 @@ export function createAgentManagementHandler({ createClient, env = {}, fetchImpl
               if(rows.some(row=>row.id===entry?.product_id)&&quantity!==null&&Number.isSafeInteger(quantity))stocks.set(entry.product_id,quantity);
             }
           }
-          return {available:true,products:rows.map(row=>productFact(row,stocks.get(row.id)))};
+          return {available:true,products:rows.map(row=>productFact(row,stocks.get(row.id),verifiedAt))};
         };
         const hydrateProducts = async sources => {
           const ids=[...new Set(sources.map(source=>source.erpProductId).filter(Boolean))];

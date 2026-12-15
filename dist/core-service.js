@@ -5,7 +5,7 @@
   const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
   const phone = value => String(value ?? '').replace(/\D/gu, '').replace(/^976(?=\d{8}$)/u, '');
   const text = value => String(value ?? '').trim();
-  const orderLabels = { new: 'Шинэ', preparing: 'Бэлтгэж буй', in_transit: 'Замд', delivered: 'Хүргэгдсэн', cancelled: 'Цуцалсан' };
+  const orderLabels = { new: 'Шинэ захиалга', preparing: 'Бэлтгэж байгаа', in_transit: 'Хүргэлтэд гарсан', delivered: 'Амжилттай хүргэгдсэн', postponed:'Хойшилсон', cancelled: 'Цуцлагдсан', returned:'Буцаагдсан' };
   const leadLabels = { new: 'Шинэ', no_answer: 'Утас аваагүй', unreachable: 'Холбогдох боломжгүй', follow_up: 'Дахин холбогдох', call_back: 'Эргээд залгах', converted: 'Захиалга болсон', dropped: 'Авахаа больсон', cancelled: 'Цуцалсан', other: 'Бусад' };
   function fail(message) { throw new Error(message); }
   function uuid(value, nullable = false) {
@@ -191,14 +191,15 @@
       if (!Number.isSafeInteger(page) || page < 1 || !Number.isSafeInteger(pageSize) || pageSize < 1 || pageSize > 500 || !Number.isSafeInteger(offset + pageSize)) {
         fail('Хуудасны дугаар эсвэл хэмжээ буруу байна.');
       }
-      if ((status && !Object.hasOwn(orderLabels, status)) || term.length > 300) fail('Хайлтын утга эсвэл төлөв буруу байна.');
+      if ((status && status!=='confirmed' && !Object.hasOwn(orderLabels, status)) || term.length > 300) fail('Хайлтын утга эсвэл төлөв буруу байна.');
       if (salesChannel && !['facebook','instagram','website','store','phone','other','unclassified'].includes(salesChannel)) fail('Борлуулалтын суваг буруу байна.');
       const pageId = uuid(facebookPageId, true);
       // The extra left embed is an EXISTS predicate inside OR. It filters matches
       // without pruning the separate order_items displayed/used for the order.
       let query = this.client.from('orders').select(orderColumns + (term ? ',order_product_match:order_items(products!inner())' : ''), { count: 'exact' })
         .eq('organization_id', this.organizationId).eq('is_demo', false);
-      if (status) query = query.eq('status', status);
+      if (status==='confirmed') query=query.eq('status','new').not('confirmed_at','is',null);
+      else if (status) query = query.eq('status', status);
       if (pageId) query = query.eq('facebook_page_id', pageId);
       if (salesChannel === 'unclassified') query = query.is('sales_channel', null);
       else if (salesChannel) query = query.eq('sales_channel', salesChannel);

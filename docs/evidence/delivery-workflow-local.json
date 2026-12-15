@@ -1,0 +1,42 @@
+{
+  "status": "PASS",
+  "scope": "isolated synthetic PostgreSQL17",
+  "checks": [
+    {
+      "name": "new states require live scoped authority and exact version",
+      "status": "PASS"
+    },
+    {
+      "name": "legacy order and delivery APIs cannot bypass buyer confirmation and preparation",
+      "status": "PASS"
+    },
+    {
+      "name": "confirmation preparation dispatch and postponement record actors and time without changing stock",
+      "status": "PASS"
+    },
+    {
+      "name": "dispatched postponement cannot be cancelled or reopened through legacy forms",
+      "status": "PASS"
+    },
+    {
+      "name": "delivered return keeps physical stock and original cash unchanged and replays exactly",
+      "status": "PASS"
+    },
+    {
+      "name": "undispatched postponement can cancel once but cannot claim a physical return",
+      "status": "PASS"
+    },
+    {
+      "name": "an undispatched postponed purchase resumes through confirmation and preparation",
+      "status": "PASS"
+    },
+    {
+      "name": "preserving rollback disables new action and retains final-state protection and all history",
+      "status": "PASS"
+    }
+  ],
+  "migration_sha256": "c7dac564186a1665291dbbdc02ed90fd28ccbe780daa500e081a6c821ede5417",
+  "production_writes": 0,
+  "provider_requests": 0,
+  "fixture_cleaned": true
+}

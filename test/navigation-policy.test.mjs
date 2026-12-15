@@ -2,6 +2,12 @@ import test from 'node:test';import assert from 'node:assert/strict';import {rea
 const window={};runInNewContext(readFileSync(new URL('../dist/navigation-policy.js',import.meta.url),'utf8'),{window});
 const create=window.MomoNavigationPolicy.create;
 
+test('Marketing hub proof adds no linked business rights and preserves existing tracker read access',()=>{
+ for(const marketingAccess of[undefined,true,()=>false,()=> 'true'])assert.equal(create({employee:true,can:p=>p!=='marketing.read',marketingAccess}).allowed('marketing'),false);
+ assert.equal(create({can:p=>p==='marketing.read'}).allowed('marketing'),true);
+ let proof=false;const p=create({employee:true,can:()=>false,marketingAccess:()=>proof});assert.equal(p.allowed('marketing'),false);proof=true;assert.equal(p.allowed('marketing'),true);for(const view of['finance','ai-agent','ai-inbox','boost','reports'])assert.equal(p.allowed(view),false);assert.equal(create({employee:false,marketingAccess:()=>true}).allowed('marketing'),false);
+});
+
 test('verified scoped Settings access exposes administration without business or global grants',()=>{
   for(const mode of ['full','ai-social']){
     const head=create({mode,can:()=>false,settingsAccess:true});
@@ -14,8 +20,8 @@ test('verified scoped Settings access exposes administration without business or
 
 test('operational release preserves Inbox default and permits authorized core deep links',()=>{
   const p=create({mode:'ai-social',can:()=>true});assert.equal(p.initial('orders'),'orders');assert.equal(p.initial('ai-assistant'),'ai-inbox');
-  for(const name of ['customers']){assert.equal(p.comingSoon(name),true);assert.equal(p.allowed(name),false);}
-  for(const name of ['dashboard','leads','orders','delivery','products','warehouse','finance']){assert.equal(p.comingSoon(name),false);assert.equal(p.allowed(name),true);assert.equal(p.initial(name),name);}
+  assert.equal(p.comingSoon('customers'),true);assert.equal(p.allowed('customers'),false);
+  for(const name of ['dashboard','leads','regional','orders','delivery','products','warehouse','finance']){assert.equal(p.comingSoon(name),false);assert.equal(p.allowed(name),true);assert.equal(p.initial(name),name);}
   assert.equal(p.comingSoon('settings'),false);assert.equal(p.allowed('settings'),true);assert.equal(p.initial('settings'),'settings');
   assert.equal(p.comingSoon('reports'),false);assert.equal(p.allowed('reports'),true);assert.equal(p.initial('reports'),'reports');
   assert.equal(p.allowed('ai-assistant'),true);assert.equal(p.allowed('ai-inbox'),true);

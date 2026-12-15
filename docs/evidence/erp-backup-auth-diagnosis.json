@@ -1,0 +1,35 @@
+{
+  "scope": "read-only ERP backup authentication diagnosis",
+  "projectRef": "lxjkkqypiwnnrjmnpick",
+  "cause": "Supavisor frontend SCRAM handshake used stale validation secrets for the freshly issued CLI read-only role",
+  "serverEvidence": {
+    "timestampUtc": "2026-12-15T06:03:31.278514Z",
+    "source": "supavisor_logs",
+    "role": "cli_login_supabase_read_only_user",
+    "function": "handle_wrong_password/3",
+    "event": "ClientHandler: Validation secrets changed, cache updated, deleting upstream auth",
+    "followingFailure": "auth_scram_final_wait password_authentication_failed",
+    "postgresAuthenticationFailureObservedInSameWindow": false
+  },
+  "excludedClientCauses": {
+    "structuredPgConfigWithoutConnectionUrl": true,
+    "explicitPasswordHostUserAndVerifiedTls": true,
+    "relevantPgDatabaseSupabaseEnvironmentVariablesPresent": false,
+    "passwordWhitespaceOrCrLf": false,
+    "pgDriverVersion": "8.16.3",
+    "failureBeforeRoleAssumptionSchemaQueriesOrPgDump": true
+  },
+  "historicalOwnerCredential": "Dec7 credential failed the pooler too; its current validity was not established and no reset was attempted",
+  "resolution": "Root used a fresh API-issued read-only CLI role against the official direct IPv6 database endpoint with the plain role username and verified TLS; fresh backup succeeded",
+  "verifiedBackupArchiveSha256": "a4cf5d30ffb8a512ea377b45a8e44eb0555b9f6cfab6b49996b5f201756e0795",
+  "verifiedBackupManifestSha256": "9ee14870940a6027b364f6d21a9df37fffd9a625db41baadfd0cff7a3f72ee7b",
+  "officialReferences": [
+    "https://supabase.com/kb/troubleshooting/supabase-cli-failed-sasl-auth-or-invalid-scram-server-final-message",
+    "https://supabase.com/kb/troubleshooting/supavisor-error-password-authentication-failed-after-password-rotation",
+    "https://supabase.com/docs/guides/database/connecting-to-postgres"
+  ],
+  "diagnosticCredentialRetries": 0,
+  "diagnosticProductionWrites": 0,
+  "secretsPrinted": false,
+  "businessRowsPrinted": false
+}

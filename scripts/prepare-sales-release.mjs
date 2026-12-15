@@ -1,0 +1,34 @@
+// Bounded authored-source integration, not a production deployment.
+import {readFile,writeFile} from 'node:fs/promises';
+import {resolve,join} from 'node:path';
+const root=resolve(import.meta.dirname,'..');
+const assets=['order-workflow-service.js','order-workflow-ui.js','sales-workspace-service.js','sales-workspace-ui.js','sales-dashboard-service.js','sales-dashboard-ui.js','erp-profit-service.js','erp-profit-ui.js','messenger-sales-ui.js'];
+function once(text,from,to){if(!text.includes(from)||text.indexOf(from)!==text.lastIndexOf(from))throw Error('Integration predecessor changed: '+from.slice(0,100));return text.replace(from,to);}
+let html=await readFile(join(root,'dist/index.html'),'utf8');
+if(!html.includes('src="order-workflow-service.js"'))html=once(html,'<script src="core-finance-ui.js" defer></script>','<script src="core-finance-ui.js" defer></script>'+assets.map(f=>'<script src="'+f+'" defer></script>').join(''));
+if(!html.includes('data-view="regional"'))html=once(html,'<button class="nav-item" data-view="delivery">','<button class="nav-item" data-view="regional"><i data-lucide="map-pinned"></i><span>Орон нутаг</span></button><button class="nav-item" data-view="delivery">');
+if(!html.includes('id="view-regional"'))html=once(html,'<section class="view" id="view-orders">','<section class="view" id="view-regional"><div class="page-heading"><div><p class="eyebrow">ОРОН НУТГИЙН ХҮСЭЛТ</p><h1>Орон нутгийн захиалга</h1><p>Бодит орлогыг эрхтэй ажилтан шалгаж баталгаажуулсны дараа захиалга болгоно.</p></div></div><div id="regional-root"></div></section><section class="view" id="view-orders">');
+if(!html.includes('data-settings-tab="messenger"'))html=once(html,'<button data-settings-tab="sis" hidden>','<button data-settings-tab="messenger" hidden>Messenger борлуулалт</button><button data-settings-tab="sis" hidden>');
+if(!html.includes('id="settings-messenger"'))html=once(html,'<section class="settings-pane" id="settings-sis"','<section class="panel settings-pane" id="settings-messenger" hidden><div id="settings-messenger-content"></div></section><section class="settings-pane" id="settings-sis"');
+html=html.replace(/(<select id="status-filter">)[\s\S]*?(<\/select>)/u,(_,a,b)=>a+'<option value="">Бүх төлөв</option>'+Object.entries({new:'Шинэ захиалга',confirmed:'Баталгаажсан',preparing:'Бэлтгэж байгаа',in_transit:'Хүргэлтэд гарсан',delivered:'Амжилттай хүргэгдсэн',postponed:'Хойшилсон',cancelled:'Цуцлагдсан',returned:'Буцаагдсан'}).map(([v,s])=>'<option value="'+v+'">'+s+'</option>').join('')+b);
+await writeFile(join(root,'dist/index.html'),html);
+let build=await readFile(join(root,'scripts/build-deployment.mjs'),'utf8');
+if(!build.includes("'order-workflow-service.js'"))build=once(build,"'core-finance-ui.js',","'core-finance-ui.js', "+assets.map(f=>"'"+f+"'").join(', ')+',');
+await writeFile(join(root,'scripts/build-deployment.mjs'),build);
+let nav=await readFile(join(root,'dist/navigation-policy.js'),'utf8');
+if(!nav.includes("regional:['regional.read']"))nav=once(nav,"leads:['leads.read'],","leads:['leads.read'],regional:['regional.read'],");
+nav=nav.replace("'settings','products'","'settings','dashboard','leads','regional','products'");
+nav=nav.replace("'ai-agent','products'","'ai-agent','dashboard','leads','regional','products'");
+await writeFile(join(root,'dist/navigation-policy.js'),nav);
+let settings=await readFile(join(root,'dist/settings-permissions.js'),'utf8');
+settings=settings.replace("const pausedModules=new Set(['dashboard','leads','calls']);","const pausedModules=new Set();");
+if(!settings.includes("regional:'Орон нутаг'"))settings=once(settings,"dashboard:'Дашбоард',","dashboard:'Дашбоард',regional:'Орон нутаг',");
+settings=settings.replace('sis:value.can_manage_system===true};','sis:value.can_manage_system===true,messenger:value.can_manage_system===true};');
+if(!settings.includes('global.MomoMessengerSalesUI?.setAccess'))settings=once(settings,'global.MomoSISUI?.setAccess(auth(),allowed.sis);','global.MomoSISUI?.setAccess(auth(),allowed.sis);global.MomoMessengerSalesUI?.setAccess(auth(),allowed.messenger);');
+if(!settings.includes("if(name==='messenger')"))settings=once(settings,'function showSettingsTab(name){',"function showSettingsTab(name){if(name==='messenger'){if(!catalog||!current(catalog.auth)||catalog.can_manage_system!==true)return;global.MomoMessengerSalesUI?.open();return;}");
+await writeFile(join(root,'dist/settings-permissions.js'),settings);
+let ui=await readFile(join(root,'dist/order-workflow-ui.js'),'utf8');
+ui=ui.replace(".map(([id,name])=>({id,name})),null),courier=", ".map(([id,name])=>({id,name})),null,{required:false}),courier=");
+ui=ui.replace("if(retry?.action)throw", "if(retry?.action||retry?.workflow)throw");
+await writeFile(join(root,'dist/order-workflow-ui.js'),ui);
+console.log(JSON.stringify({authoredAssets:assets,productionWrites:0}));
