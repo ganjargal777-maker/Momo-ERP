@@ -12,7 +12,12 @@ create table momo_marketing_private.content (
  id uuid primary key default gen_random_uuid(),
  organization_id uuid not null references public.organizations(id) on delete restrict,
  assignee_id uuid not null references public.profiles(id) on delete restrict,
- product_id uuid not null references public.products(id) on delete restrict,
+ -- Internal content key for standalone work; catalog-backed keys are checked
+ -- against the authoritative products table by the guarded save function.
+ product_id uuid not null,
+ manual_name text not null default '' check(length(manual_name)<=500),
+ manual_sku text not null default '' check(length(manual_sku)<=100),
+ create_request_id uuid,
  change_type text not null default '' check(change_type in('','video','voice','repost','new')),
  work_status text not null default 'planned' check(work_status in('planned','in_progress','review','done')),
  product_status text not null default 'active' check(product_status in('active','seasonal','archived')),
@@ -27,7 +32,8 @@ create table momo_marketing_private.content (
  completed_at timestamptz,
  created_at timestamptz not null default clock_timestamp(),
  updated_at timestamptz not null default clock_timestamp(),
- unique(organization_id,assignee_id,product_id)
+ unique(organization_id,assignee_id,product_id),
+ unique(organization_id,assignee_id,create_request_id)
 );
 alter table momo_marketing_private.content enable row level security;
 revoke all on momo_marketing_private.content from public,anon,authenticated,service_role;
@@ -140,7 +146,7 @@ declare org uuid:=momo_marketing_private.actor();a jsonb:=momo_employee_private.
  from public.profiles p where p.organization_id=org and momo_marketing_private.target_visible(p.id);
  return jsonb_build_object('actor',jsonb_build_object('id',auth.uid(),'organization_id',org,'name',a->>'name','department',a->>'department'),
  'scope',momo_marketing_private.scope_label(),'can_manage',public.has_permission('marketing.manage'),'can_edit_all',momo_marketing_private.can_edit_all(),
- 'members',people,'default_assignee_id',auth.uid());
+ 'members',people,'default_assignee_id',auth.uid(),'standalone_content',true);
 end $$;
 
 create function momo_marketing_private.content_list(after_id uuid default null,page_size integer default 200,assignee_id uuid default null) returns jsonb
@@ -150,24 +156,30 @@ begin
  if page_size is null or page_size not between 1 and 200 then raise exception 'Page size must be 1-200' using errcode='22023';end if;
  if not momo_marketing_private.target_visible(subject) then raise exception 'Employee outside marketing scope' using errcode='42501';end if;
  -- One extra row determines the continuation; reading never creates metadata.
- with candidates as materialized (
-  select p.id from public.products p where p.organization_id=org and(after_id is null or p.id>after_id) order by p.id limit page_size+1
+ with sources as materialized (
+  select p.id,p.sku,p.name,coalesce(c.name,'Ангилалгүй') category,p.sale_price,case when p.is_active then 'active' else 'archived' end default_status,
+   case when stock_allowed then(select sum(b.quantity) from public.inventory_balances b where b.organization_id=org and b.product_id=p.id) else null end stock
+  from public.products p left join public.categories c on c.id=p.category_id and c.organization_id=org where p.organization_id=org
+  union all
+  select m.product_id,m.manual_sku,m.manual_name,'Контент',null::numeric,'active',null::bigint
+  from momo_marketing_private.content m where m.organization_id=org and m.assignee_id=subject and m.manual_name<>''
+ ), candidates as materialized (
+  select p.id from sources p where(after_id is null or p.id>after_id) order by p.id limit page_size+1
  ), selected as (
   select id from candidates order by id limit page_size
  ), rows as (
   select p.id product_id,jsonb_build_object(
-   'product_id',p.id,'sku',p.sku,'name',p.name,'category',coalesce(c.name,'Ангилалгүй'),'sale_price',p.sale_price,
+   'product_id',p.id,'sku',p.sku,'name',p.name,'category',p.category,'sale_price',p.sale_price,
    'assignee_id',subject,'assignee_name',momo_employee_private.subject_descriptor(subject)->>'name','department',momo_employee_private.subject_descriptor(subject)->>'department',
    'can_edit',public.has_permission('marketing.manage') and(subject=auth.uid() or momo_marketing_private.can_edit_all()),
-   'stock',case when stock_allowed then (select sum(b.quantity) from public.inventory_balances b where b.organization_id=org and b.product_id=p.id) else null end,
+   'stock',p.stock,
    'id',m.id,'change_type',coalesce(m.change_type,''),'work_status',coalesce(m.work_status,'planned'),
-   'product_status',coalesce(m.product_status,case when p.is_active then 'active' else 'archived' end),'description',coalesce(m.description,''),
+   'product_status',coalesce(m.product_status,p.default_status),'description',coalesce(m.description,''),
    'page_names',coalesce(to_jsonb(m.page_names),'[]'::jsonb),'voice_date',m.voice_date,'video_date',m.video_date,
    'boost_date',m.boost_date,'repost_date',m.repost_date,'due_date',m.due_date,'boost_status',coalesce(m.boost_status,'none'),
    'version',coalesce(m.version,0),'updated_at',m.updated_at,'completed_by',m.completed_by,'completed_at',m.completed_at
   ) value
-  from selected s join public.products p on p.id=s.id and p.organization_id=org
-  left join public.categories c on c.id=p.category_id and c.organization_id=org
+  from selected s join sources p on p.id=s.id
   left join momo_marketing_private.content m on m.product_id=p.id and m.organization_id=org and m.assignee_id=subject
  ) select jsonb_build_object('items',coalesce((select jsonb_agg(value order by product_id) from rows),'[]'::jsonb),
    'next_cursor',case when (select count(*) from candidates)>page_size then (select id from selected order by id desc limit 1) else null end) into result;
@@ -208,13 +220,15 @@ begin
    date_value:=(payload->>key)::date;
   end if;
  end loop;
- -- The product row is only locked, never updated. Advisory lock serializes the
- -- first metadata insert as well as retries with a zero version.
- perform 1 from public.products p where p.id=product and p.organization_id=org for key share;
- if not found then raise exception 'Product unavailable' using errcode='P0002';end if;
+ -- Never create a standalone record through a forged product ID in save.
+ -- Only create() allocates an owned standalone content key.
  perform pg_advisory_xact_lock(hashtextextended(jsonb_build_array('marketing.content',org,subject,product)::text,0));
  select * into r from momo_marketing_private.content where organization_id=org and product_id=product and assignee_id=subject for update;
- if (found and r.version<>expected) or (not found and expected<>0) then raise exception 'Marketing record changed' using errcode='40001';end if;
+ if coalesce(r.manual_name,'')='' then
+  perform 1 from public.products p where p.id=product and p.organization_id=org for key share;
+  if not found then raise exception 'Product unavailable' using errcode='P0002';end if;
+ end if;
+ if (r.id is not null and r.version<>expected) or (r.id is null and expected<>0) then raise exception 'Marketing record changed' using errcode='40001';end if;
  old_status:=r.work_status;event_action:=case when payload->>'work_status'='done' and old_status is distinct from 'done' then 'completed' when r.id is null then 'created' else 'updated' end;
  if org is distinct from momo_marketing_private.actor(true) then raise exception 'Marketing authority changed' using errcode='42501';end if;
  if r.id is null then
@@ -231,8 +245,32 @@ begin
   where id=r.id returning * into r;
  end if;
  insert into momo_marketing_private.audit(organization_id,content_id,assignee_id,actor_id,action,version,work_status) values(org,r.id,subject,auth.uid(),event_action,r.version,r.work_status);
- return (to_jsonb(r)-array['organization_id','created_by','updated_by','created_at'])||jsonb_build_object('can_edit',true);
+ return (to_jsonb(r)-array['organization_id','created_by','updated_by','created_at','manual_name','manual_sku','create_request_id'])||jsonb_build_object('can_edit',true);
 exception when invalid_text_representation or datetime_field_overflow or invalid_datetime_format or numeric_value_out_of_range then raise exception 'Invalid marketing field format' using errcode='22023';
+end $$;
+
+create function momo_marketing_private.content_create(payload jsonb) returns jsonb
+language plpgsql security definer set search_path='' as $$
+declare org uuid:=momo_marketing_private.actor(true);title_value text;sku_value text;request_value uuid;r momo_marketing_private.content;
+begin
+ perform momo_core_private.check_payload(payload,array['title','sku','request_id']);
+ if octet_length(payload::text)>100000 or not(payload?&array['title','sku','request_id']) or jsonb_typeof(payload->'title') is distinct from 'string'
+ or jsonb_typeof(payload->'sku') is distinct from 'string' or jsonb_typeof(payload->'request_id') is distinct from 'string' then raise exception 'Content title, SKU and request ID required' using errcode='22023';end if;
+ title_value:=trim(payload->>'title');sku_value:=trim(payload->>'sku');request_value:=(payload->>'request_id')::uuid;
+ if length(title_value) not between 1 and 500 or length(sku_value)>100 or title_value~'[[:cntrl:]]' or sku_value~'[[:cntrl:]]' then raise exception 'Invalid standalone content fields' using errcode='22023';end if;
+ perform pg_advisory_xact_lock(hashtextextended(jsonb_build_array('marketing.create',org,auth.uid(),request_value)::text,0));
+ select * into r from momo_marketing_private.content where organization_id=org and assignee_id=auth.uid() and create_request_id=request_value for update;
+ if r.id is not null then
+  if r.manual_name<>title_value or r.manual_sku<>sku_value then raise exception 'Create request was reused with different fields' using errcode='22023';end if;
+ else
+  insert into momo_marketing_private.content(organization_id,assignee_id,product_id,manual_name,manual_sku,create_request_id,created_by,updated_by)
+  values(org,auth.uid(),gen_random_uuid(),title_value,sku_value,request_value,auth.uid(),auth.uid()) returning * into r;
+  insert into momo_marketing_private.audit(organization_id,content_id,assignee_id,actor_id,action,version,work_status) values(org,r.id,auth.uid(),auth.uid(),'created',r.version,r.work_status);
+ end if;
+ return(to_jsonb(r)-array['organization_id','created_by','updated_by','created_at','manual_name','manual_sku','create_request_id'])||jsonb_build_object(
+  'name',r.manual_name,'sku',r.manual_sku,'category','Контент','sale_price',null,'stock',null,'can_edit',true,
+  'assignee_name',momo_employee_private.subject_descriptor(auth.uid())->>'name','department',momo_employee_private.subject_descriptor(auth.uid())->>'department');
+exception when invalid_text_representation then raise exception 'Invalid standalone content field format' using errcode='22023';
 end $$;
 
 -- Current state counts are separate from period activity. Completion history is
@@ -278,10 +316,12 @@ create function public.marketing_content_list(after_id uuid default null,page_si
 language sql stable security invoker set search_path='' as $$select momo_marketing_private.content_list($1,$2,$3)$$;
 create function public.marketing_content_save(payload jsonb) returns jsonb
 language sql security invoker set search_path='' as $$select momo_marketing_private.content_save($1)$$;
+create function public.marketing_content_create(payload jsonb) returns jsonb
+language sql security invoker set search_path='' as $$select momo_marketing_private.content_create($1)$$;
 
 revoke all on all functions in schema momo_marketing_private from public,anon,authenticated,service_role;
-revoke all on function public.marketing_content_list(uuid,integer,uuid),public.marketing_content_save(jsonb),public.marketing_content_context(),public.marketing_content_summary(date,date,uuid) from public,anon,authenticated,service_role;
+revoke all on function public.marketing_content_list(uuid,integer,uuid),public.marketing_content_save(jsonb),public.marketing_content_create(jsonb),public.marketing_content_context(),public.marketing_content_summary(date,date,uuid) from public,anon,authenticated,service_role;
 grant usage on schema momo_marketing_private to authenticated;
-grant execute on function momo_marketing_private.content_list(uuid,integer,uuid),momo_marketing_private.content_save(jsonb),momo_marketing_private.content_context(),momo_marketing_private.content_summary(date,date,uuid),public.marketing_content_list(uuid,integer,uuid),public.marketing_content_save(jsonb),public.marketing_content_context(),public.marketing_content_summary(date,date,uuid) to authenticated;
+grant execute on function momo_marketing_private.content_list(uuid,integer,uuid),momo_marketing_private.content_save(jsonb),momo_marketing_private.content_create(jsonb),momo_marketing_private.content_context(),momo_marketing_private.content_summary(date,date,uuid),public.marketing_content_list(uuid,integer,uuid),public.marketing_content_save(jsonb),public.marketing_content_create(jsonb),public.marketing_content_context(),public.marketing_content_summary(date,date,uuid) to authenticated;
 comment on table momo_marketing_private.content is 'Tenant-scoped content work metadata; linked ERP product, price and inventory remain authoritative. No deletion API.';
 notify pgrst,'reload schema';

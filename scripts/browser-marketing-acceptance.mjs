@@ -24,6 +24,7 @@ function bootstrap() {
   return `(() => {
     const source=${JSON.stringify(fixtures).replaceAll('<','\\u003c')};
     const role=new URLSearchParams(location.search).get('role')||'employee';
+    const emptyCatalog=new URLSearchParams(location.search).get('empty')==='1';
     const readOnly=role==='read',denied=role==='denied';
     const people={employee:{id:'dddddddd-dddd-4ddd-8ddd-dddddddddddd',name:'SYNTHETIC Ажилтан А',department:'Маркетинг'},other:{id:'ffffffff-ffff-4fff-8fff-ffffffffffff',name:'SYNTHETIC Ажилтан Б',department:'Онлайн'},head:{id:'99999999-9999-4999-8999-999999999999',name:'SYNTHETIC Ахлах',department:'Маркетинг'},manager:{id:'88888888-8888-4888-8888-888888888888',name:'SYNTHETIC Менежер',department:'Маркетинг'},director:{id:'77777777-7777-4777-8777-777777777777',name:'SYNTHETIC Захирал',department:'Удирдлага'}};
     const actor=people[role]||people.employee;
@@ -32,8 +33,9 @@ function bootstrap() {
     const granted=new Set(denied?[]:readOnly?['marketing.read']:['marketing.read','marketing.manage']);
     const rowsFor=person=>source.map((row,index)=>({...structuredClone(row),assignee_id:person.id,assignee_name:person.name,department:person.department,can_edit:person.id===actor.id&&!readOnly,completed_by:row.work_status==='done'?person.id:null,completed_at:row.work_status==='done'?'${selectedDate}T02:00:00Z':null,...(person.id===people.employee.id?{}:person.id===people.other.id&&index===0?{id:'abababab-abab-4bab-8bab-abababababab',version:1,work_status:'done',voice_date:null,repost_date:null,video_date:'${selectedDate}',completed_at:'${selectedDate}T03:00:00Z',completed_by:person.id}:{id:null,version:0,description:'',change_type:'',work_status:'planned',video_date:null,voice_date:null,repost_date:null,due_date:null,completed_by:null,completed_at:null})}));
     const byPerson=new Map(members.map(person=>[person.id,rowsFor(person)]));
+    if(emptyCatalog)for(const person of members)byPerson.set(person.id,[]);
     const rows=byPerson.get(actor.id);
-    window.__fixture={rows,people,requests:[],saves:[],failNextSave:false};
+    window.__fixture={rows,people,requests:[],saves:[],creates:[],failNextSave:false,failNextCreate:false};
     const auth={profile:{id:actor.id,organizationId:'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee'},can:code=>granted.has(code)};
     auth.client={rpc:async(name,args)=>{
       window.__fixture.requests.push({name,args:structuredClone(args)});
@@ -45,10 +47,17 @@ function bootstrap() {
         const after=args.after_id,items=byPerson.get(selected).filter(row=>!after||row.product_id>after).slice(0,args.page_size);
         return {error:null,data:{items:structuredClone(items),next_cursor:null}};
       }
+      if(name==='marketing_content_create'){
+        if(!granted.has('marketing.manage'))return {error:{code:'42501'},data:null};
+        window.__fixture.creates.push(structuredClone(args.payload));
+        if(window.__fixture.failNextCreate){window.__fixture.failNextCreate=false;return {error:{code:'08006'},data:null};}
+        const row={...${JSON.stringify(base)},product_id:'55555555-5555-4555-8555-555555555555',id:'66666666-6666-4666-8666-666666666666',version:1,name:args.payload.title,sku:args.payload.sku,category:'',sale_price:null,stock:null,assignee_id:actor.id,assignee_name:actor.name,department:actor.department,can_edit:true,completed_by:null,completed_at:null,updated_at:new Date().toISOString()};
+        rows.push(row);return {error:null,data:structuredClone(row)};
+      }
       if(name==='marketing_content_summary'){
         const selected=args.assignee_id;if(selected&&!byPerson.has(selected))return {error:{code:'42501'},data:null};
         const keys=['records','done','in_progress','review','planned','video','voice','boost','repost','pending','overdue','completed_in_period','updated_in_period'];
-        const results=members.filter(person=>!selected||person.id===selected).map(person=>{const totals=Object.fromEntries(keys.map(key=>[key,0]));if(person.id===people.employee.id)Object.assign(totals,{records:2,done:1,in_progress:1,video:1,voice:1,repost:1,pending:1,overdue:1,completed_in_period:1,updated_in_period:2});if(person.id===people.other.id)Object.assign(totals,{records:1,done:1,video:1,completed_in_period:1,updated_in_period:1});if(args.from_date>'${selectedDate}'||args.to_date<'${selectedDate}')for(const key of ['video','voice','boost','repost','completed_in_period','updated_in_period'])totals[key]=0;return{...person,totals};});
+        const results=members.filter(person=>!selected||person.id===selected).map(person=>{const totals=Object.fromEntries(keys.map(key=>[key,0]));if(!emptyCatalog&&person.id===people.employee.id)Object.assign(totals,{records:2,done:1,in_progress:1,video:1,voice:1,repost:1,pending:1,overdue:1,completed_in_period:1,updated_in_period:2});if(!emptyCatalog&&person.id===people.other.id)Object.assign(totals,{records:1,done:1,video:1,completed_in_period:1,updated_in_period:1});if(emptyCatalog){const current=byPerson.get(person.id);totals.records=current.length;for(const item of current)totals[item.work_status]++;totals.pending=totals.records-totals.done;totals.completed_in_period=totals.done;totals.updated_in_period=current.length;}if(args.from_date>'${selectedDate}'||args.to_date<'${selectedDate}')for(const key of ['video','voice','boost','repost','completed_in_period','updated_in_period'])totals[key]=0;return{...person,totals};});
         const totals=Object.fromEntries(keys.map(key=>[key,results.reduce((sum,person)=>sum+person.totals[key],0)]));
         return {error:null,data:{from_date:args.from_date,to_date:args.to_date,scope,totals,members:results}};
       }
@@ -77,11 +86,11 @@ function bootstrap() {
   })();`;
 }
 
-export async function runMarketingBrowserAcceptance({chromiumPath}={}) {
+export async function runMarketingBrowserAcceptance({chromiumPath,onlyCreate=false}={}) {
   const evidence={checkedAtUtc:new Date().toISOString(),scope:'loopback-synthetic-RPC-browser-acceptance',shell:'actual ERP index HTML/CSS with unrelated scripts and external resources removed',rpcProvider:'explicit synthetic fixture',iconProvider:'offline no-op',databaseVerified:false,hostedProductionVerified:false,productionWrites:0,externalRequests:[],checks:[],status:'FAIL'};
   let server,browser,page,downloadDirectory,stage='start';
   const errors=[];
-  const evidencePath=suffix=>join(root,'docs/evidence','marketing'+suffix);
+  const evidencePath=suffix=>join(root,'docs/evidence',(onlyCreate?'marketing-create':'marketing')+suffix);
   const check=async(name,fn)=>{stage=name;await fn();evidence.checks.push({name,status:'PASS'});console.log('PASS '+name);};
   try {
     await mkdir(join(root,'docs/evidence'),{recursive:true});
@@ -119,6 +128,22 @@ export async function runMarketingBrowserAcceptance({chromiumPath}={}) {
     const context=await browser.newContext({viewport:{width:1440,height:1050},acceptDownloads:true});
     await context.route('**/*',route=>{const url=new URL(route.request().url());if(url.origin===origin)return route.continue();evidence.externalRequests.push(url.origin+url.pathname);return route.abort();});
     page=await context.newPage();page.setDefaultTimeout(10000);page.on('pageerror',error=>errors.push(error.message.slice(0,500)));
+    if(onlyCreate){
+      await check('empty catalog creates own standalone content then saves existing editor without ERP catalog mutation',async()=>{
+        await page.goto(origin+'/?empty=1#marketing');
+        await page.waitForFunction(()=>document.querySelector('#marketing-refresh')?.disabled===false&&document.querySelector('#marketing-count')?.textContent.includes('0 / 0'));
+        assert.equal(await page.locator('[data-marketing-edit]').count(),0);assert.equal(await page.locator('#marketing-create').isVisible(),true);
+        await page.locator('#marketing-create').click();await page.locator('#marketing-create-form [name=title]').fill('SYNTHETIC Хоосон каталогоос шинэ контент');await page.locator('#marketing-create-form [name=sku]').fill('SYN-CREATE-001');
+        await page.evaluate(()=>window.__fixture.failNextCreate=true);await page.locator('#marketing-create-form button[type=submit]').click();
+        await page.locator('#marketing-create-error').waitFor({state:'visible'});assert.equal(await page.locator('#marketing-create-form [name=title]').inputValue(),'SYNTHETIC Хоосон каталогоос шинэ контент');
+        await page.locator('#marketing-create-form button[type=submit]').click();await page.locator('#marketing-dialog').waitFor({state:'visible'});
+        await page.locator('#marketing-form [name=change_type]').selectOption('new');await page.locator('#marketing-form [name=work_status]').selectOption('done');await page.locator('#marketing-form [name=description]').fill('SYNTHETIC өөрийн шинэ контент');await page.locator('#marketing-form button[type=submit]').click();await page.locator('#marketing-dialog').waitFor({state:'hidden'});
+        const result=await page.evaluate(()=>({rows:window.__fixture.rows,saves:window.__fixture.saves,creates:window.__fixture.creates,mutations:window.__fixture.requests.filter(request=>!['marketing_content_context','marketing_content_summary','marketing_content_list'].includes(request.name)).map(request=>request.name)}));
+        assert.equal(result.rows.length,1);assert.equal(result.creates.length,2);assert.equal(result.creates[0].request_id,result.creates[1].request_id);assert.match(result.creates[0].request_id,/^[a-f0-9-]{36}$/u);assert.equal(result.saves[0].assignee_id,'dddddddd-dddd-4ddd-8ddd-dddddddddddd');assert.equal(result.saves[0].work_status,'done');assert.equal(result.rows[0].stock,null);assert.equal(result.rows[0].sale_price,null);assert.equal(result.mutations.every(name=>['marketing_content_create','marketing_content_save'].includes(name)),true);
+        const readonly=await context.newPage();await readonly.goto(origin+'/?role=read&empty=1#marketing');await readonly.waitForFunction(()=>document.querySelector('#marketing-refresh')?.disabled===false&&document.querySelector('#marketing-count')?.textContent.includes('0 / 0'));assert.equal(await readonly.locator('#marketing-create').isVisible(),false);await readonly.close();
+        await page.screenshot({path:evidencePath('-desktop.png'),fullPage:true});
+      });
+    }else{
     await page.goto(origin+'/#marketing');
     const staff='dddddddd-dddd-4ddd-8ddd-dddddddddddd',other='ffffffff-ffff-4fff-8fff-ffffffffffff';
     const waitReady=async target=>{await target.locator('[data-marketing-edit="'+ids[0]+'"]').waitFor();await target.waitForFunction(()=>document.querySelector('#marketing-performance-table tbody tr')?.textContent?.includes('SYNTHETIC'));};
@@ -193,10 +218,11 @@ export async function runMarketingBrowserAcceptance({chromiumPath}={}) {
       assert.equal(await readonly.locator('#marketing-form button[type=submit]').count(),0);assert.equal(await readonly.locator('#marketing-form [name=description]').isDisabled(),true);await readonly.close();
       const denied=await context.newPage();await denied.goto(origin+'/?role=denied#marketing');assert.equal(await denied.locator('[data-view="marketing"]').isVisible(),false);assert.equal(await denied.evaluate(()=>window.__fixture.requests.length),0);await denied.close();
     });
+    }
     assert.deepEqual(errors,[]);assert.deepEqual(evidence.externalRequests,[]);evidence.status='PASS';
   }catch(error){evidence.failedStage=stage;evidence.error=String(error.message).slice(0,1500);console.error('FAIL '+stage+': '+evidence.error);try{await page?.screenshot({path:evidencePath('-failure.png'),fullPage:true});}catch{};}
   finally{evidence.pageErrors=errors;await browser?.close();if(server?.listening){server.closeAllConnections();await new Promise(resolve=>server.close(resolve));}if(downloadDirectory){if(dirname(resolve(downloadDirectory))!==root||!downloadDirectory.startsWith(join(root,'.marketing-download-')))throw Error('Unexpected browser download directory');await rm(downloadDirectory,{recursive:true,force:true});}await writeFile(evidencePath('-browser.json'),JSON.stringify(evidence,null,2)+'\n');}
   if(evidence.status!=='PASS')throw Error('Marketing browser acceptance failed: '+evidence.failedStage);
   return evidence;
 }
-if(process.argv[1]&&pathToFileURL(resolve(process.argv[1])).href===import.meta.url){runMarketingBrowserAcceptance().catch(error=>{console.error(error.message);process.exitCode=1;});}
+if(process.argv[1]&&pathToFileURL(resolve(process.argv[1])).href===import.meta.url){runMarketingBrowserAcceptance({onlyCreate:process.argv.includes('--only-create')}).catch(error=>{console.error(error.message);process.exitCode=1;});}

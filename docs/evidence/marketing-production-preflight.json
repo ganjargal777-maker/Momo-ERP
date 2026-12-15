@@ -1,0 +1,228 @@
+{
+  "schemaVersion": 1,
+  "status": "PASS",
+  "scope": "read-only-production-metadata-aggregate-RBAC-and-server-hash-preflight",
+  "checkedAtUtc": "2026-12-15T07:27:42.476113Z",
+  "projectRef": "lxjkkqypiwnnrjmnpick",
+  "sourceCommit": "d29315a",
+  "productionWrites": 0,
+  "productionTestContentWrites": 0,
+  "authExported": false,
+  "rawPersonalRowsExported": false,
+  "realEmployeeImpersonation": false,
+  "project": {
+    "status": "ACTIVE_HEALTHY",
+    "postgresMajor": 17,
+    "postgresVersion": "17.6.1.166",
+    "timezone": "UTC"
+  },
+  "marketingBefore": {
+    "schemaExists": false,
+    "permissionCount": 0,
+    "migrationApplied": false
+  },
+  "latestRemoteMigrations": [
+    {
+      "version": "20261215064741",
+      "name": "manager_head_invitation_defaults"
+    },
+    {
+      "version": "20261215061002",
+      "name": "employee_invitation_scope"
+    },
+    {
+      "version": "20261215060945",
+      "name": "flexible_report_scope_filters"
+    },
+    {
+      "version": "20261215054343",
+      "name": "core_report_source_alignment"
+    },
+    {
+      "version": "20261215054339",
+      "name": "core_catalog_media_import"
+    }
+  ],
+  "prerequisites": {
+    "activeProfiles": 13,
+    "activeInternalProfiles": 12,
+    "activeMarketingInternal": 5,
+    "marketingEmployeeRank": 4,
+    "marketingManagerRank": 1,
+    "coreAdminRoles": 1,
+    "trustedMonitorRoles": 3,
+    "trustedMonitorBreakdown": [
+      {
+        "preset": "department_head",
+        "roles": 1,
+        "activeHolders": 1
+      },
+      {
+        "preset": "director",
+        "roles": 1,
+        "activeHolders": 0
+      },
+      {
+        "preset": "manager",
+        "roles": 1,
+        "activeHolders": 2
+      }
+    ],
+    "roleNameCollision": 0,
+    "delegationConfigs": [
+      {
+        "department": "Борлуулалт",
+        "managementLevel": 1,
+        "departments": 1,
+        "explicitEmployees": 0,
+        "configuredByLevel": 4
+      },
+      {
+        "department": "Маркетинг",
+        "managementLevel": 2,
+        "departments": 1,
+        "explicitEmployees": 0,
+        "configuredByLevel": 4
+      },
+      {
+        "department": "Удирдлага",
+        "managementLevel": 2,
+        "departments": 1,
+        "explicitEmployees": 0,
+        "configuredByLevel": 4
+      }
+    ]
+  },
+  "expectedAdditions": {
+    "permissions": 2,
+    "roles": 1,
+    "rolePermissions": 7,
+    "userRoles": 5,
+    "rolePermissionScopes": 0,
+    "marketingContentRows": 0,
+    "marketingAuditRows": 0
+  },
+  "canonicalHierarchy": {
+    "marketingManagerOtherMarketingProfiles": 4,
+    "marketingManagerAllowedByCanonicalAndExplicitClamp": 4,
+    "salesHeadMarketingAllowed": 0,
+    "leadershipManagerMarketingAllowed": 0,
+    "hierarchyChangesRequired": false
+  },
+  "fingerprints": {
+    "tables": [
+      {
+        "sha256": "0c508b988f18304af3120c8fb41840d18514d5af1c40aa8a27234bc9baab9fa9",
+        "row_count": 28,
+        "table_name": "momo_employee_private.audit"
+      },
+      {
+        "sha256": "2875cb3271a348eb19071e58cf32e34c381fa7da552a4e68d8b9026352c41bb7",
+        "row_count": 3,
+        "table_name": "momo_employee_private.delegation_configs"
+      },
+      {
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "row_count": 0,
+        "table_name": "public.categories"
+      },
+      {
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "row_count": 0,
+        "table_name": "public.finance_entries"
+      },
+      {
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "row_count": 0,
+        "table_name": "public.inventory_balances"
+      },
+      {
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "row_count": 0,
+        "table_name": "public.inventory_movements"
+      },
+      {
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "row_count": 0,
+        "table_name": "public.order_items"
+      },
+      {
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "row_count": 0,
+        "table_name": "public.orders"
+      },
+      {
+        "sha256": "b0b5d0d51532d25440f8c2a590f8b46cdad61759030bcd5f1d78cc87dee6f0aa",
+        "row_count": 12,
+        "table_name": "public.periodic_reports"
+      },
+      {
+        "sha256": "01b994604dd83081645bfdd098c1e9e107e9be974359da3c239f436b0cae5ea3",
+        "row_count": 83,
+        "table_name": "public.permissions"
+      },
+      {
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "row_count": 0,
+        "table_name": "public.products"
+      },
+      {
+        "sha256": "a20330b6befe36348dd1bcc30b92bc9b2b963dbc2fef61f08aaa6b45d56f6c0a",
+        "row_count": 14,
+        "table_name": "public.profiles"
+      },
+      {
+        "sha256": "83f0da257166a3d0b7b1c763b219e2f9534554bf6eb0ceca57cfb00e7046612a",
+        "row_count": 18,
+        "table_name": "public.report_assignments"
+      },
+      {
+        "sha256": "e7920174afc173a7e8fea20a6551d65f9c49e0d344ddb15154a63fd4dbb32653",
+        "row_count": 6,
+        "table_name": "public.report_departments"
+      },
+      {
+        "sha256": "d714ef227c6df633acbe77f4e46d277ff35d6365df747d66f3dec0786ff0eac2",
+        "row_count": 210,
+        "table_name": "public.role_permission_scopes"
+      },
+      {
+        "sha256": "903e2a02ac2a8e6d9833fcf93fd2eb9d86e73344d45e9b171e5f9505535ebb6e",
+        "row_count": 243,
+        "table_name": "public.role_permissions"
+      },
+      {
+        "sha256": "bc7901141d7d8d63d4b4bf3638b26be2594bb1c0c674ff9681862ce324e2b511",
+        "row_count": 8,
+        "table_name": "public.roles"
+      },
+      {
+        "sha256": "c25f2ce5a9830e1511a475c124ad52b0b0943e9dde1cf85de7fc0d26835b1682",
+        "row_count": 14,
+        "table_name": "public.user_roles"
+      },
+      {
+        "sha256": "d7f80c62404f616aba1dbd2db3838efa1f9ed01b8cf728819af2f007470f376e",
+        "row_count": 1,
+        "table_name": "public.warehouses"
+      }
+    ],
+    "timezone": "UTC",
+    "hash_algorithm": "sha256(sorted sha256(canonical server jsonb rows))",
+    "captured_at_utc": "2026-12-15T07:27:42.476113"
+  },
+  "verificationScript": "scripts/marketing-production-verification.mjs",
+  "productionAcceptance": {
+    "readOnlyMetadata": "PASS",
+    "newRpcAuthenticatedExecution": "SKIPPED_not_deployed_and_no_real_identity_impersonation",
+    "createEditStatus": "SKIPPED_production_actual_workflow_not_executed",
+    "localPersistenceBoundary": "PASS_11_changed_behavior_tests_isolated_PG17",
+    "syntheticProductionWrites": 0
+  },
+  "findings": [
+    "Authoritative public.products is empty; standalone marketing content creation resolves that dependency without creating ERP products.",
+    "Remote migration 20261215064741 is newer than the previous local release base; fresh schema/backup gates must include its actual production definition.",
+    "Server-side fingerprint snapshots are retention evidence, not database/Auth backup or a production restore."
+  ],
+  "nextStep": "Root verifies current approved backup/restore gate, applies only reviewed marketing migration, then runs feature and postflight hashes and verifies real authenticated owner-read workflow without fabricated production content."
+}

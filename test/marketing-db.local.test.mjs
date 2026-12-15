@@ -74,7 +74,7 @@ test('native marketing metadata stays scoped, permission-guarded and separate fr
    await denied(()=>context(users.employee));await denied(()=>context(users.reviewer));
    const acl=(await db.query("select relrowsecurity rls,has_table_privilege('authenticated',oid,'SELECT,INSERT,UPDATE,DELETE') api,has_table_privilege('anon',oid,'SELECT') anon,has_table_privilege('service_role',oid,'SELECT') service from pg_class where oid='momo_marketing_private.content'::regclass")).rows[0];
    assert.deepEqual(acl,{rls:true,api:false,anon:false,service:false});
-   for(const role of['anon','service_role'])for(const sig of['public.marketing_content_list(uuid,integer,uuid)','public.marketing_content_save(jsonb)','public.marketing_content_context()','public.marketing_content_summary(date,date,uuid)','momo_marketing_private.content_list(uuid,integer,uuid)','momo_marketing_private.content_save(jsonb)'])assert.equal((await db.query('select has_function_privilege($1,$2,\'EXECUTE\') value',[role,sig])).rows[0].value,false);
+   for(const role of['anon','service_role'])for(const sig of['public.marketing_content_list(uuid,integer,uuid)','public.marketing_content_save(jsonb)','public.marketing_content_create(jsonb)','public.marketing_content_context()','public.marketing_content_summary(date,date,uuid)','momo_marketing_private.content_list(uuid,integer,uuid)','momo_marketing_private.content_save(jsonb)','momo_marketing_private.content_create(jsonb)'])assert.equal((await db.query('select has_function_privilege($1,$2,\'EXECUTE\') value',[role,sig])).rows[0].value,false);
   });
   await t.test('catalogue list is read-only, cost-free and uses stable bounded keyset pages',async()=>{
    const initial=await list(users.owner);assert.deepEqual(initial.items.map(r=>r.product_id),products);assert.equal(initial.next_cursor,null);
@@ -148,6 +148,35 @@ test('native marketing metadata stays scoped, permission-guarded and separate fr
    await db.query("update public.profiles set status='disabled' where id=$1",[users.reader]);await denied(()=>list(users.reader));await db.query("update public.profiles set status='active' where id=$1",[users.reader]);
    await db.query("delete from public.role_permissions where role_id=$1 and permission_code='marketing.manage'",[admin]);await denied(()=>save(users.owner,{...blank(products[0]),version:first.version}));assert.equal((await list(users.owner)).items.length,3);
    await db.query("insert into public.role_permissions(role_id,permission_code) values($1,'marketing.manage')",[admin]);
+  });
+  await t.test('empty-catalog employees create retry-safe owned content and change status without writing ERP products',async()=>{
+   const emptyOrg=randomUUID(),emptyOwner=randomUUID(),emptyStaff=randomUUID();
+   await db.query('begin');
+   await db.query('insert into public.organizations(id,name,slug) values($1,$2,$3)',[emptyOrg,'SYNTHETIC empty catalog',randomUUID()]);
+   for(const id of[emptyOwner,emptyStaff])await db.query('insert into auth.users(id,email,email_confirmed_at,raw_app_meta_data) values($1,$2,now(),$3)',[id,randomUUID()+'@example.invalid',{organization_id:emptyOrg}]);
+   await db.query('select public.provision_default_roles($1)',[emptyOrg]);await db.query('select momo_employee_private.seed_presets($1)',[emptyOrg]);
+   await db.query("insert into public.user_roles(user_id,role_id) select $1,id from public.roles where organization_id=$2 and name='Admin'",[emptyOwner,emptyOrg]);
+   await db.query('insert into momo_reports_private.settings_owners(organization_id,user_id) values($1,$2)',[emptyOrg,emptyOwner]);
+   const employeeRole=(await db.query("insert into public.roles(organization_id,name,description,is_system,role_type,hierarchy_level) values($1,'SYNTHETIC standalone employee','Synthetic own content',false,'employee',0) returning id",[emptyOrg])).rows[0].id;
+   await db.query("insert into public.role_permissions(role_id,permission_code) values($1,'marketing.read'),($1,'marketing.manage')",[employeeRole]);await db.query('insert into public.user_roles(user_id,role_id) values($1,$2)',[emptyStaff,employeeRole]);
+   await createEmployeeAuthSession(db,emptyOwner,sessions);await createEmployeeAuthSession(db,emptyStaff,sessions);await db.query('commit');
+   assert.equal((await list(emptyStaff)).items.length,0);assert.equal((await context(emptyStaff)).standalone_content,true);
+   const request={title:'SYNTHETIC standalone content',sku:'SYN-CONTENT',request_id:randomUUID()};
+   const create=(user,payload)=>rpc(user,'marketing_content_create',[payload]);
+   const results=await Promise.all([create(emptyStaff,request),create(emptyStaff,request)]),created=results[0];
+   assert.equal(results[0].id,results[1].id);assert.equal(created.version,1);assert.equal(created.assignee_id,emptyStaff);assert.equal(created.name,request.title);assert.equal(created.sale_price,null);assert.equal(created.stock,null);
+   assert.equal((await list(emptyStaff)).items.length,1);assert.equal((await list(emptyOwner,null,200,emptyStaff)).items[0].name,request.title);
+   const progressing=await save(emptyStaff,{...blank(created.product_id),version:created.version,work_status:'in_progress',description:'SYNTHETIC real draft text'});
+   const done=await save(emptyStaff,{...blank(created.product_id),version:progressing.version,work_status:'done'});assert.equal(done.completed_by,emptyStaff);assert.ok(done.completed_at);
+   const replay=await create(emptyStaff,request);assert.equal(replay.id,created.id);assert.equal(replay.version,done.version);assert.equal(replay.work_status,'done');
+   await assert.rejects(()=>create(emptyStaff,{...request,title:'Changed request fields'}),e=>e.code==='22023');
+   for(const extra of[{assignee_id:emptyOwner},{organization_id:org},{product_id:products[0]},{title:''},{title:'x'.repeat(501)},{sku:'x'.repeat(101)},{request_id:'bad'}])await assert.rejects(()=>create(emptyStaff,{...request,request_id:randomUUID(),...extra}),e=>e.code==='22023');
+   await denied(()=>create(users.reader,{...request,request_id:randomUUID()}));await denied(()=>create(users.employee,{...request,request_id:randomUUID()}));await denied(()=>rpc(null,'marketing_content_create',[request],'anon'));
+   await assert.rejects(()=>save(emptyStaff,{...blank(randomUUID()),version:0}),e=>e.code==='P0002');await denied(()=>list(users.owner,null,200,emptyStaff));
+   const teamContent=await create(users.marketing1,{title:'SYNTHETIC supervised standalone',sku:'',request_id:randomUUID()});
+   const monitored=(await list(users.head,null,200,users.marketing1)).items.find(row=>row.product_id===teamContent.product_id);assert.equal(monitored.can_edit,false);assert.equal(monitored.category,'Контент');
+   await denied(()=>save(users.head,{...blank(teamContent.product_id),assignee_id:users.marketing1,version:1,work_status:'done'}));
+   assert.equal((await db.query('select count(*)::int n from public.products where organization_id=$1',[emptyOrg])).rows[0].n,0);assert.deepEqual(await business(),baseline);
   });
   await t.test('metadata archiving is retained and disable rollback preserves every business/metadata row',async()=>{
    const archived=await save(users.owner,{...blank(products[0]),version:first.version,product_status:'archived',description:first.description});assert.equal(archived.product_status,'archived');assert.equal((await list(users.owner)).items[0].product_status,'archived');

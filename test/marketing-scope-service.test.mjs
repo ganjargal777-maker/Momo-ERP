@@ -44,3 +44,12 @@ test('unsupported branch/team attribution, missing marketing rights and backend 
   const f=fixture();f.rights.delete('marketing.read');assert.equal((await f.report.dataSummary(f.query)).current.metrics.length,1);assert.equal(f.calls.length,1);
   const g=fixture(),rpc=g.auth.client.rpc;g.auth.client.rpc=async(name,args)=>name==='marketing_content_summary'?{error:{code:'42501'}}:rpc(name,args);const result=await g.report.dataSummary(g.query);assert.equal(result.current.metrics.length,1);assert.ok(result.warnings.length);
 });
+
+test('standalone content works without a catalogue product and create requests stay owned and retryable',async()=>{
+ const f=fixture(),request=id(10),product=id(11),record=id(12),payload={title:' SYNTHETIC full content 007 ',sku:' SKU-FU-007 ',request_id:request};
+ f.auth.client.rpc=async(name,args)=>{f.calls.push({name,args:plain(args)});return {data:{...f.window.MomoMarketingModel.defaults(product,id(1)),id:record,version:1,updated_at:'2026-12-15T07:00:00Z'}};};
+ const first=await f.service.create(payload),retry=await f.service.create(payload);assert.equal(first.product_id,product);assert.equal(retry.id,record);assert.deepEqual(f.calls[0],f.calls[1]);assert.equal(f.calls[0].name,'marketing_content_create');assert.equal(f.calls[0].args.payload.title,'SYNTHETIC full content 007');
+ for(const invalid of [{...payload,title:''},{...payload,request_id:'invalid'},{...payload,assignee_id:id(6)},{...payload,title:'SYN'+String.fromCharCode(9)+'THETIC'}])await assert.rejects(()=>f.service.create(invalid),e=>e.code==='22023');
+ const row=f.service.row({...f.window.MomoMarketingModel.defaults(product,id(1)),id:record,version:1,updated_at:null,name:'SYNTHETIC content',sku:'',category:'Контент',sale_price:null,stock:null,can_edit:true});assert.equal(row.sale_price,null);assert.equal(row.stock,null);
+ f.rights.delete('marketing.manage');await assert.rejects(()=>f.service.create(payload),e=>e.code==='42501');
+});

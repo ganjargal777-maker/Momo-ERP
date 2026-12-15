@@ -64,7 +64,7 @@
       return { ...checked, id: raw.id === null ? null : raw.id.toLowerCase(), updated_at: raw.updated_at, completed_at: raw.completed_at ?? null, completed_by: raw.completed_by ?? null };
     }
     row(raw) {
-      if (!raw || typeof raw.sku !== 'string' || typeof raw.name !== 'string' || !raw.name.trim() || typeof raw.category !== 'string' || typeof raw.sale_price !== 'number' || !Number.isFinite(raw.sale_price) || raw.sale_price < 0 || raw.stock !== null && (typeof raw.stock !== 'number' || !Number.isFinite(raw.stock))) throw friendly('invalid_response');
+      if (!raw || typeof raw.sku !== 'string' || typeof raw.name !== 'string' || !raw.name.trim() || typeof raw.category !== 'string' || raw.sale_price !== null && (typeof raw.sale_price !== 'number' || !Number.isFinite(raw.sale_price) || raw.sale_price < 0) || raw.stock !== null && (typeof raw.stock !== 'number' || !Number.isFinite(raw.stock))) throw friendly('invalid_response');
       return { ...this.metadata(raw), sku: raw.sku, name: raw.name, category: raw.category, sale_price: raw.sale_price, stock: raw.stock, assignee_name: raw.assignee_name ?? '', department: raw.department ?? '', can_edit: raw.can_edit === true, completed_at: raw.completed_at ?? null };
     }
     async list({assignee_id = this.actorId} = {}) {
@@ -88,6 +88,14 @@
         if (items.length >= 50000) throw friendly('limit_reached');
         cursor = next;
       }
+    }
+    async create(payload) {
+      this.ensure(true);
+      if (!payload || typeof payload !== 'object' || Array.isArray(payload) || Object.keys(payload).some(key=>!['title','sku','request_id'].includes(key)) || typeof payload.title !== 'string' || !payload.title.trim() || payload.title.trim().length > 500 || typeof payload.sku !== 'string' || payload.sku.trim().length > 100 || Array.from(payload.title+payload.sku).some(character=>character.charCodeAt(0)<32||character.charCodeAt(0)===127) || !uuid(payload.request_id)) throw friendly('22023');
+      const data=await this.request('marketing_content_create',{payload:{title:payload.title.trim(),sku:payload.sku.trim(),request_id:payload.request_id}},true);
+      const saved=this.metadata(data);
+      if (saved.assignee_id!==this.actorId || saved.id===null || saved.version<1) throw friendly('invalid_response');
+      return saved;
     }
     async save(payload) {
       this.ensure(true);

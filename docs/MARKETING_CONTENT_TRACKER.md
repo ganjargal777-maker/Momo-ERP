@@ -26,7 +26,7 @@ Production-ийн өөрчлөлтгүй агрегат шалгалтаар м�
 
 ## Release файлууд ба шалгалт
 
-Production main суурь: eaa61948d1a108363150d43a92f362619d0dbc9c. Тусдаа checkout: codex/marketing-content-20261215. Тайлан, invitation, Messenger AI зэрэг өмнөх main өөрчлөлтүүдийг хадгалсан.
+Production main суурь: 43cc665774c03c14d7c0ca677719a79a7c8efbdd (Dashboard, Leads, Messenger AI, order recovery болон урилгын шинэ хүрээг хадгалсан). Тусдаа checkout: codex/marketing-content-20261215. Тайлан, invitation, Messenger AI зэрэг өмнөх main өөрчлөлтүүдийг хадгалсан.
 
 Шинэ dist/marketing-{model,service,ui,report}.js, marketing.css; index/navigation/settings permission label/build allowlist; migration+rollback 20261215063954_marketing_content_tracker_scoped.sql; маркетингийн зорилтот тест/хөтөч/backup gate.
 
@@ -36,6 +36,12 @@ PASS: өөрчлөгдсөн model/service 17 тест; хүрээ/тайлан�
 
 Migration болон frontend-ийг хамтад нь гаргана. Өмнө нь: шинэ read-only canonical backup; хамгаалалттай owner-only байрлал; network:none локал restore; яг энэ SQL/rollback хэштэй шалгалт; production дүр/эрхийн бүтцийн нийцэл; immutable frontend rollback snapshot. Production дээр restore хийхгүй. Rollback нь контент/audit/дүрийн түүхийг хадгалж feature RPC болон анх олгосон эрхүүдийг идэвхгүй болгоно.
 
-Fresh production backup export нь автомат зөвшөөрлийн хяналтаар BLOCKED: private application/Auth/history өгөгдлийн хүрээ болон owner-only C:\Users\begii\AppData\Local\Temp\MomoERP-marketing-20261215-<UUID> байршлын тусгай зөвшөөрөл хүлээгдэж байна. Скриптийн offline preflight PASS; backup/restore-г хийсэн гэж тайлагнаагүй. Энэ зөвшөөрөлгүйгээр production SQL/main deployment хийхгүй.
+Эзэмшигчийн шинэ зөвшөөрлөөр Supabase provider-ийн 7 COMPLETED physical backup-ийг metadata-аар баталсан. Full provider backup-ийг татаж эсвэл production restore ажиллуулаагүй. Шинэ локал backup нь app schema ба хамгийн бага RBAC projection; Windows DPAPI CurrentUser шифрлэлт, owner-only ACL, decrypt roundtrip баталгаажсан. Auth schema/мөр, session, токен, password hash, бодит нэр/имэйл/утас болон бизнесийн мөр экспортлоогүй. Хамгийн бага локал restore/яг migration+rollback gate дууссаны дараа production-д хэрэглэнэ.
 
 Messenger Bot, AutoBoost, SAGE, Meta тохиргоо, бусад тусдаа репог өөрчлөхгүй. Үндсэн dirty checkout-ийн social өөрчлөлтүүдийг тусдаа checkout руу хуулж эсвэл дарж бичээгүй.
+
+## Каталоггүй контент бүртгэх
+
+Production ERP каталог хоосон байсан тул Контент бүртгэх товчоор ажилтан гарчиг/тэмдэглэгээтэй өөрийн контентын ажил үүсгэнэ. Энэ нь хувийн маркетингийн бүртгэл; public.products, үнэ, нөөц үүсгэхгүй. Нэг request_id-тай давтан/зэрэг хүсэлт нэг бүртгэлд буцна. Өөрийн текст, огноо, төлөвөө засна; удирдлагын хяналт, тайланд мөн тоологдоно.
+
+Нэмэлт зорилтот баталгаажуулалт: standalone create/service 1 PASS, хоосон каталогоос create/edit/status browser 1 PASS (өмнөх 6 browser шалгалтыг давтаагүй), шинэ SQL PG17 gate 11 PASS. Public frontend backup 51 файл яг одоогийн production Git blob/runtime-тай таарч, DPAPI шифрлэсэн нөөцөөс loopback restore PASS; plaintext backup файл 0.

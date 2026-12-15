@@ -18,12 +18,12 @@
     active = s;
     const current = () => active === s && global.nexerpAuth === auth && auth.profile?.id === actor && auth.profile?.organizationId === org && auth.can?.('marketing.read') === true;
     const q = selector => root.querySelector(selector);
-    root.innerHTML = `<div class="page-heading marketing-heading"><div><p class="eyebrow">MOMO ERP · МАРКЕТИНГ</p><h1>Контентын бүртгэл</h1><p>Бараа бүрийн контент, нийтлэх хугацаа, гүйцэтгэлийг нэг дор.</p></div><div class="heading-actions"><button class="btn secondary" id="marketing-export" type="button" disabled>CSV татах</button><button class="btn secondary" id="marketing-refresh" type="button">Шинэчлэх</button></div></div>
+    root.innerHTML = `<div class="page-heading marketing-heading"><div><p class="eyebrow">MOMO ERP · МАРКЕТИНГ</p><h1>Контентын бүртгэл</h1><p>Контентын ажил, нийтлэх хугацаа, гүйцэтгэлийг нэг дор.</p></div><div class="heading-actions"><button class="btn primary" id="marketing-create" type="button" hidden>Контент бүртгэх</button><button class="btn secondary" id="marketing-export" type="button" disabled>CSV татах</button><button class="btn secondary" id="marketing-refresh" type="button">Шинэчлэх</button></div></div>
       <div class="marketing-links"><span>Контентын ажлын самбар</span><a href="#boost" data-marketing-link="boost" hidden>Бүүстийн хяналт →</a><a href="#reports" data-marketing-link="reports" hidden>Нэгдсэн тайлан →</a></div>
       <p id="marketing-status" role="status" aria-live="polite"></p><p class="marketing-scope" id="marketing-scope"></p>
       <section class="panel marketing-summary"><div class="marketing-summary-head"><div><p class="eyebrow">КОНТЕНТЫН ГҮЙЦЭТГЭЛ</p><h2>Хийсэн ажлаа өдөр бүр хяная</h2><p id="marketing-range-label"></p></div><div class="marketing-period-controls"><label>Хугацаа<select id="marketing-period"><option value="day">Өдөр</option><option value="week" selected>7 хоног</option><option value="month">Сар</option><option value="range">Хугацаагаар</option></select></label><label id="marketing-date-label">Огноо<input id="marketing-date" type="date" value="${h(model.today())}" required></label><label id="marketing-from-label" hidden>Эхлэх<input id="marketing-from" type="date" value="${h(model.today())}"></label><label id="marketing-to-label" hidden>Дуусах<input id="marketing-to" type="date" value="${h(model.today())}"></label></div></div><div class="marketing-metrics" id="marketing-metrics"></div></section>
       <section class="panel marketing-performance"><div class="marketing-performance-heading"><div><h2>Ажилтан бүрийн гүйцэтгэл</h2><p>Одоогийн ажлын төлөв болон сонгосон хугацаанд хийсэн ажлууд.</p></div><label>Нэгтгэл харах<select id="marketing-performance-assignee"><option value="">Өөрийн гүйцэтгэл</option></select></label></div><p id="marketing-performance-status" role="status" aria-live="polite"></p><div class="table-wrap"><table id="marketing-performance-table"><thead><tr><th>Ажилтан</th><th>Бүртгэл</th><th>Одоо дууссан</th><th>Одоо хийж буй</th><th>Хянуулах</th><th>Хугацаанд дуусгасан</th><th>Бичлэг</th><th>Хоолой</th><th>Бүүст</th><th>Дахин нийтэлсэн</th></tr></thead><tbody></tbody></table></div></section>
-      <section class="panel marketing-workspace"><div class="marketing-workspace-heading"><div><h2>Бараа ба контент</h2><p>Сонгосон ажилтны контентын бүртгэл. Барааны мэдээлэл ERP-ээс шинэчлэгдэнэ.</p></div><label class="marketing-assignee-label">Ажилтны бүртгэл<select id="marketing-assignee" disabled><option value="${h(actor)}">Өөрийн бүртгэл</option></select></label><span id="marketing-count"></span></div><div class="marketing-tools"><label class="marketing-search">Хайх<input id="marketing-search" type="search" placeholder="Барааны нэр, код, Page…"></label><label>Ангилал<select id="marketing-category"><option value="">Бүх ангилал</option></select></label><label>Ажлын төлөв<select id="marketing-status-filter"><option value="">Бүх төлөв</option>${options(work,'')}</select></label><label>Бүртгэлийн төлөв<select id="marketing-product-status"><option value="active">Идэвхтэй</option><option value="seasonal">Улирлын бараа</option><option value="archived">Архивласан</option><option value="">Бүгд</option></select></label></div><div class="table-wrap marketing-table-wrap"><table id="marketing-table"><thead><tr><th>Бараа / код</th><th>Ажилтан</th><th>Үлдэгдэл / үнэ</th><th>Контентын ажил</th><th>Төлөв / хугацаа</th><th>Page</th><th>Бичлэг / хоолой</th><th>Бүүст</th><th>Дахин нийтэлсэн</th><th></th></tr></thead><tbody></tbody></table></div></section>`;
+      <section class="panel marketing-workspace"><div class="marketing-workspace-heading"><div><h2>Контентын ажлууд</h2><p>Сонгосон ажилтны ерөнхий болон бараатай холбоотой контент.</p></div><label class="marketing-assignee-label">Ажилтны бүртгэл<select id="marketing-assignee" disabled><option value="${h(actor)}">Өөрийн бүртгэл</option></select></label><span id="marketing-count"></span></div><div class="marketing-tools"><label class="marketing-search">Хайх<input id="marketing-search" type="search" placeholder="Барааны нэр, код, Page…"></label><label>Ангилал<select id="marketing-category"><option value="">Бүх ангилал</option></select></label><label>Ажлын төлөв<select id="marketing-status-filter"><option value="">Бүх төлөв</option>${options(work,'')}</select></label><label>Бүртгэлийн төлөв<select id="marketing-product-status"><option value="active">Идэвхтэй</option><option value="seasonal">Улирлын бараа</option><option value="archived">Архивласан</option><option value="">Бүгд</option></select></label></div><div class="table-wrap marketing-table-wrap"><table id="marketing-table"><thead><tr><th>Контент / бараа</th><th>Ажилтан</th><th>Үлдэгдэл / үнэ</th><th>Контентын ажил</th><th>Төлөв / хугацаа</th><th>Page</th><th>Бичлэг / хоолой</th><th>Бүүст</th><th>Дахин нийтэлсэн</th><th></th></tr></thead><tbody></tbody></table></div></section>`;
     root.querySelectorAll('[data-marketing-link]').forEach(link => {
       link.hidden = auth.can(link.dataset.marketingLink === 'boost' ? 'social_inbox.read' : 'periodic_reports.view') !== true;
       link.onclick = event => { event.preventDefault(); document.querySelector(`.nav-item[data-view="${link.dataset.marketingLink}"]`)?.click(); };
@@ -59,11 +59,11 @@
       if (!current()) return;
       if (reset) tableLimit = 100;
       const rows = filtered(), today = model.today();
-      q('#marketing-count').textContent = `${rows.length.toLocaleString('mn-MN')} / ${s.rows.length.toLocaleString('mn-MN')} бараа`;
+      q('#marketing-count').textContent = `${rows.length.toLocaleString('mn-MN')} / ${s.rows.length.toLocaleString('mn-MN')} бүртгэл`;
       q('#marketing-table tbody').innerHTML = rows.slice(0,tableLimit).map(row => {
         const overdue = row.work_status !== 'done' && row.due_date && row.due_date < today, age = model.age(row,today);
         return `<tr><td><strong>${h(row.name)}</strong><small><code>${h(row.sku)}</code> · ${h(row.category || 'Ангилалгүй')}</small>${row.product_status !== 'active' ? `<span class="marketing-badge">${h(products[row.product_status])}</span>` : ''}</td><td><strong>${h(row.assignee_name)}</strong><small>${h(row.department||'')}</small>${row.completed_at ? `<small>Дуусгасан · ${h(new Intl.DateTimeFormat('mn-MN',{timeZone:'Asia/Ulaanbaatar',dateStyle:'short',timeStyle:'short'}).format(new Date(row.completed_at)))}</small>` : ''}</td><td><strong>${row.stock == null ? '—' : h(row.stock)+' ш'}</strong><small>${h(money(row.sale_price))}</small></td><td><strong>${h(changes[row.change_type])}</strong><small class="marketing-excerpt">${h(row.description || 'Постны текст оруулаагүй')}</small></td><td><span class="marketing-badge ${h(row.work_status)}">${h(work[row.work_status])}</span><small class="${overdue ? 'marketing-overdue' : ''}">${h(row.due_date || 'Хугацаа сонгоогүй')}${overdue ? ' · Хэтэрсэн' : ''}</small></td><td><div class="marketing-page-tags">${row.page_names.map(name => `<span>${h(name)}</span>`).join('') || '<small>Сонгоогүй</small>'}</div></td><td><small>Бичлэг · ${h(row.video_date || '—')}</small><small>Хоолой · ${h(row.voice_date || '—')}</small></td><td><span class="marketing-badge ${h(row.boost_status)}">${h(boosts[row.boost_status])}</span><small>${h(row.boost_date || '—')}</small></td><td><strong>${h(row.repost_date || '—')}</strong><small>${age === null ? 'Нийтэлсэн огноогүй' : `${age} хоног өнгөрсөн`}</small></td><td><button type="button" class="btn secondary marketing-edit" data-marketing-edit="${h(row.product_id)}">${row.can_edit === true && service.canManage(row.assignee_id) ? 'Засах' : 'Харах'}</button></td></tr>`;
-      }).join('') || `<tr><td colspan="10" class="marketing-empty">${s.loading ? 'Барааны бүртгэлийг уншиж байна…' : !s.loaded ? 'Бүртгэл ачаалагдаагүй. Шинэчлэх товчийг дарна уу.' : 'Сонголтод тохирох бараа олдсонгүй.'}</td></tr>`;
+      }).join('') || `<tr><td colspan="10" class="marketing-empty">${s.loading ? 'Барааны бүртгэлийг уншиж байна…' : !s.loaded ? 'Бүртгэл ачаалагдаагүй. Шинэчлэх товчийг дарна уу.' : 'Энэ сонголтод бүртгэл алга. Контент бүртгэх товчоор ажлаа нэмнэ үү.'}</td></tr>`;
       q('#marketing-more')?.remove();
       if (rows.length > tableLimit) q('.marketing-workspace').insertAdjacentHTML('beforeend','<button type="button" class="btn secondary marketing-more" id="marketing-more">Дараагийн 100 бараа</button>');
     }
@@ -74,7 +74,7 @@
       try {
         const context = await service.context();
         if (!current() || revision !== s.revision) return;
-        s.context=context;
+        s.context=context; q('#marketing-create').hidden=!service.canManage(actor);
         if(!context.members.some(member=>member.id===s.assigneeId))s.assigneeId=context.default_assignee_id;
         q('#marketing-assignee').innerHTML=context.members.map(member=>`<option value="${h(member.id)}"${member.id===s.assigneeId?' selected':''}>${h(member.name)}${member.id===actor?' · Өөрийн бүртгэл':''}</option>`).join('');
         const summarySelection=q('#marketing-performance-assignee').value;
@@ -91,7 +91,7 @@
         q('#marketing-category').value = categories.includes(old) ? old : '';
         q('#marketing-export').disabled = false;
         const selected=context.members.find(member=>member.id===s.assigneeId);
-        status(`${selected?.name||''} · ${rows.length.toLocaleString('mn-MN')} барааны контентын бүртгэл шинэчлэгдлээ.`);
+        status(`${selected?.name||''} · ${rows.length.toLocaleString('mn-MN')} контентын бүртгэл шинэчлэгдлээ.`);
       } catch (error) { if (current() && revision === s.revision) status(error.message,true); }
       finally { if (current() && revision === s.revision) { s.loading = false; q('#marketing-refresh').disabled = false;q('#marketing-assignee').disabled=!s.context||s.context.members.length<2; renderTable(); } }
     }
@@ -100,6 +100,18 @@
       const {element,opener} = s.dialog;
       if (typeof element.close === 'function' && element.open) element.close();
       element.remove(); s.dialog = null; opener?.focus();
+    }
+    function openCreate(opener) {
+      if(!current() || !service.canManage(actor) || s.dialog || s.loading)return;
+      const element=document.createElement('dialog'),requestId=crypto.randomUUID();element.id='marketing-create-dialog';element.className='marketing-dialog';element.setAttribute('aria-labelledby','marketing-create-title');
+      element.innerHTML='<div class="marketing-dialog-heading"><div><p class="eyebrow">МАРКЕТИНГ</p><h2 id="marketing-create-title">Контент бүртгэх</h2><p>Өөрийн контентын ажлын гарчгийг оруулна уу.</p></div><button type="button" class="icon-btn" data-marketing-close aria-label="Хаах">×</button></div><form id="marketing-create-form"><div class="marketing-form-grid"><label class="marketing-wide">Контентын гарчиг<input name="title" required maxlength="500" placeholder="Жишээ: Шинэ жилийн сурталчилгааны бичлэг"></label><label class="marketing-wide">Код / тэмдэглэгээ<input name="sku" maxlength="100" placeholder="Сонголтоор"></label></div><p id="marketing-create-error" class="marketing-dialog-error" role="alert" hidden></p><div class="marketing-dialog-actions"><button type="button" class="btn secondary" data-marketing-close>Болих</button><button type="submit" class="btn primary">Бүртгэх</button></div></form>';
+      document.body.append(element);s.dialog={element,opener};element.querySelectorAll('[data-marketing-close]').forEach(button=>button.onclick=closeDialog);element.addEventListener('cancel',event=>{event.preventDefault();closeDialog();});element.showModal();element.querySelector('[name="title"]').focus();
+      element.querySelector('form').onsubmit=async event=>{
+        event.preventDefault();if(s.busy||!current())return;const form=event.currentTarget,error=element.querySelector('#marketing-create-error');s.busy=true;form.querySelector('[type="submit"]').disabled=true;error.hidden=true;
+        try{const saved=await service.create({title:form.elements.title.value,sku:form.elements.sku.value,request_id:requestId});if(!current())return;s.busy=false;closeDialog();s.assigneeId=actor;for(const key of ['#marketing-search','#marketing-category','#marketing-status-filter'])q(key).value='';q('#marketing-product-status').value='active';await refresh();const row=s.rows.find(item=>item.product_id===saved.product_id);if(row)openDialog(row,opener);status('Контент бүртгэгдлээ. Ажлын төлөв, текст болон огноогоо оруулна уу.');}
+        catch(failure){if(current()){error.textContent=failure.message;error.hidden=false;}}
+        finally{s.busy=false;if(element.isConnected)form.querySelector('[type="submit"]').disabled=false;}
+      };
     }
     function openDialog(row,opener) {
       if (!current() || s.dialog) return;
@@ -137,7 +149,7 @@
     });
     ['#marketing-search','#marketing-category','#marketing-status-filter','#marketing-product-status'].forEach(selector => q(selector).addEventListener(selector.includes('search') ? 'input' : 'change',() => renderTable()));
     ['#marketing-period','#marketing-date','#marketing-from','#marketing-to'].forEach(selector => q(selector).onchange = summary);
-    q('#marketing-refresh').onclick = refresh;
+    q('#marketing-refresh').onclick = refresh; q('#marketing-create').onclick=event=>openCreate(event.currentTarget);
     q('#marketing-assignee').onchange=()=>{if(!s.loading&&!s.busy){s.assigneeId=q('#marketing-assignee').value;s.rows=[];s.loaded=false;q('#marketing-export').disabled=true;refresh();}};
     q('#marketing-performance-assignee').onchange=summary;
     q('#marketing-export').onclick = () => {

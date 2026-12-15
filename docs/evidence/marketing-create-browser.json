@@ -1,0 +1,19 @@
+{
+  "checkedAtUtc": "2026-12-15T07:33:12.737Z",
+  "scope": "loopback-synthetic-RPC-browser-acceptance",
+  "shell": "actual ERP index HTML/CSS with unrelated scripts and external resources removed",
+  "rpcProvider": "explicit synthetic fixture",
+  "iconProvider": "offline no-op",
+  "databaseVerified": false,
+  "hostedProductionVerified": false,
+  "productionWrites": 0,
+  "externalRequests": [],
+  "checks": [
+    {
+      "name": "empty catalog creates own standalone content then saves existing editor without ERP catalog mutation",
+      "status": "PASS"
+    }
+  ],
+  "status": "PASS",
+  "pageErrors": []
+}

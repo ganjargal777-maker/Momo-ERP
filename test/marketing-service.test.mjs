@@ -43,7 +43,7 @@ test('missing envelopes, malformed catalog/metadata and inconsistent pagination 
   for (const result of [null, {}, { items: [] }, { items: [], next_cursor: PRODUCT }, { items: [], next_cursor: 'bad-cursor' }]) {
     const f = fixture(); f.client.rpc = async () => ({ data: result }); await assert.rejects(() => f.service.list(), error => error.code === 'invalid_response');
   }
-  for (const patch of [{ product_id: 'bad' }, { sku: null }, { name: '' }, { category: null }, { sale_price: null }, { sale_price: -1 }, { stock: undefined }, { stock: Infinity }, { work_status: 'bogus' }, { video_date: '2026-02-29' }, { page_names: ['x', 'x'] }, { id: RECORD, version: 0 }, { updated_at: 'nonsense' }]) {
+  for (const patch of [{ product_id: 'bad' }, { sku: null }, { name: '' }, { category: null }, { sale_price: -1 }, { stock: undefined }, { stock: Infinity }, { work_status: 'bogus' }, { video_date: '2026-02-29' }, { page_names: ['x', 'x'] }, { id: RECORD, version: 0 }, { updated_at: 'nonsense' }]) {
     const f = fixture(); f.client.rpc = async () => ({ data: { items: [{ ...f.row(), ...patch }], next_cursor: null } }); await assert.rejects(() => f.service.list(), error => error.code === 'invalid_response');
   }
 });
