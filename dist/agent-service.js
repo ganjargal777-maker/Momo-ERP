@@ -77,7 +77,7 @@
       return checked(await this.client.from('facebook_pages').select('id,name,external_page_id').eq('organization_id', this.organizationId).eq('is_active', true).order('name'), 'Page ачаалах') || [];
     }
     async invoke(action, pageId, input = {}) {
-      this.access(!['status','load','catalog'].includes(action)); this.page(pageId);
+      this.access(!['status','load','catalog','usage'].includes(action)); this.page(pageId);
       if (!this.auth.invokeAuthenticated) fail('server_unavailable', 'AI серверийн холболт бэлэн биш байна.');
       return this.auth.invokeAuthenticated('agent-management', { ...input, action, pageId });
     }
@@ -96,6 +96,12 @@
       const response = await this.invoke('catalog', pageId, { query: query.trim() });
       if (!Array.isArray(response.products)) fail('invalid_catalog', 'ERP барааны мэдээллийн бүтэц буруу байна.');
       return response;
+    }
+    async usage(pageId, { period = 'month' } = {}) {
+      if (!['day', 'month'].includes(period)) fail('invalid_period', 'Өдөр эсвэл сарын хэрэглээг сонгоно уу.');
+      const response = await this.invoke('usage', pageId, { period });
+      if (!object(response.usage) || !Number.isSafeInteger(response.usage.calls) || response.usage.calls < 0) fail('invalid_usage', 'AI хэрэглээний бүртгэлийн бүтэц буруу байна.');
+      return response.usage;
     }
     async linkProduct(pageId, input) {
       if (!UUID.test(input?.productId || '')) fail('invalid_product', 'ERP бараа сонгоно уу.');

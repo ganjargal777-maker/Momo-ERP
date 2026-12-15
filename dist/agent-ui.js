@@ -41,6 +41,7 @@
     const actorId = auth.profile?.id, organizationId = auth.profile?.organizationId ?? auth.profile?.organization_id;
     let disposed = false, pagesLoaded = false, pagesLoading = false, pages = [], pageId = '', model = null;
     let loading = false, writing = false, settingsDirty = false, sourceDirty = false, generation = 0, catalogLoading = false, catalogRequest = 0;
+    let usageLoading = false, usageRequest = 0;
     let editingId = null, editingVersion = null, editingErpProductId = null, settingsVersion = null, archiveArmed = null, catalogRows = [];
     const current = () => !disposed && global.nexerpAuth === auth && auth.profile?.id === actorId &&
       (auth.profile?.organizationId ?? auth.profile?.organization_id) === organizationId && auth.can?.('ai_assistant.use') === true;
@@ -83,8 +84,25 @@
     const previewProvider = node('span', { id: 'agent-preview-provider', className: 'agent-tag' });
     const previewReview = node('p', { id: 'agent-preview-review', className: 'agent-review', text: 'Мэдээлэл дутуу байна. Хариуг ажилтан нягтална.', hidden: true });
     const previewMatched = node('p', { id: 'agent-preview-matched', className: 'agent-help' });
+    const previewUsageWarning = node('p', { id: 'agent-preview-usage-warning', className: 'agent-review', hidden: true });
     const previewResult = node('div', { id: 'agent-preview-result', className: 'agent-preview-result', hidden: true },
-      node('div', { className: 'agent-result-heading' }, node('strong', { text: 'Хариуны санал' }), previewProvider), previewText, previewReview, previewMatched);
+      node('div', { className: 'agent-result-heading' }, node('strong', { text: 'Хариуны санал' }), previewProvider), previewText, previewReview, previewMatched, previewUsageWarning);
+
+    const usagePeriod = select('agent-usage-period', [['month', 'Энэ сар'], ['day', 'Өнөөдөр']]);
+    const usageRefresh = button('agent-usage-refresh', 'Хэрэглээ шинэчлэх');
+    const usageRange = node('p', { id: 'agent-usage-range', className: 'agent-help' });
+    const usageStatus = node('p', { id: 'agent-usage-status', className: 'agent-help', role: 'status', 'aria-live': 'polite', text: 'Page сонгоод бүртгэгдсэн хэрэглээг харна.' });
+    const usageValues = {};
+    const usageMetrics = node('div', { className: 'agent-usage-metrics' });
+    for (const [key, label] of [['calls', 'Бүртгэгдсэн AI дуудлага'], ['inputTokens', 'Оролтын токен'], ['cachedInputTokens', 'Кэштэй оролтын токен'], ['outputTokens', 'Гаралтын токен'], ['costUsdEstimate', 'Зардлын тооцоо · USD']]) {
+      const id = { calls: 'agent-usage-calls', inputTokens: 'agent-usage-input-tokens', cachedInputTokens: 'agent-usage-cached-tokens', outputTokens: 'agent-usage-output-tokens', costUsdEstimate: 'agent-usage-cost' }[key];
+      const value = node('strong', { id, text: '—' }); usageValues[key] = value;
+      usageMetrics.append(node('article', {}, node('span', { text: label }), value));
+    }
+    const usageBody = node('div', { className: 'agent-usage-body' },
+      node('div', { className: 'agent-usage-toolbar' }, field('Хугацаа · Улаанбаатарын цагаар', usagePeriod), usageRefresh), usageRange, usageMetrics, usageStatus,
+      help('Зөвхөн энэ функц идэвхжсэнээс хойш бүртгэлд орсон дуудлагын дүн. Өмнөх OpenAI дансны хэрэглээ, төлбөрийг нөхөж тооцохгүй. USD дүн нь тооцоолол; нэхэмжлэх биш.'));
+    const usageCard = card('agent-usage-heading', '03', 'AI хэрэглээ ба зардал', 'Сонгосон Page-ийн бүртгэгдсэн дуудлага, токен болон USD тооцоог харуулна.', usageBody);
 
     const catalogQuery = input('agent-catalog-query', { type: 'search', maxlength: 120, placeholder: 'ERP барааны нэр эсвэл SKU' });
     const catalogSearch = button('agent-catalog-search', 'Бараа хайх'); catalogSearch.type = 'submit';
@@ -127,7 +145,8 @@
       status, error, feedback,
       node('div', { className: 'agent-layout' }, card('agent-settings-heading', '01', 'AI хэрхэн хариулах вэ?', 'Заавар болон сувгийн тохиргоо сонгосон Page-д хадгалагдана.', settingsForm),
         card('agent-preview-heading', '02', 'Туршилтын чат', 'Messenger холбохгүйгээр асуултаа бичиж, хадгалсан мэдээллээр хариуг туршина.', previewForm, previewResult)),
-      card('agent-knowledge-heading', '03', 'AI-ийн ашиглах мэдээлэл', 'Үнэ, үлдэгдэл, нөхцөл өөрчлөгдөхөд энд шинэчилнэ. Ашиглахгүй мэдээллийг идэвхгүй болгож эсвэл архивлана.',
+      usageCard,
+      card('agent-knowledge-heading', '04', 'AI-ийн ашиглах мэдээлэл', 'Үнэ, үлдэгдэл, нөхцөл өөрчлөгдөхөд энд шинэчилнэ. Ашиглахгүй мэдээллийг идэвхгүй болгож эсвэл архивлана.',
         catalogForm, importForm, node('div', { className: 'agent-knowledge-layout' },
           node('div', { className: 'agent-source-browser' }, node('div', { className: 'agent-source-toolbar' }, field('Мэдээллийн төрөл', sourceFilter), sourceCount), sourceList),
           node('div', { className: 'agent-source-editor' }, node('div', { className: 'agent-editor-heading' }, sourceHeading, newSource), sourceForm))));
@@ -135,7 +154,12 @@
     const message = (element, value) => { element.textContent = value || ''; element.hidden = !value; };
     const clearMessages = () => { message(error, ''); message(feedback, ''); };
     function clearPreview() {
-      previewResult.hidden = true; previewText.textContent = ''; previewProvider.textContent = ''; previewMatched.textContent = ''; previewReview.hidden = true;
+      previewResult.hidden = true; previewText.textContent = ''; previewProvider.textContent = ''; previewMatched.textContent = ''; previewReview.hidden = true; previewUsageWarning.hidden = true; previewUsageWarning.textContent = '';
+    }
+    function clearUsage() {
+      usageRequest++; usageLoading = false; usageRange.textContent = '';
+      for (const value of Object.values(usageValues)) value.textContent = '—';
+      usageStatus.classList.remove('error'); usageStatus.textContent = pageId ? 'Бүртгэгдсэн хэрэглээг уншиж байна…' : 'Page сонгоод бүртгэгдсэн хэрэглээг харна.';
     }
     function hasDirty() { return settingsDirty || sourceDirty; }
     function discardDirty(text) { return !hasDirty() || global.confirm(text); }
@@ -164,6 +188,8 @@
       } else previewHint.textContent = pageId ? 'Page-ийн тохиргоог ачаална уу.' : 'Page сонгоно уу.';
       if (editingErpProductId) for (const control of [sourceKind, sourceTitle, sourceUrl, sourceText]) control.disabled = true;
       catalogQuery.disabled = catalogSearch.disabled = !model || loading || writing || catalogLoading;
+      usagePeriod.disabled = usageRefresh.disabled = !model || !pageId || loading || usageLoading;
+      usageCard.setAttribute('aria-busy', String(usageLoading));
       for (const control of catalogResults.querySelectorAll('[data-agent-link-product]')) {
         control.disabled = !model || loading || writing || catalogLoading || !writable() || model.sources.some(source => source.erpProductId === control.dataset.agentLinkProduct);
       }
@@ -173,9 +199,10 @@
       if (!model) return;
       const capabilities = model.capabilities || {};
       status.classList.toggle('pending', capabilities.aiConfigured !== true);
+      const backend = capabilities.aiBackend === 'render' ? 'Render AI сервер' : 'AI сервер';
       status.textContent = capabilities.aiConfigured
-        ? `AI түлхүүр тохируулсан · ${capabilities.model || 'OpenAI'}. Хариу туршиж хандалтыг шалгана. Хадгалсан тохиргоо Facebook рүү шууд хариу илгээхгүй.`
-        : 'AI түлхүүр хүлээгдэж байна. ERP-ийн баталгаатай мэдээллээр туршилтын хариу одоо бэлтгэнэ. Энэ нь AI загварын хариу биш; Facebook рүү илгээхгүй.';
+        ? `${backend}т түлхүүр тохируулсан · ${capabilities.model || 'OpenAI'}. Энэ нь серверийн бэлэн байдлын төлөв; бодит API хандалтыг хариу туршиж шалгана. Facebook рүү шууд хариу илгээхгүй.`
+        : `${capabilities.gatewayConfigured ? 'Render AI серверийн холболт тохируулсан. ' : ''}AI түлхүүр хүлээгдэж байна. ERP-ийн баталгаатай мэдээллээр туршилтын хариу одоо бэлтгэнэ. Энэ нь AI загварын хариу биш; Facebook рүү илгээхгүй.`;
       importHint.textContent = capabilities.facebookConfigured
         ? 'Сонгосон Page-ийн пост, бичлэгийн тайлбарыг авна. Бичлэгт хэлсэн нэмэлт мэдээллийг доор текстээр оруулна уу.'
         : 'Facebook-ээс унших холболт бэлэн биш байна. Пост, бичлэгийн текст болон барааны мэдээллийг гараар нэмж болно.';
@@ -189,6 +216,41 @@
       messenger.querySelector('input').checked = settings.messengerEnabled === true;
       comments.querySelector('input').checked = settings.commentsEnabled === true;
       settingsState.textContent = settings.version ? `Хадгалсан заавар · хувилбар ${settings.version}` : 'Анхны заавраа хадгалаарай.';
+    }
+    function renderUsage(usage) {
+      const numeric = value => Number.isSafeInteger(value) && value >= 0;
+      const count = value => numeric(value) ? (usage.partial ? '≥ ' : '') + new Intl.NumberFormat('mn-MN').format(value) : 'Тодорхойгүй';
+      const usd = value => typeof value === 'number' && Number.isFinite(value) && value >= 0 ? new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 6, maximumFractionDigits: 6 }).format(value) : 'Тодорхойгүй';
+      for (const key of ['calls', 'inputTokens', 'cachedInputTokens', 'outputTokens']) usageValues[key].textContent = count(usage[key]);
+      usageValues.costUsdEstimate.textContent = usd(usage.costUsdEstimate);
+      const notes = [usage.calls === 0 ? 'Энэ хугацаанд бүртгэгдсэн AI дуудлага 0 байна.' : 'Энэ Page-ийн бүртгэлд орсон AI дуудлагын дүн.'];
+      if (usage.partial) notes.push(`${Number.isSafeInteger(usage.limit) ? usage.limit + ' хүртэлх' : 'Хязгаартай'} бичлэгийн дүн; тухайн хугацааны бүтэн хэрэглээ биш.`);
+      if (numeric(usage.unknownTokenCalls) && usage.unknownTokenCalls > 0) notes.push(`${usage.unknownTokenCalls} дуудлагын токены мэдээлэл дутуу.`);
+      if (numeric(usage.uncostedCalls) && usage.uncostedCalls > 0) notes.push(`${usage.uncostedCalls} дуудлагын зардлыг тооцох мэдээлэл дутуу.`);
+      if (usage.costUsdEstimate === null && typeof usage.knownCostUsdEstimate === 'number' && usage.knownCostUsdEstimate > 0) notes.push(`Тооцоолох боломжтой хэсэг: ${usd(usage.knownCostUsdEstimate)}. Энэ нь нийт зардал биш.`);
+      usageStatus.textContent = notes.join(' '); usageStatus.classList.remove('error');
+      const usageDate = value => {
+        const date = new Date(value);
+        return value && !Number.isNaN(date.getTime()) ? new Intl.DateTimeFormat('mn-MN', { timeZone: 'Asia/Ulaanbaatar', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }).format(date) : '';
+      };
+      const start = usageDate(usage.periodStart), end = usageDate(usage.periodEnd);
+      usageRange.textContent = start && end ? `Бүртгэлийн хугацаа: ${start} — ${end} · Улаанбаатарын цагаар` : 'Бүртгэлийн хугацааны хил тодорхойгүй.';
+    }
+    async function refreshUsage() {
+      if (!current() || !model || !pageId) return;
+      const epoch = generation, requestId = ++usageRequest, capturedPage = pageId, period = usagePeriod.value;
+      usageLoading = true; usageStatus.classList.remove('error'); usageStatus.textContent = 'AI хэрэглээний бүртгэлийг уншиж байна…';
+      for (const value of Object.values(usageValues)) value.textContent = '—';
+      usageRange.textContent = ''; updateControls();
+      try {
+        const result = await service.usage(capturedPage, { period });
+        if (!current() || epoch !== generation || capturedPage !== pageId || requestId !== usageRequest || period !== usagePeriod.value) return;
+        renderUsage(result);
+      } catch (issue) {
+        if (current() && epoch === generation && requestId === usageRequest) {
+          usageStatus.classList.add('error'); usageStatus.textContent = (issue.message || 'AI хэрэглээний бүртгэлийг уншиж чадсангүй.') + ' Туршилтын чат болон мэдээлэл хадгалах хэсгийг ашиглаж болно.';
+        }
+      } finally { if (current() && epoch === generation && requestId === usageRequest) { usageLoading = false; updateControls(); } }
     }
     function renderSourceOptions() {
       const previous = previewSource.value;
@@ -291,12 +353,12 @@
     async function loadPage() {
       if (!current() || !pageId || writing) return;
       const epoch = ++generation, capturedPage = pageId;
-      loading = true; clearMessages(); clearPreview(); updateControls();
+      loading = true; clearMessages(); clearPreview(); clearUsage(); updateControls();
       status.textContent = 'Хадгалсан заавар, мэдээллийг ачаалж байна…';
       try {
         const next = await service.load(capturedPage);
         if (!current() || epoch !== generation || capturedPage !== pageId) return;
-        adopt(next);
+        adopt(next); void refreshUsage();
       } catch (issue) {
         if (current() && epoch === generation) { message(error, issue.message || 'Мэдээлэл ачаалсангүй.'); status.textContent = 'Agent-ийн мэдээллийг ачаалж чадсангүй. «Дахин ачаалах» товчоор дахин оролдоно уу.'; }
       } finally { if (current() && epoch === generation) { loading = false; updateControls(); renderSources(); } }
@@ -338,7 +400,7 @@
       if (!discardDirty('Хадгалаагүй өөрчлөлтөө орхиод өөр Page сонгох уу?')) { pageSelect.value = pageId; return; }
       pageId = pageSelect.value; generation++; catalogRequest++; catalogLoading = false; catalogRows = []; catalogResults.replaceChildren(); catalogQuery.value = '';
       catalogStatus.textContent = 'ERP-ийн барааг хайж сонгосон Page-тай холбоно. Үнэ, үлдэгдэл ERP-ээс уншигдана.';
-      model = null; settingsDirty = false; settingsVersion = null; resetSource(); settingsForm.reset(); clearPreview(); clearMessages();
+      model = null; settingsDirty = false; settingsVersion = null; resetSource(); settingsForm.reset(); clearPreview(); clearMessages(); clearUsage();
       updateScope(); renderSources(); renderSourceOptions(); updateControls();
       if (pageId) loadPage(); else status.textContent = 'Page сонгоод хадгалсан мэдээлэл, заавраа удирдана.';
     });
@@ -348,6 +410,8 @@
       if (!pagesLoaded || !pageId) { pagesLoaded = false; ensurePages(); } else loadPage();
     });
     sourceFilter.addEventListener('change', renderSources);
+    usagePeriod.addEventListener('change', refreshUsage);
+    usageRefresh.addEventListener('click', refreshUsage);
     catalogForm.addEventListener('submit', async event => {
       event.preventDefault();
       if (!current() || !model || !pageId || loading || writing || catalogLoading) return;
@@ -405,12 +469,18 @@
       event.preventDefault();
       if (hasDirty()) { message(error, 'Туршихын өмнө заавар, мэдээллийн өөрчлөлтөө хадгална уу.'); return; }
       perform(async (capturedPage, guard) => {
-        const result = await service.preview(capturedPage, { channel: previewChannel.value, message: previewMessage.value.trim(), ...(previewSource.value ? { sourceId: previewSource.value } : {}) });
+        let result;
+        try { result = await service.preview(capturedPage, { channel: previewChannel.value, message: previewMessage.value.trim(), ...(previewSource.value ? { sourceId: previewSource.value } : {}) }); }
+        finally { if (guard()) void refreshUsage(); }
         if (!guard()) return;
         if (typeof result?.text !== 'string') throw new Error('AI хариуны бүтэц буруу байна.');
         previewText.textContent = result.text; previewProvider.textContent = result.source === 'verified-data-draft' ? 'ERP баримтаар · AI загвар биш' : result.model || (result.source === 'knowledge-fallback' ? 'Ажилтан шалгана' : 'Хариуны санал');
         previewReview.hidden = result.needsReview !== true;
         previewMatched.textContent = Array.isArray(result.matchedSources) && result.matchedSources.length ? 'Ашигласан мэдээлэл: ' + result.matchedSources.map(source => source.title).join(', ') : 'Тохирох мэдээлэл тодорхойгүй.';
+        if (result.usageWarning || (result.model && result.usageRecorded === false)) {
+          previewUsageWarning.textContent = typeof result.usageWarning === 'string' ? result.usageWarning.slice(0, 500) : 'Энэ AI дуудлагын хэрэглээний бүртгэл хадгалагдаагүй. Дүн дутуу байж болно.';
+          previewUsageWarning.hidden = false;
+        } else { previewUsageWarning.hidden = true; previewUsageWarning.textContent = ''; }
         previewResult.hidden = false; message(feedback, 'Туршилтын хариу бэлэн боллоо. Facebook рүү илгээгээгүй.');
       });
     });

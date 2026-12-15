@@ -7,6 +7,14 @@ const PAGE='11000000-0000-4000-8000-000000000003', SOURCE='11000000-0000-4000-80
 const SETTINGS='11000000-0000-4000-8000-000000000005', OTHER='22000000-0000-4000-8000-000000000001';
 const PRODUCT='11000000-0000-4000-8000-000000000006';
 const JWT='synthetic.private.jwt', KEY='synthetic-openai-key-not-real', META='synthetic-meta-page-token';
+const GATEWAY='https://synthetic-agent.onrender.com/internal/ai', GATEWAY_TOKEN='synthetic-shared-gateway-token-abcdefghijklmnopqrstuvwxyz';
+const TOKEN_USAGE={inputTokens:100,outputTokens:10,cachedInputTokens:20,totalTokens:110,costUsdEstimate:0.000131,pricing:{inputUsdPerMillion:1,outputUsdPerMillion:5,cachedInputUsdPerMillion:0.05}};
+const gatewayReply=()=>Response.json({ok:true,text:'Синтетик аяга 12000₮.',needsReview:false,source:'openai-responses',model:'synthetic-render-model',usage:TOKEN_USAGE});
+function gatewayFetch(url,init) {
+  assert.equal(init.headers.Authorization,`Bearer ${GATEWAY_TOKEN}`);assert.equal(init.headers['x-organization-id'],ORG);assert.equal(init.redirect,'error');
+  if(String(url)===GATEWAY+'/status'){assert.equal(init.method,'GET');return Response.json({ok:true,configured:true,autoReply:false,model:'synthetic-render-model',pricing:TOKEN_USAGE.pricing});}
+  assert.equal(String(url),GATEWAY+'/draft');assert.equal(init.method,'POST');return gatewayReply();
+}
 const settings={schema:'momo.agent.v1',revision:1,kind:'settings',name:'Синтетик туслах',instructions:'Зөвхөн баталгаатай мэдээлэл хэл.',enabled:true,messengerEnabled:true,commentsEnabled:true};
 const source={schema:'momo.agent.v1',revision:1,kind:'product',title:'Синтетик аяга',text:'Үнэ 12000₮. Цагаан өнгөтэй.',url:'',enabled:true};
 const managed=(id,marker,content)=>({id,organization_id:ORG,page_id:PAGE,title:content.title||content.name,answer:JSON.stringify(content),is_active:true,updated_at:'2026-12-14T05:00:00Z',source_reply_id:marker});
@@ -27,13 +35,14 @@ function fixture(options={}) {
       rpc:async(name,args)=>{rpc.push({name,args});if(options.rpcError)return {error:{message:KEY+META}};
         if(name==='has_permission') {assert.ok(['ai_assistant.use','ai_suggestions.create','products.read','inventory.read'].includes(args.required_permission));return {data:!state.revoked&&!(options.readOnly&&args.required_permission==='ai_suggestions.create')&&(args.required_permission!=='products.read'||state.productsRead)&&(args.required_permission!=='inventory.read'||state.inventoryRead)};}
         if(name==='core_product_stock')return {data:state.products.filter(row=>args.product_ids.includes(row.id)&&row.is_active).map(row=>({product_id:row.id,quantity:state.stock}))};
-        assert.equal(name,'can_access_social_page');assert.equal(args.target_page,PAGE);assert.ok(['read','reply'].includes(args.required_action));
-        return {data:options.noPageAccess!==true&&!state.revoked};},
+        assert.equal(name,'can_access_social_page');assert.ok(['read','reply'].includes(args.required_action));
+        return {data:args.target_page===PAGE&&options.noPageAccess!==true&&!state.revoked};},
       from:table=>{
-        const query={table,filters:[]};queries.push(query);let operation='select',payload;
+        const query={table,filters:[],bounds:[]};queries.push(query);let operation='select',payload;
         query.select=columns=>{query.columns=columns;return query;};query.eq=(name,value)=>{query.filters.push([name,value]);return query;};
         query.in=(name,value)=>{query.filters.push([name,value]);return query;};query.limit=value=>{query.limitValue=value;return query;};
         query.order=()=>query;query.or=value=>{query.search=value;return query;};
+        query.gte=(name,value)=>{query.bounds.push([name,'gte',value]);return query;};query.lt=(name,value)=>{query.bounds.push([name,'lt',value]);return query;};
         query.insert=value=>{operation='insert';payload=structuredClone(value);return query;};query.update=value=>{operation='update';payload=structuredClone(value);return query;};
         const resolve=async()=>{
           if(table==='profiles') {profiles++;return {data:{organization_id:options.changedTenant&&profiles>1?OTHER:ORG,status:options.inactive||state.revoked?'disabled':'active'},error:options.sessionRevoked?{code:'42501',message:'private-session-not-live'}:null};}
@@ -41,8 +50,9 @@ function fixture(options={}) {
           if(table==='products')return {data:structuredClone(state.products.filter(row=>query.filters.every(([name,value])=>Array.isArray(value)?value.includes(row[name]):row[name]===value)))};
           if(table==='social_knowledge_entries') {
             if(options.knowledgeDenied)return {error:{code:'42501',message:JWT}};
-            const selected=state.rows.filter(row=>query.filters.every(([name,value])=>Array.isArray(value)?value.includes(row[name]):row[name]===value));
+            const selected=state.rows.filter(row=>query.filters.every(([name,value])=>Array.isArray(value)?value.includes(row[name]):row[name]===value)&&query.bounds.every(([name,operator,value])=>operator==='gte'?row[name]>=value:row[name]<value)).slice(0,query.limitValue||Infinity);
             if(operation==='insert') {
+              if(payload.source_reply_id==='momo-agent:usage:v1'&&options.usageWriteDenied)return {error:{code:'42501',message:'synthetic ledger unavailable'}};
               if(state.rows.some(row=>row.id===payload.id))return {error:{code:'23505'}};
               state.rows.push(payload);state.writes.push(operation);return {data:{id:payload.id}};
             }
@@ -64,27 +74,27 @@ function fixture(options={}) {
     if(String(url).startsWith('https://graph.facebook.com/'))return Response.json({id:'12345_9001',from:{id:'12345'},message:'Синтетик пост\nҮнэ 12000₮.'});
     assert.equal(String(url),'https://api.openai.com/v1/responses');return complete('Синтетик аяга 12000₮.');
   };
-  const handler=createAgentManagementHandler({createClient,env,fetchImpl,timeoutMs:options.timeoutMs??1000,providerTimeoutMs:options.providerTimeoutMs??500});
+  const handler=createAgentManagementHandler({createClient,env,fetchImpl,timeoutMs:options.timeoutMs??1000,providerTimeoutMs:options.providerTimeoutMs??500,now:()=>new Date('2026-12-15T04:00:00Z')});
   const submit=(body={action:'status',pageId:PAGE},override={})=>handler(new Request('http://localhost/functions/v1/agent-management',{
     method:override.method||'POST',headers:{Origin:override.origin||'http://localhost:4173',Authorization:override.authorization??`Bearer ${JWT}`,'Content-Type':override.contentType||'application/json'},
     ...((override.method||'POST')==='POST'?{body:override.raw??JSON.stringify(body)}:{}),
   }));
   const read=async response=>{const body=await response.json();assert.equal(body.requestId,response.headers.get('x-request-id'));
-    for(const secret of [KEY,META,JWT,env.SUPABASE_SERVICE_ROLE_KEY])assert.ok(!JSON.stringify(body).includes(secret),'No secret may enter an HTTP response.');
+    for(const secret of [KEY,META,JWT,env.SUPABASE_SERVICE_ROLE_KEY,env.AGENT_AI_GATEWAY_TOKEN].filter(Boolean))assert.ok(!JSON.stringify(body).includes(secret),'No secret may enter an HTTP response.');
     return {status:response.status,body};};
   return {state,calls,clients,queries,rpc,env,submit,read};
 }
 
 test('Agent status uses caller JWT and live RLS gates without provider requests or privileged clients',async()=>{
   const f=fixture();const r=await f.read(await f.submit());assert.equal(r.status,200);
-  assert.deepEqual(r.body.capabilities,{aiConfigured:true,facebookConfigured:true,model:'synthetic-test-model',suggestionOnly:true});
+  assert.deepEqual(r.body.capabilities,{aiConfigured:true,facebookConfigured:true,model:'synthetic-test-model',suggestionOnly:true,gatewayConfigured:false,aiBackend:'direct'});
   assert.equal(f.clients.length,1);assert.equal(f.calls.length,0);
   assert.ok(f.queries.some(q=>q.table==='profiles'));assert.ok(f.rpc.some(q=>q.name==='can_access_social_page'&&q.args.required_action==='read'));
 });
 
 test('unconfigured AI/model and a token bound to another Page are reported honestly',async()=>{
   const f=fixture({env:{OPENAI_API_KEY:'',AGENT_AI_MODEL:'',AGENT_META_PAGE_ID:'67890'}});const r=await f.read(await f.submit());
-  assert.equal(r.status,200);assert.deepEqual(r.body.capabilities,{aiConfigured:false,facebookConfigured:false,model:null,suggestionOnly:true});assert.equal(f.calls.length,0);
+  assert.equal(r.status,200);assert.deepEqual(r.body.capabilities,{aiConfigured:false,facebookConfigured:false,model:null,suggestionOnly:true,gatewayConfigured:false,aiBackend:'none'});assert.equal(f.calls.length,0);
   const draft=await f.read(await f.submit({action:'preview',pageId:PAGE,channel:'messenger',message:'Аяга хэд вэ?',sourceId:SOURCE}));
   assert.equal(draft.status,200);assert.equal(draft.body.source,'verified-data-draft');assert.equal(draft.body.model,null);
   assert.equal(f.calls.length,0);
@@ -122,7 +132,7 @@ test('preview uses saved scoped knowledge, system/admin instruction separation a
   assert.ok(!JSON.stringify(body.input.slice(0,2)).includes(source.text));const input=JSON.parse(body.input[2].content);
   assert.equal(input.knowledge[0].text,source.text);for(const value of ['99112233','жишээ байр','mail@example.invalid',ACTOR,JWT])assert.ok(!JSON.stringify(input).includes(value));
   assert.ok(f.rpc.filter(call=>call.name==='has_permission'&&call.args.required_permission==='ai_suggestions.create').length>=3);
-  assert.ok(f.queries.filter(q=>q.table==='social_knowledge_entries').every(q=>q.filters.some(([name,value])=>name==='organization_id'&&value===ORG)&&q.filters.some(([name,value])=>name==='page_id'&&value===PAGE)));
+  assert.ok(f.queries.filter(q=>q.table==='social_knowledge_entries'&&q.columns!=='id').every(q=>q.filters.some(([name,value])=>name==='organization_id'&&value===ORG)&&q.filters.some(([name,value])=>name==='page_id'&&value===PAGE)));
 });
 
 test('generic price questions ask for a product without choosing unrelated knowledge or spending an API request',async()=>{
@@ -251,4 +261,45 @@ test('delivery conditions persist independently and a linked source can be disab
   assert.equal((await call('saveSource',{source:{id:linked.id,expectedVersion:linked.version,kind:'product',title:linked.title,text:linked.text,url:'',enabled:false,erpProductId:PRODUCT}})).status,200);
   loaded=(await call('load')).body;assert.equal(loaded.sources[0].enabled,false);assert.equal(loaded.sources[0].erpProductId,PRODUCT);
   assert.equal((await call('preview',{channel:'messenger',message:'Үнэ?',sourceId:linked.id})).status,404);assert.equal(f.calls.length,0);
+});
+
+test('Render gateway mode never calls OpenAI directly and records only actual scoped usage metadata',async()=>{
+  const f=fixture({env:{AGENT_AI_GATEWAY_URL:GATEWAY,AGENT_AI_GATEWAY_TOKEN:GATEWAY_TOKEN},fetch:gatewayFetch});
+  const status=await f.read(await f.submit());assert.equal(status.body.capabilities.aiBackend,'render');assert.equal(status.body.capabilities.gatewayConfigured,true);assert.equal(status.body.capabilities.aiConfigured,true);
+  const reply=await f.read(await f.submit({action:'preview',pageId:PAGE,channel:'messenger',message:'customer-marker аяга хэд вэ? Утас99112233',sourceId:SOURCE}));
+  assert.equal(reply.status,200);assert.equal(reply.body.model,'synthetic-render-model');assert.equal(reply.body.usageRecorded,true);assert.deepEqual(reply.body.usage,TOKEN_USAGE);
+  assert.equal(f.calls.length,2);assert.equal(f.calls.filter(call=>call.url===GATEWAY+'/status').length,1,'Readiness is cached across status and preview.');assert.ok(f.calls.every(call=>call.url.startsWith(GATEWAY+'/')));
+  const sent=JSON.parse(f.calls.find(call=>call.url.endsWith('/draft')).init.body);assert.equal(sent.organizationId,ORG);assert.equal(sent.pageId,PAGE);assert.equal(sent.requestId,reply.body.requestId);
+  for(const secret of [KEY,META,JWT,GATEWAY_TOKEN,'99112233'])assert.ok(!JSON.stringify(sent).includes(secret));
+  assert.equal(sent.sources[0].text,source.text);
+  const ledger=f.state.rows.filter(row=>row.source_reply_id==='momo-agent:usage:v1');assert.equal(ledger.length,1);assert.equal(ledger[0].id,reply.body.requestId);assert.equal(ledger[0].approved_by,ACTOR);
+  const metadata=JSON.parse(ledger[0].answer);assert.equal(metadata.schema,'momo.agent.usage.v1');assert.equal(metadata.backend,'render');assert.equal(metadata.pageId,PAGE);
+  for(const privateText of [source.text,settings.instructions,'customer-marker','Синтетик аяга 12000₮.'])assert.ok(!ledger[0].answer.includes(privateText));
+  const usage=await f.read(await f.submit({action:'usage',pageId:PAGE,period:'day'}));assert.equal(usage.body.usage.calls,1);assert.equal(usage.body.usage.costUsdEstimate,0.000131);assert.equal(usage.body.usage.totalTokens,110);assert.equal(usage.body.usage.periodStart,'2026-12-14T16:00:00.000Z');
+});
+
+test('usage is read-scoped by Page and period and distinguishes unknown or bounded totals from zero billing',async()=>{
+  const f=fixture({empty:true,readOnly:true});
+  const make=(id,usage,overrides={})=>{const stamp='2026-12-15T03:00:00.000Z';return {id,organization_id:ORG,page_id:PAGE,source_reply_id:'momo-agent:usage:v1',created_at:stamp,answer:JSON.stringify({schema:'momo.agent.usage.v1',requestId:id,organizationId:ORG,pageId:PAGE,backend:'render',model:'synthetic-render-model',channel:'messenger',recordedAt:stamp,usage}),...overrides};};
+  f.state.rows.push(make(crypto.randomUUID(),TOKEN_USAGE),make(crypto.randomUUID(),{}),make(crypto.randomUUID(),TOKEN_USAGE,{organization_id:OTHER}),make(crypto.randomUUID(),TOKEN_USAGE,{page_id:OTHER}),make(crypto.randomUUID(),TOKEN_USAGE,{created_at:'2026-11-30T15:59:59.000Z'}));
+  let response=await f.read(await f.submit({action:'usage',pageId:PAGE,period:'month'}));const usage=response.body.usage;
+  assert.equal(response.status,200);assert.equal(usage.periodStart,'2026-11-30T16:00:00.000Z');assert.equal(usage.calls,2);assert.equal(usage.uncostedCalls,1);assert.equal(usage.unknownTokenCalls,1);assert.equal(usage.costUsdEstimate,null);assert.equal(usage.knownCostUsdEstimate,0.000131);assert.equal(usage.inputTokens,null);assert.equal(usage.scope,'recorded-ai-calls');assert.equal(f.calls.length,0);
+  assert.equal((await f.submit({action:'usage',pageId:OTHER,period:'day'})).status,403);
+  f.state.rows=Array.from({length:1001},()=>make(crypto.randomUUID(),TOKEN_USAGE));
+  response=await f.read(await f.submit({action:'usage',pageId:PAGE,period:'day'}));assert.equal(response.body.usage.calls,1000);assert.equal(response.body.usage.partial,true);assert.equal(response.body.usage.costUsdEstimate,null);
+});
+
+test('a ledger failure preserves the valid Render draft and explicitly warns that usage is not recorded',async()=>{
+  const f=fixture({usageWriteDenied:true,env:{AGENT_AI_GATEWAY_URL:GATEWAY,AGENT_AI_GATEWAY_TOKEN:GATEWAY_TOKEN},fetch:gatewayFetch});
+  const reply=await f.read(await f.submit({action:'preview',pageId:PAGE,channel:'messenger',message:'Аяга хэд вэ?',sourceId:SOURCE}));
+  assert.equal(reply.status,200);assert.equal(reply.body.source,'openai-responses');assert.equal(reply.body.usageRecorded,false);assert.match(reply.body.usageWarning,/хадгалж чадсангүй/u);assert.equal(reply.body.usage.costUsdEstimate,0.000131);assert.equal(f.state.rows.filter(row=>row.source_reply_id==='momo-agent:usage:v1').length,0);
+});
+
+test('missing or invalid Render configuration keeps factual drafts working without using a Supabase AI key',async()=>{
+  const f=fixture({env:{AGENT_AI_GATEWAY_URL:GATEWAY,AGENT_AI_GATEWAY_TOKEN:GATEWAY_TOKEN},fetch:async()=>Response.json({ok:true,configured:false,autoReply:false,model:null})});
+  const reply=await f.read(await f.submit({action:'preview',pageId:PAGE,channel:'messenger',message:'Аяга хэд вэ?',sourceId:SOURCE}));
+  assert.equal(reply.status,200);assert.equal(reply.body.source,'verified-data-draft');assert.equal(f.calls.length,1);assert.equal(f.calls[0].url,GATEWAY+'/status');assert.equal(f.state.rows.filter(row=>row.source_reply_id==='momo-agent:usage:v1').length,0);
+  const g=fixture({env:{AGENT_AI_GATEWAY_URL:'https://user:secret@synthetic-agent.onrender.com/internal/ai',AGENT_AI_GATEWAY_TOKEN:GATEWAY_TOKEN}});
+  const unavailable=await g.read(await g.submit({action:'preview',pageId:PAGE,channel:'messenger',message:'Аяга хэд вэ?',sourceId:SOURCE}));assert.equal(unavailable.body.source,'verified-data-draft');assert.equal(g.calls.length,0);
+  const viewer=fixture({readOnly:true,env:{AGENT_AI_GATEWAY_URL:GATEWAY,AGENT_AI_GATEWAY_TOKEN:GATEWAY_TOKEN},fetch:gatewayFetch});assert.equal((await viewer.submit({action:'preview',pageId:PAGE,channel:'messenger',message:'Аяга хэд вэ?',sourceId:SOURCE})).status,403);assert.equal(viewer.calls.length,0);
 });
