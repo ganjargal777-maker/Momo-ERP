@@ -38,6 +38,14 @@ export function checkReleasedNavigation(source, mode = 'ai-social') {
   expect(denied.initial() === null && [...released,...suspended,'ai-inbox','ai-assistant','ai-agent'].every(view => !denied.allowed(view)), 'navigation_grants_missing_permission');
   return {releasedViews:released.length,suspendedViews:suspended.length,employeeUnheldRoutesDenied:true,inboxRemainsDefault:true};
 }
+export function reviewedPublicFiles(source) {
+  const declaration = /PUBLIC_FILES\s*=\s*Object\.freeze\(\[([\s\S]*?)\]\)/u.exec(source);
+  expect(declaration, 'reviewed_public_allowlist_missing');
+  const publicFiles = [...declaration[1].matchAll(/'([^']+)'/gu)].map(match => match[1]);
+  expect(publicFiles.length >= 20 && publicFiles.length <= 100 && new Set(publicFiles).size === publicFiles.length && publicFiles.every(file => /^[a-z][a-z0-9.-]{0,100}\.(?:html|css|js|svg)$/u.test(file) && !file.includes('..')), 'reviewed_public_allowlist_unsafe');
+  expect(['index.html','about.html','navigation-policy.js','runtime-config.js','report-export.js','report-statistics.js'].every(file => publicFiles.includes(file)), 'reviewed_public_allowlist_incomplete');
+  return publicFiles;
+}
 function parseRuntime(source) {
   const match = /^window\.__NEXERP_CONFIG__\s*=\s*(\{[\s\S]*\});?\s*$/u.exec(source.trim());
   expect(match, 'runtime_not_public_json');
@@ -84,11 +92,7 @@ export async function runProductionUiChecks({ execute = false, expectedCommit,
     const mergeTree = git('rev-parse', APPROVED_MERGE + '^{tree}').toString('utf8').trim();
     expect(git('rev-parse', '--verify', APPROVED_MERGE + '^{commit}').toString('utf8').trim() === expectedCommit, 'reviewed_source_commit_unavailable');
     check('explicit_reviewed_source_available', { commit: expectedCommit, tree: mergeTree });
-    const declaration = /PUBLIC_FILES\s*=\s*Object\.freeze\(\[([\s\S]*?)\]\)/u.exec(git('show', APPROVED_MERGE + ':scripts/build-deployment.mjs').toString('utf8'));
-    expect(declaration, 'reviewed_public_allowlist_missing');
-    publicFiles = [...declaration[1].matchAll(/'([^']+)'/gu)].map(match => match[1]);
-    expect(publicFiles.length >= 20 && publicFiles.length <= 100 && new Set(publicFiles).size === publicFiles.length && publicFiles.every(file => /^[a-z][a-z0-9-]*\.(?:html|css|js|svg)$/u.test(file)), 'reviewed_public_allowlist_unsafe');
-    expect(['index.html','about.html','navigation-policy.js','runtime-config.js','report-export.js','report-statistics.js'].every(file => publicFiles.includes(file)), 'reviewed_public_allowlist_incomplete');
+    publicFiles = reviewedPublicFiles(git('show', APPROVED_MERGE + ':scripts/build-deployment.mjs').toString('utf8'));
     const assets = git('ls-tree', '-r', '--name-only', APPROVED_MERGE, '--', 'dist/assets').toString('utf8').trim().split(/\r?\n/u).filter(Boolean);
     expect(JSON.stringify(assets) === JSON.stringify(['dist/assets/momo-shop-logo.png']), 'unexpected_public_assets');
     const bodies = new Map();
