@@ -2,6 +2,11 @@ import test from 'node:test';import assert from 'node:assert/strict';import {rea
 const window={};runInNewContext(readFileSync(new URL('../dist/navigation-policy.js',import.meta.url),'utf8'),{window});
 const create=window.MomoNavigationPolicy.create;
 
+test('Marketing is denied without server proof and never grants the linked business permissions',()=>{
+ for(const marketingAccess of[undefined,true,()=>false,()=> 'true'])assert.equal(create({employee:true,can:()=>true,marketingAccess}).allowed('marketing'),false);
+ let proof=false;const p=create({employee:true,can:()=>false,marketingAccess:()=>proof});assert.equal(p.allowed('marketing'),false);proof=true;assert.equal(p.allowed('marketing'),true);for(const view of['finance','ai-agent','ai-inbox','boost','reports'])assert.equal(p.allowed(view),false);assert.equal(create({employee:false,marketingAccess:()=>true}).allowed('marketing'),false);
+});
+
 test('verified scoped Settings access exposes administration without business or global grants',()=>{
   for(const mode of ['full','ai-social']){
     const head=create({mode,can:()=>false,settingsAccess:true});
@@ -77,11 +82,24 @@ test('operational release initializes the existing Supabase service in ai-social
 });
 
 test('each operational menu requires its own grant and is reachable without Inbox permission',()=>{
-  for(const [view,permission] of [['products','products.read'],['warehouse','inventory.read'],['orders','orders.read'],['delivery','deliveries.read'],['finance','finance.view']]){
+  for(const [view,permission] of [['dashboard','dashboard.view'],['leads','leads.read'],['products','products.read'],['warehouse','inventory.read'],['orders','orders.read'],['delivery','deliveries.read'],['finance','finance.view']]){
     const policy=create({mode:'ai-social',can:code=>code===permission});
     assert.equal(policy.initial(view),view);assert.equal(policy.initial(),view);
-    for(const target of ['products','warehouse','orders','delivery','finance'])assert.equal(policy.allowed(target),target===view);
+    for(const target of ['dashboard','leads','products','warehouse','orders','delivery','finance'])assert.equal(policy.allowed(target),target===view);
   }
 });
 
 test('explicit Settings menu access does not imply a business module',()=>{const menu=create({mode:'ai-social',can:code=>code==='settings.read'});assert.equal(menu.allowed('settings'),true);for(const name of ['orders','finance','ai-inbox','reports'])assert.equal(menu.allowed(name),false);});
+
+
+test('Dashboard and number list need their own read grant; write and administration grants do not expose them',()=>{
+  for(const code of ['calls.create','leads.create','leads.update','orders.create','reports.view','finance.view','settings.read']){
+    const policy=create({mode:'ai-social',can:permission=>permission===code});
+    assert.equal(policy.allowed('dashboard'),false);assert.equal(policy.allowed('leads'),false);
+  }
+  const dashboard=create({mode:'ai-social',can:code=>code==='dashboard.view'});
+  assert.equal(dashboard.initial('dashboard'),'dashboard');assert.equal(dashboard.initial(),'dashboard');assert.equal(dashboard.allowed('leads'),false);
+  const leads=create({mode:'ai-social',can:code=>code==='leads.read'});
+  assert.equal(leads.initial('leads'),'leads');assert.equal(leads.initial(),'leads');assert.equal(leads.allowed('dashboard'),false);assert.equal(leads.allowed('orders'),false);
+  const all=create({mode:'ai-social',can:()=>true});assert.equal(all.initial(),'ai-inbox');assert.equal(all.comingSoon('customers'),true);
+});

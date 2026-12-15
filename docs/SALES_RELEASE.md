@@ -1,7 +1,13 @@
 # MOMO ERP sales release — 2026-12-15
 
-Implemented in the isolated release branch; production activation is blocked by the
-current backup authentication failure. Draft PR #5 and its branch are preserved.
+Implemented in the isolated release branch; production activation awaits the
+current complete archive restore/rollback gate. Draft PR #5 and its branch are preserved.
+Current main `43cc665` is reconciled. The fresh backup succeeded at 07:32:41 UTC;
+the earlier `28P01` failures below are historical evidence. Exact new SQL, installed
+dependency mappings and rollback order: [SALES_DEPLOYMENT_ORDER.md](SALES_DEPLOYMENT_ORDER.md).
+The user-requested Marketing hub adds server-verified department visibility and
+only three existing read permissions plus read-only Marketing report assignments;
+Page/team access, finance and publication/send/budget rights remain unchanged.
 Final consolidated Mongolian report: [SALES_RELEASE_REPORT.mn.md](SALES_RELEASE_REPORT.mn.md).
 
 | Function | Main files | Behavior |
@@ -60,10 +66,10 @@ database. Other branches are unaffected by this branch rule. The setting follows
 Local build verification uses a synthetic loopback runtime; that ignored build is
 not a production artifact and must be rebuilt with verified public configuration.
 
-The next release step requires a working owner-approved backup connection. Both a
-fresh temporary read-only credential and the existing protected owner credential
-failed at `source_snapshot` with `28P01`; neither produced an archive. The historical
-Dec14 archive predates the current finance schema and is not a current restore gate.
+The earlier temporary read-only and protected-owner attempts failed at
+`source_snapshot` with `28P01`; neither produced an archive. A fresh direct IPv6
+read-only capture has now succeeded; see `sales-production-backup-20261215.json`.
+The historical Dec14 archive still cannot satisfy the current finance restore gate.
 Keep credentials in the existing owner-protected connection file or server secret
 store; never paste them into chat, Git or browser runtime config.
 

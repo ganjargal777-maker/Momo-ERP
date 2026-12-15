@@ -19,6 +19,7 @@ function fixture({ permissions = [], rows = {}, errors = {}, rpcError, productSt
     constructor(table) { this.table = table; this.filters = []; queries.push(this); }
     select(columns, options) { this.columns = columns; this.options = options; return this; }
     eq(key, value) { this.filters.push([key, value]); return this; }
+    in(key, values) { this.filters.push([key, 'in', plain(values)]); return this; }
     order(key, options) { this.sort = key; (this.ordering ??= []).push([key, options.ascending]); return this; }
     or(expression, options) { (this.expressions ??= []).push([expression, options]); this.expression = expression; return this; }
     is(key, value) { this.filters.push([key, 'is', value]); return this; }
@@ -31,9 +32,10 @@ function fixture({ permissions = [], rows = {}, errors = {}, rpcError, productSt
     if (name === 'core_product_stock' && !rpcError) return { data: productStock };
     return rpcError ? { error: rpcError } : { data: name === 'core_dashboard_summary' ? summary : name === 'core_order_options' ? orderOptions : { id: PRODUCT, saved: true } };
   } };
-  const window = {};
+  const window = { MomoOrderRequestRecovery: class { async run(payload, send) { return { result: await send(payload) }; } } };
   runInNewContext(source, { window, console });
-  const auth = { client, profile: { organizationId: ORG }, can: code => permissions.includes(code) };
+  const auth = { client, profile: { id: REQUEST, organizationId: ORG }, can: code => permissions.includes(code) };
+  window.nexerpAuth = auth;
   return { service: new window.MomoCoreService(auth), window, auth, queries, calls };
 }
 
@@ -168,6 +170,40 @@ test('order pages deny missing grants and invalid filters before reading and sur
   assert.doesNotMatch(allowed.queries[0].columns, /order_product_match/u);
   const failed = fixture({ permissions: ['orders.read'], errors: { orders: { code: '42501', message: 'PRIVATE SQL' } } });
   await assert.rejects(failed.service.loadOrderPage(), error => error.code === '42501' && !error.message.includes('PRIVATE'));
+});
+
+test('lead pages search before stable pagination with exact tenant counts and optional Page/status filters', async () => {
+  const rows = { leads: [{ id: ORDER, phone_normalized: '99112233', status: 'follow_up', updated_at: TIME }] };
+  const { service, queries } = fixture({ rows, permissions: ['leads.read', 'products.read'] });
+  const result = await service.loadLeadPage({ page: 23, pageSize: 25, search: 'a%_*,"\\)', status: 'follow_up', facebookPageId: PRODUCT });
+  const [query] = queries, literal = '"(?q)a%_*,\\"\\\\)"';
+  assert.deepEqual(query.filters, [['organization_id', ORG], ['is_demo', false], ['status', 'follow_up'], ['facebook_page_id', PRODUCT]]);
+  assert.deepEqual(query.ordering, [['created_at', false], ['id', false]]);
+  assert.deepEqual(query.rangeValues, [550, 574]);
+  assert.equal(query.options.count, 'exact');
+  assert.match(query.columns, /product:products\(id,name,sku,sale_price,discount_price,is_active\)/u);
+  assert.match(query.columns, /lead_product_match:products\(\)/u);
+  assert.deepEqual(query.expressions.map(([expression, options]) => [expression, options && plain(options)]), [
+    ['name.imatch.' + literal + ',sku.imatch.' + literal, { referencedTable: 'lead_product_match' }],
+    [['customer_name', 'phone_normalized', 'comment'].map(key => key + '.imatch.' + literal).concat('lead_product_match.not.is.null').join(','), undefined],
+  ]);
+  assert.deepEqual(plain(result), { rows: rows.leads, total: 1 });
+});
+
+test('lead page access, untrusted filters, errors and loaded-order duplicate scope stay explicit', async () => {
+  const denied = fixture();
+  await assert.rejects(denied.service.loadLeadPage(), { code: '42501' });
+  assert.equal(denied.queries.length, 0);
+  const restricted = fixture({ permissions: ['leads.read'] });
+  for (const input of [{ page: 0 }, { pageSize: 101 }, { page: Number.MAX_SAFE_INTEGER }, { status: 'Шинэ' }, { facebookPageId: 'forged' }, { search: 'x'.repeat(301) }, { phoneNumbers: ['not-phone'] }]) await assert.rejects(restricted.service.loadLeadPage(input));
+  assert.equal(restricted.queries.length, 0);
+  assert.deepEqual(plain(await restricted.service.loadLeadPage({ phoneNumbers: [] })), { rows: [], total: 0 });
+  assert.equal(restricted.queries.length, 0);
+  await restricted.service.loadLeadPage({ search: '99112233', phoneNumbers: ['99112233', '99112233'] });
+  assert.doesNotMatch(restricted.queries[0].columns, /products/u);
+  assert.deepEqual(restricted.queries[0].filters.at(-1), ['phone_normalized', 'in', ['99112233']]);
+  const failed = fixture({ permissions: ['leads.read'], errors: { leads: { code: '42501', message: 'PRIVATE SQL' } } });
+  await assert.rejects(failed.service.loadLeadPage(), error => error.code === '42501' && !error.message.includes('PRIVATE'));
 });
 
 test('all snapshot query sort fields exist in the actual SQL table schema', async () => {
