@@ -12,10 +12,10 @@ const jwt = 'synthetic.private.jwt';
 const deferred = () => { let resolve; const promise = new Promise(done => { resolve = done; }); return { promise, resolve }; };
 
 function fixture(options = {}) {
-  const invites = [], provisions = [], deleted = [], logs = [], clients = [];
+  const invites = [], provisions = [], deleted = [], logs = [], clients = [], lookups = [];
   function lookup(table, privileged) {
     const query = {
-      select: () => query, eq: () => query, ilike: () => query,
+      select: () => query, eq: () => query, ilike: (column,pattern) => { lookups.push({table,column,pattern,privileged}); return query; },
       single: async () => options.profileThrow ? Promise.reject(new Error(secret)) : ({ data: {
         organization_id: options.organization ?? 'tenant', status: options.inactive ? 'disabled' : 'active' }, error: options.profileError ? { message: secret } : null }),
       maybeSingle: async () => privileged ? { data: options.duplicate ? { id: 'existing' } : null,
@@ -75,7 +75,7 @@ function fixture(options = {}) {
     assert.equal(result.requestId, response.headers.get('x-request-id'));
     return result;
   };
-  return { submit, safe, invites, provisions, deleted, logs, clients };
+  return { submit, safe, invites, provisions, deleted, logs, clients, lookups };
 }
 
 test('malformed bodies and impossible dates stop before invite or provision', async () => {
@@ -243,4 +243,9 @@ test('cross-project or missing sandbox callback is denied before SDK clients or 
  for(const options of [{projectUrl:sandbox,defaultCallback:true},{projectUrl:sandbox,callback:'https://erp.momoshop.mn/?setup=1'},{projectUrl:'https://lxjkkqypiwnnrjmnpick.supabase.co',callback},{projectUrl:'https://unknown.supabase.co',callback},{projectUrl:sandbox+'/',callback}]){
   const f=fixture(options),response=await f.submit();assert.equal(response.status,500);assert.equal((await f.safe(response)).code,'invalid_invitation_callback');assert.deepEqual(f.clients,[]);assert.deepEqual(f.invites,[]);
  }
+});
+
+
+test('invitation duplicate check treats email underscore and percent as literal characters',async()=>{
+ const f=fixture(),email='a_b%tag@example.invalid';const response=await f.submit({...input,email});assert.equal(response.status,200);await f.safe(response);assert.equal(f.invites[0].email,email);assert.equal(f.lookups.find(row=>row.privileged).pattern,'a\\_b\\%tag@example.invalid');
 });

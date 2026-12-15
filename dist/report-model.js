@@ -81,13 +81,15 @@
     const source = Object.hasOwn(definitions,key) ? definitions[key] : definitions.management;
     return data({ metrics: source[1].map(([key,label,unit]) => ({key,label,unit,scope:'',aggregation:aggregation(key,unit)})), ...(key==='purchasing'&&global.MomoProductOrderReport?{product_order:global.MomoProductOrderReport.normalize()}:{}) });
   }
-  function comparison(current, previous, unit) {
-    current = number(current); previous = number(previous);
-    if (current === null || previous === null) return { value: null, label: 'Харьцуулах утга дутуу' };
-    if (unit === '%') return { value: current-previous, unit: 'пункт', label: 'Хувийн зөрүү' };
-    if (previous === 0) return { value: null, label: 'Өмнөх утга 0' };
-    return { value: (current-previous)/Math.abs(previous)*100, unit: '%', label: 'Өөрчлөлт' };
+  const lowerBetter=new Set(['ad_spend','ad_spend_usd','ad_share','expenses','expense','cost','costs','purchase_cost','delivery_cost','shipping_cost','transport_cost','cargo_cost','cost_per_lead','cost_per_order','refunds','refund_amount','refund_rate','cancel_rate','cancelled','canceled','cancellations','cancelled_orders','cancelled_rate','cancellation_rate','returned','returns','return_rate','missed_calls','payables','overdue','stockout','stockout_risk']);
+  const neutralChange=new Set(['stock_quantity','stock_value','stock_days','received','ordered','purchases','planned_expenses','next_budget','exchange_rate']);
+  function comparison(current, previous, unit, metric = {}) {
+    current = number(current); previous = number(previous);const key=typeof metric==='string'?metric:metric?.key??'',direction=lowerBetter.has(key)?'lower':neutralChange.has(key)?'neutral':'higher',base={delta:null,deltaUnit:unit==='%'?'пункт':unit,percent:null,sign:0,direction,impact:'unknown'};
+    if (current === null || previous === null) return { value: null, label: 'Харьцуулах утга дутуу',...base };
+    const delta=current-previous,percent=previous===0?null:delta/Math.abs(previous)*100,sign=Math.sign(delta),impact=sign===0||direction==='neutral'?'neutral':(direction==='lower'?-sign:sign)>0?'positive':'negative';
+    return {value:unit==='%'?delta:percent,unit:unit==='%'?'пункт':'%',label:previous===0&&unit!=='%'?'Өмнөх утга 0':unit==='%'?'Хувийн зөрүү':'Өөрчлөлт',...base,delta,percent,sign,impact};
   }
+  function changeText(change,unit='') {if(!change||change.delta===null||change.delta===undefined)return '—';const signed=(v,u)=>(v>0?'+':'')+format(v,u);return signed(change.delta,change.deltaUnit??(unit==='%'?'пункт':unit))+' · '+(change.percent===null?'— %':signed(change.percent,'%'));}
   function achievement(actual,target) { actual=number(actual); target=number(target); return actual === null || target === null || target <= 0 ? null : actual/target*100; }
   const formulas={ad_share:[['ad_spend','₮'],['revenue','₮']],conversion:[['orders','тоо'],['leads','тоо']],delivery_rate:[['delivered','тоо'],['orders','тоо']],basket_average:[['revenue','₮'],['transactions','тоо']],net_result:[['revenue','₮'],['cost','₮'],['expenses','₮']]};
   function derivedMetrics(metrics) {
@@ -135,5 +137,5 @@
     return {...row,...expected,title:row.title.trim(),data:result};
   }
   const format = (value, unit = '') => { if(value===null||value===undefined||value===''||typeof value==='string'&&!value.trim())return '—';const parsed=typeof value==='number'||typeof value==='string'?Number(value):NaN;return !Number.isFinite(parsed) ? '—' : `${new Intl.NumberFormat('mn-MN',{maximumFractionDigits:2}).format(parsed)}${unit ? ` ${unit}` : ''}`; };
-  global.MomoReportModel=Object.freeze({kinds,types,accessLevels,access,accessFor,sameAccess,units,definitions,departmentsFor,text,number,today,date,period,nextPeriod,readOnly,aggregation,metric,data,template,comparison,achievement,derivedMetrics,withDerived,totals,validate,format});
+  global.MomoReportModel=Object.freeze({kinds,types,accessLevels,access,accessFor,sameAccess,units,definitions,departmentsFor,text,number,today,date,period,nextPeriod,readOnly,aggregation,metric,data,template,comparison,changeText,achievement,derivedMetrics,withDerived,totals,validate,format});
 })(window);

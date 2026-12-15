@@ -1,0 +1,93 @@
+{
+  "checkedAtUtc": "2026-12-15T06:50:04.172Z",
+  "scope": "approved-employee-invitations-and-future-manager-head-presets",
+  "status": "PRODUCTION_CONFIGURED_AND_DEPLOYED",
+  "productionProjectRef": "lxjkkqypiwnnrjmnpick",
+  "approvedCurrentConfiguration": {
+    "people": 3,
+    "codesPerPerson": 14,
+    "ownDepartmentOnly": true,
+    "headExistingTeamMembers": 0,
+    "savedUsingAuthenticatedAdminUi": true,
+    "ownEmployeeInvite": "PASS",
+    "foreignDepartment": "DENY",
+    "effectiveCodesWithinSavedCeiling": "PASS",
+    "auditRecords": 3
+  },
+  "futurePresets": {
+    "trustedPresets": [
+      "manager",
+      "department_head"
+    ],
+    "scope": "current department; Head starts with no existing team members",
+    "permissionCeiling": "trusted preset codes intersect target held rights and live recursive supervisor grantable codes; protected system codes excluded",
+    "existingExplicitOrRevokedConfigurations": "PRESERVED",
+    "employeeDelegation": "DENY",
+    "perInvitationDirectorApproval": false,
+    "automaticExistingStaffBackfill": false
+  },
+  "tests": {
+    "focusedPostgresql17": {
+      "status": "PASS",
+      "tests": 7
+    },
+    "realLocalAuthPostgrestMailpit": {
+      "status": "PASS",
+      "tests": 9
+    },
+    "focusedBrowserInvitationHistory": {
+      "status": "PASS",
+      "tests": 6
+    },
+    "exactCodeOwnerAclRollback": "PASS",
+    "staleSourceAndTransactionRollback": "PASS",
+    "hostedNamedDelegationChecks": "PASS",
+    "hostedRawPrivateAccess": "DENY",
+    "productionRealInvite": "SKIPPED_no_live_recipient_or_delegate_session",
+    "fullSuite": "SKIPPED_no_justification_to_repeat_unrelated_tests",
+    "unresolvedFailures": 0
+  },
+  "production": {
+    "migration": {
+      "name": "manager_head_invitation_defaults",
+      "version": "20261215064741",
+      "source": "20261215064038_manager_head_invitation_defaults.sql",
+      "sha256": "6cf24b1f84d04dcc78958471c196e68112515cbb474cb97b22e0588831136d58"
+    },
+    "retainedExistingTables": 7,
+    "retentionFingerprintDifferences": 0,
+    "preservedOriginalFunctionOwnerAndAcl": true,
+    "privateHelperRawExecutionDenied": true,
+    "securityAdvisorErrors": 0,
+    "edgeRedeployed": false,
+    "vercel": {
+      "status": "PASS",
+      "codeCommit": "fd45a36f6c036e2ddf20c423a5d9625552afe695",
+      "deployment": "https://vercel.com/momoshop1/momo-erp/6gf41THAVDj2yKvMCC8SEb8o39iU",
+      "url": "https://erp.momoshop.mn/#settings"
+    },
+    "browser": {
+      "status": "PASS",
+      "adminSessionRestoredAfterReload": true,
+      "invitationButtonVisible": true,
+      "approvedDelegationHistoryRecordsVisible": 3,
+      "localizedHistoryActions": true
+    }
+  },
+  "rollback": {
+    "file": "supabase/rollback/20261215064038_manager_head_invitation_defaults.sql",
+    "sha256": "f40146a2601a432c3829e021efa9e7bfe49b28de7d0554906bff53a0f06f1c47",
+    "strategy": "Restore exact three predecessor functions/ACL/owner; retain legitimate assignments, delegation configurations and audit history.",
+    "freshPrivateBaselineSha256": "17530aed0ca12c6352d4a9f9660885bd50629936720aa8c1b3769d714d375434",
+    "priorVerifiedFullBackup": "docs/evidence/role-admin-restore-gate.json"
+  },
+  "boundaries": {
+    "existingRoleAssignmentsChanged": false,
+    "unrelatedModulesChanged": false,
+    "productionEmailsSent": 0,
+    "messengerMetaRenderTouched": false,
+    "newPaidResources": 0,
+    "credentialsPrinted": false
+  },
+  "blockers": []
+}

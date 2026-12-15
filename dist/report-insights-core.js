@@ -1,0 +1,26 @@
+/* Shared evidence-only insights. No network, identities or invented history. */
+(function(global){
+  'use strict';
+  const text=(v,n=240)=>typeof v==='string'?v.trim().slice(0,n):'',finite=v=>typeof v==='number'&&Number.isFinite(v)?v:null;
+  const goal=m=>['target_progress','target_achievement','achievement'].includes(m?.key);
+  const fmt=(v,u='')=>v===null?'—':new Intl.NumberFormat('mn-MN',{maximumFractionDigits:2}).format(v)+(u?' '+u:'');
+  function evidence(snapshot){
+    const automatic=snapshot?.automatic,prior=automatic?.previous?.metrics??[],groups=[['ERP',automatic?.current?.metrics??[]],['Хадгалсан тайлан',snapshot?.summary?.totals??[]]],metrics=[];
+    for(const [source,rows]of groups)for(const row of rows){if(goal(row)||metrics.length>=120)continue;const old=source==='ERP'?prior.find(p=>p.key===row.key&&p.unit===row.unit):null,actual=row.available===false?null:finite(row.actual),previous=source==='ERP'?(old?.available===false?null:finite(old?.actual)):finite(row.previous),delta=actual!==null&&previous!==null?actual-previous:null,percent=delta!==null&&previous!==0?delta/Math.abs(previous)*100:null,change=global.MomoReportModel.comparison(actual,previous,row.unit,row),direction=change.direction;metrics.push({key:text(row.key,100),label:text(row.label,160)||text(row.key,100),unit:text(row.unit,24),source,actual,previous,delta,percent,direction,impact:change.impact,reason:text(row.reason,500)});}
+    return{type:text(snapshot?.type,40),comparison:snapshot?.comparison??null,filters:{...snapshot?.filters},filterLabels:{...snapshot?.filterLabels},metrics,limitations:[...new Set([...(snapshot?.automatic?.warnings??[]),...(snapshot?.summary?.warnings??[])].filter(v=>typeof v==='string').map(v=>text(v,700)))].slice(0,16)};
+  }
+  function analyze(snapshot){
+    const e=evidence(snapshot),known=e.metrics.filter(m=>m.delta!==null),findings=[],recommendations=[],limitations=[...e.limitations];
+    for(const m of known.slice(0,8)){const deltaUnit=m.unit==='%'?'пункт':m.unit;findings.push(m.source+' · '+m.label+': '+fmt(m.previous,m.unit)+' → '+fmt(m.actual,m.unit)+'. Зөрүү '+fmt(m.delta,deltaUnit)+'; өсөлт/бууралт '+fmt(m.percent,'%')+'.'+(m.direction==='lower'?' Буурах нь эерэг үзүүлэлт.':''));}
+    const get=(key,source)=>known.find(m=>m.key===key&&m.source===source);
+    for(const source of ['ERP','Хадгалсан тайлан']){const revenue=get('revenue',source),orders=get('orders',source),leads=get('leads',source),cancelled=get('cancelled',source),spend=get('ad_spend',source)||get('expenses',source);if(revenue&&orders&&revenue.delta!==0&&orders.delta!==0)findings.push(source+': орлого болон захиалгын тоо '+(Math.sign(revenue.delta)===Math.sign(orders.delta)?'ижил':'эсрэг')+' чиглэлд өөрчлөгдсөн. Энэ нь хамаарал; шалтгааны баталгаа биш.');if(orders&&leads&&orders.delta<0&&leads.delta>=0)recommendations.push(source+': захиалга буурсан ч хандалт буураагүй тул хандалтаас захиалга болох явц, ажиллах хугацаа, цуцлалтыг шалгах.');if(cancelled?.delta>0)recommendations.push(source+': цуцлалтын бүртгэсэн шалтгааныг ангилж, бараа, хүргэлт, хариуцагчийн задаргаагаар шалгах.');if(spend?.delta>0&&(!revenue||revenue.delta<=0))recommendations.push(source+': өссөн зардлын ангилал, өгөөжийг ижил хамрах хүрээний орлоготой тулгаж, үр дүнгүй зардлыг хянах.');}
+    if(!recommendations.length&&known.length)recommendations.push('Буурсан эерэг үзүүлэлт болон өссөн зардал, цуцлалтыг эх бүртгэлтэй нь тулгаж, хариуцах ажилтан, хугацаатай арга хэмжээ төлөвлөх.');
+    if(e.metrics.some(m=>m.actual===null||m.previous===null))limitations.push('Зарим үзүүлэлтийн нэг эсвэл хоёр хугацааны дүн дутуу. Хоосон утгыг 0 гэж тооцоогүй.');
+    if(known.some(m=>m.previous===0))limitations.push('Өмнөх дүн 0 тул тухайн үзүүлэлтийн өсөлтийн хувийг тооцоогүй.');
+    limitations.push('Өөрчлөлтийн шалтгааныг батлах туршилт, кампанит ажил болон цуцлалтын шалтгааны бүрэн задаргаа байхгүй бол шалтгааныг тогтоосон гэж дүгнэхгүй.');
+    const unequal=e.comparison?.current&&e.comparison?.previous&&(Date.parse(e.comparison.current.to)-Date.parse(e.comparison.current.from)!==Date.parse(e.comparison.previous.to)-Date.parse(e.comparison.previous.from));if(unequal)limitations.push('Хоёр хугацааны хоногийн тоо өөр. Нийт дүнг харьцуулсан; өдрийн дундаж гэж тооцоогүй.');
+    return{mode:'evidence',summary:known.length?'Харьцуулах хоёр дүнтэй '+known.length+' үзүүлэлт байна. Өөрчлөлт болон боломжит хамаарлыг бодит өгөгдлөөс тайлбарлав.':'Хоёр хугацааны харьцуулах тоон мэдээлэл хүрэлцэхгүй байна. Өсөлт, бууралтын тоо болон шалтгааныг зохиохгүй.',findings:findings.slice(0,10),recommendations:recommendations.slice(0,8),limitations:[...new Set(limitations)].slice(0,18)};
+  }
+  function fingerprintInput(snapshot){const e=evidence(snapshot),p=e.comparison;return JSON.stringify({type:e.type,comparison:{current:{from:p?.current?.from,to:p?.current?.to},previous:{from:p?.previous?.from,to:p?.previous?.to}},filters:Object.fromEntries(['branch_id','team_id','employee_id'].filter(k=>e.filters[k]).map(k=>[k,e.filters[k]])),metrics:e.metrics.map(m=>[m.source,m.key,m.unit,m.actual,m.previous]).sort((a,b)=>JSON.stringify(a).localeCompare(JSON.stringify(b)))});}
+  global.MomoReportInsightsCore=Object.freeze({evidence,analyze,fingerprintInput});
+})(typeof window==='object'?window:globalThis);

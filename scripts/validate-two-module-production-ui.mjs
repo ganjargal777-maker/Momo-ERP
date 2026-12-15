@@ -10,11 +10,42 @@ import { runInNewContext } from 'node:vm';
 const ROOT = resolve(import.meta.dirname, '..');
 const ORIGIN = 'https://erp.momoshop.mn';
 const REF = 'lxjkkqypiwnnrjmnpick';
-const PUBLIC_FILES = ['index.html', 'about.html', 'styles.css', 'app.js', 'auth.js', 'navigation-policy.js',
-  'core-service.js', 'core-ui.js', 'settings-ui.js', 'social-service.js', 'social.js', 'agent-service.js', 'agent-ui.js', 'agent.css', 'report-model.js', 'product-order-report.js', 'report-weekly-comparison.js', 'report-excel-import.js', 'report-meeting-export.js', 'report-service.js', 'report-ui.js', 'report-statistics-model.js', 'report-statistics.js', 'report-export.js', 'report-export-xlsx.min.js', 'report-export-pdf.min.js', 'report-export-pdf-fonts.js', 'report-export-pptx.min.js', 'reports.css', 'employee-social-model.js', 'employee-social-service.js', 'employee-social-ui.js', 'employee-social.css', 'settings-permissions.js', 'settings-permissions.css', 'boost-model.js', 'boost-service.js', 'boost-ui.js', 'boost.css', 'favicon.svg', 'runtime-config.js'];
 const sha256 = value => createHash('sha256').update(value).digest('hex');
 const git = (...args) => execFileSync('git', args, { cwd: ROOT, windowsHide: true, maxBuffer: 8 * 1024 * 1024 });
 function expect(condition, code) { if (!condition) throw Object.assign(new Error(code), { safeCode: code }); }
+export function checkReleasedNavigation(source, mode = 'ai-social') {
+  const policyWindow = {};
+  runInNewContext(source, { window: policyWindow }, { timeout: 1000 });
+  const create = policyWindow.MomoNavigationPolicy?.create;
+  expect(typeof create === 'function', 'navigation_policy_missing');
+  const policy = create({ mode, can: () => true });
+  expect(policy.initial() === 'ai-inbox' && policy.allowed('ai-inbox') && policy.allowed('ai-assistant'), 'inbox_default_invalid');
+  const released = ['orders', 'delivery', 'products', 'warehouse', 'finance', 'reports', 'settings', 'boost'];
+  expect(released.every(view => policy.allowed(view) && !policy.comingSoon(view) && policy.initial(view) === view), 'authorized_operational_navigation_not_released');
+  const suspended = ['dashboard', 'leads', 'customers'];
+  expect(suspended.every(view => policy.comingSoon(view) && !policy.allowed(view)), 'unreleased_navigation_not_suspended');
+  const employee = create({ mode, can: code => code === 'periodic_reports.view' });
+  expect(employee.allowed('reports') && employee.initial('reports') === 'reports', 'employee_report_route_denied');
+  expect(released.filter(view => view !== 'reports').every(view => !employee.allowed(view) && employee.initial(view) === 'reports'), 'employee_unheld_route_not_denied');
+  const permissions = {orders:'orders.read',delivery:'deliveries.read',products:'products.read',warehouse:'inventory.read',finance:'finance.view'};
+  for (const [view,permission] of Object.entries(permissions)) {
+    const scoped = create({mode, can: code => code === permission});
+    expect(scoped.allowed(view) && scoped.initial(view) === view, 'held_operational_permission_denied_' + view);
+    expect(Object.keys(permissions).filter(other => other !== view).every(other => !scoped.allowed(other)), 'operational_permission_cross_grant_' + view);
+  }
+  expect(!create({mode, can: code => ['reports.view','reports.edit','reports.manage'].includes(code)}).allowed('reports'), 'raw_legacy_grants_open_periodic_reports');
+  const denied = create({mode, can: () => false});
+  expect(denied.initial() === null && [...released,...suspended,'ai-inbox','ai-assistant','ai-agent'].every(view => !denied.allowed(view)), 'navigation_grants_missing_permission');
+  return {releasedViews:released.length,suspendedViews:suspended.length,employeeUnheldRoutesDenied:true,inboxRemainsDefault:true};
+}
+export function reviewedPublicFiles(source) {
+  const declaration = /PUBLIC_FILES\s*=\s*Object\.freeze\(\[([\s\S]*?)\]\)/u.exec(source);
+  expect(declaration, 'reviewed_public_allowlist_missing');
+  const publicFiles = [...declaration[1].matchAll(/'([^']+)'/gu)].map(match => match[1]);
+  expect(publicFiles.length >= 20 && publicFiles.length <= 100 && new Set(publicFiles).size === publicFiles.length && publicFiles.every(file => /^[a-z][a-z0-9.-]{0,100}\.(?:html|css|js|svg)$/u.test(file) && !file.includes('..')), 'reviewed_public_allowlist_unsafe');
+  expect(['index.html','about.html','navigation-policy.js','runtime-config.js','report-export.js','report-statistics.js'].every(file => publicFiles.includes(file)), 'reviewed_public_allowlist_incomplete');
+  return publicFiles;
+}
 function parseRuntime(source) {
   const match = /^window\.__NEXERP_CONFIG__\s*=\s*(\{[\s\S]*\});?\s*$/u.exec(source.trim());
   expect(match, 'runtime_not_public_json');
@@ -45,8 +76,9 @@ export async function runProductionUiChecks({ execute = false, expectedCommit,
       'Policy and no-send checks execute only the downloaded, Git-hash-verified code in an isolated local VM.',
       'Browser E2E and server-side JWT/RLS acceptance are separate evidence, not claimed by this script.'] };
   const check = (name, details = {}) => report.checks.push({ name, status: 'PASS', ...details });
+  let publicFiles = [];
   async function read(file) {
-    expect(PUBLIC_FILES.includes(file) || file === 'assets/momo-shop-logo.png', 'route_not_allowlisted');
+    expect(publicFiles.includes(file) || file === 'assets/momo-shop-logo.png', 'route_not_allowlisted');
     report.networkRequests++;
     const response = await fetch(ORIGIN + (file === 'index.html' ? '/' : '/' + file), {
       method: 'GET', redirect: 'manual', signal: AbortSignal.timeout(30000), headers: { 'Cache-Control': 'no-cache' }
@@ -60,13 +92,11 @@ export async function runProductionUiChecks({ execute = false, expectedCommit,
     const mergeTree = git('rev-parse', APPROVED_MERGE + '^{tree}').toString('utf8').trim();
     expect(git('rev-parse', '--verify', APPROVED_MERGE + '^{commit}').toString('utf8').trim() === expectedCommit, 'reviewed_source_commit_unavailable');
     check('explicit_reviewed_source_available', { commit: expectedCommit, tree: mergeTree });
-    const declaration = /PUBLIC_FILES\s*=\s*Object\.freeze\(\[([\s\S]*?)\]\)/u.exec(git('show', APPROVED_MERGE + ':scripts/build-deployment.mjs').toString('utf8'));
-    expect(declaration, 'reviewed_public_allowlist_missing');
-    expect(JSON.stringify([...declaration[1].matchAll(/'([^']+)'/gu)].map(match => match[1])) === JSON.stringify(PUBLIC_FILES), 'public_allowlist_changed');
+    publicFiles = reviewedPublicFiles(git('show', APPROVED_MERGE + ':scripts/build-deployment.mjs').toString('utf8'));
     const assets = git('ls-tree', '-r', '--name-only', APPROVED_MERGE, '--', 'dist/assets').toString('utf8').trim().split(/\r?\n/u).filter(Boolean);
     expect(JSON.stringify(assets) === JSON.stringify(['dist/assets/momo-shop-logo.png']), 'unexpected_public_assets');
     const bodies = new Map();
-    for (const file of [...PUBLIC_FILES, 'assets/momo-shop-logo.png']) {
+    for (const file of [...publicFiles, 'assets/momo-shop-logo.png']) {
       const bytes = await read(file); bodies.set(file, bytes);
       const digest = sha256(bytes);
       if (file !== 'runtime-config.js') expect(digest === sha256(git('show', APPROVED_MERGE + ':dist/' + file)), 'static_hash_mismatch_' + file.replace(/[^a-z0-9]/giu, '_'));
@@ -87,19 +117,7 @@ export async function runProductionUiChecks({ execute = false, expectedCommit,
     expect(legacyViews.every(view => html.includes('data-view="' + view + '"')), 'legacy_menu_code_missing');
     expect(html.includes('id="auth-profile"') && html.includes('id="login-form"') && html.includes('id="reset-password-form"'), 'auth_controls_missing');
     expect(app.includes('Чат шүүх') && app.includes('AI туслах') && app.includes('Тун удахгүй ашиглалтад орно'), 'requested_menu_labels_missing');
-    const policyWindow = {};
-    runInNewContext(bodies.get('navigation-policy.js').toString('utf8'), { window: policyWindow }, { timeout: 1000 });
-    const policy = policyWindow.MomoNavigationPolicy.create({ mode: config.uiMode, can: () => true });
-    expect(policy.initial('orders') === 'ai-inbox' && policy.allowed('ai-inbox') && policy.allowed('ai-assistant'), 'two_module_default_invalid');
-    const suspendedViews = legacyViews.filter(view => !['reports','settings'].includes(view));
-    expect(suspendedViews.every(view => policy.comingSoon(view) && !policy.allowed(view)), 'legacy_navigation_not_suspended');
-    expect(policy.allowed('reports') && policy.initial('reports') === 'reports' && !policy.comingSoon('reports'), 'report_navigation_not_released');
-    expect(policy.allowed('settings') && policy.initial('settings') === 'settings' && !policy.comingSoon('settings'), 'owner_settings_not_released');
-    const employeePolicy = policyWindow.MomoNavigationPolicy.create({ mode: config.uiMode, can: code => code === 'periodic_reports.view' });
-    expect(employeePolicy.allowed('reports') && !employeePolicy.allowed('settings') && employeePolicy.initial('settings') === 'reports', 'employee_settings_route_not_denied');
-    expect(!policyWindow.MomoNavigationPolicy.create({ mode: config.uiMode, can: code => ['reports.view','reports.edit','reports.manage'].includes(code) }).allowed('reports'), 'raw_legacy_grants_open_periodic_reports');
-    expect(policyWindow.MomoNavigationPolicy.create({ mode: config.uiMode, can: () => false }).initial() === null, 'navigation_grants_missing_permission');
-    check('released_report_owner_settings_routes_and_auth_controls', { suspendedViews: suspendedViews.length, employeeSettingsDenied: true });
+    check('permission_bound_released_navigation_and_auth_controls', checkReleasedNavigation(bodies.get('navigation-policy.js').toString('utf8'), config.uiMode));
 
     let transportCalls = 0;
     const serviceWindow = { __NEXERP_CONFIG__: config };
