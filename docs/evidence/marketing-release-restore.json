@@ -1,0 +1,249 @@
+{
+  "schemaVersion": 2,
+  "status": "PASS",
+  "projectRef": "lxjkkqypiwnnrjmnpick",
+  "scope": "fresh-encrypted-schema-minimum-RBAC-local-restore-and-exact-marketing-rollback",
+  "startedAtUtc": "2026-12-15T07:38:07.182Z",
+  "productionWrites": 0,
+  "authProductionRowsRestored": 0,
+  "businessRowsRestored": 0,
+  "plaintextBackupFilesPersisted": 0,
+  "rawRowsPrinted": false,
+  "credentialsPrinted": false,
+  "checks": [
+    {
+      "name": "current-app-schema-minimum-RBAC-restored-synthetic-Auth-only",
+      "status": "PASS",
+      "tables": 7,
+      "syntheticAuthUsers": 14
+    },
+    {
+      "name": "transaction-rollback-exact-original-minimum-records-retained",
+      "status": "PASS"
+    },
+    {
+      "name": "exact-additive-provisioning-all-original-minimum-rows-retained",
+      "status": "PASS"
+    },
+    {
+      "name": "forward-safe-rollback-retains-original-records-and-disables-marketing-only",
+      "status": "PASS"
+    }
+  ],
+  "reviewedMigration": {
+    "file": "20261215063954_marketing_content_tracker_scoped.sql",
+    "sha256": "33e36774deba9b7c453b9733fefd43eb99e8eebd12e3748b433b7ad996357d4e",
+    "rollbackSha256": "0d58cb9ddccdb4670851e6af9df445790afe418e244cbcb315a843ce129158ac"
+  },
+  "backup": {
+    "cipherSha256": "4a8e580bf7884e3abfc2fc938744efbd6165ebf3e7b130169333860a31587825",
+    "capturedAtUtc": "2026-12-15T07:34:51.994Z",
+    "latestMigration": "20261215064741",
+    "provider": {
+      "checkedAtUtc": "2026-12-15T07:27:28.2444094Z",
+      "source": "GET https://api.supabase.com/v1/projects/lxjkkqypiwnnrjmnpick/database/backups",
+      "walgEnabled": true,
+      "pitrEnabled": false,
+      "completedPhysicalBackups": 7,
+      "latestBackup": {
+        "id": 2563922719,
+        "status": "COMPLETED",
+        "insertedAt": "2026-12-14T22:44:19.907Z",
+        "physical": true
+      },
+      "downloaded": false,
+      "restoreInvoked": false,
+      "authRowsExported": 0,
+      "docs": "https://supabase.com/docs/reference/api/v1-list-all-backups"
+    }
+  },
+  "provisioning": {
+    "grants": 7,
+    "roles": 1,
+    "assignments": 5,
+    "content": 0,
+    "audit": 0
+  },
+  "rollback": {
+    "exactReviewedHash": true,
+    "originalMinimumRbacRowsRetained": true,
+    "originalRoleGrantsAndAssignmentsRetained": true,
+    "installedGrantsAndAssignmentsRemoved": true,
+    "newRoleRowsRetained": true,
+    "contentAndAuditTablesRetained": true,
+    "marketingRpcsDisabled": true
+  },
+  "database": {
+    "postgresqlMajor": 17,
+    "network": "none",
+    "publishedPorts": 0,
+    "syntheticAuthStubsOnly": true,
+    "realAuthDataRestored": false,
+    "realBusinessDataRestored": false,
+    "productionRestore": false
+  },
+  "businessFingerprintValues": {
+    "public.ai_messages": {
+      "rows": "6",
+      "fingerprint": "cda6ac0e3621004a82205d2c6209d0bb"
+    },
+    "public.ai_threads": {
+      "rows": "2",
+      "fingerprint": "0340e586232a12b8cb0a4725131d117e"
+    },
+    "public.audit_logs": {
+      "rows": "4",
+      "fingerprint": "28a3659ecf8b873487885836af5119a7"
+    },
+    "public.boost_dashboard_archives": {
+      "rows": "1",
+      "fingerprint": "e89ff2b49b811c7eee53fbef18d04aeb"
+    },
+    "public.branches": {
+      "rows": "1",
+      "fingerprint": "10db7b9ff5f01bbfad64cc28e99a9e64"
+    },
+    "public.call_logs": {
+      "rows": "0",
+      "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "public.categories": {
+      "rows": "0",
+      "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "public.core_procurement_items": {
+      "rows": "0",
+      "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "public.core_procurements": {
+      "rows": "0",
+      "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "public.deliveries": {
+      "rows": "0",
+      "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "public.facebook_pages": {
+      "rows": "10",
+      "fingerprint": "22e2663b1e3aa8abf25300ed12caaa33"
+    },
+    "public.feature_flags": {
+      "rows": "7",
+      "fingerprint": "2c65e6cdbef1612bf59894eae8480d6c"
+    },
+    "public.finance_entries": {
+      "rows": "0",
+      "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "public.inventory_balances": {
+      "rows": "0",
+      "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "public.inventory_movements": {
+      "rows": "0",
+      "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "public.lead_batches": {
+      "rows": "0",
+      "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "public.leads": {
+      "rows": "0",
+      "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "public.order_items": {
+      "rows": "0",
+      "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "public.order_status_history": {
+      "rows": "0",
+      "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "public.orders": {
+      "rows": "0",
+      "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "public.organizations": {
+      "rows": "1",
+      "fingerprint": "c62440a5a0ba06a72fe9d384891aac08"
+    },
+    "public.periodic_reports": {
+      "rows": "12",
+      "fingerprint": "8c41c83fe25e9d3d0c7a3af7b501bf01"
+    },
+    "public.permissions": {
+      "rows": "83",
+      "fingerprint": "ef39852ed8fe86bc432957b4325209f0"
+    },
+    "public.products": {
+      "rows": "0",
+      "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "public.profiles": {
+      "rows": "14",
+      "fingerprint": "5f2711e32d41c660bfbcfecde7ca1b4c"
+    },
+    "public.report_assignments": {
+      "rows": "18",
+      "fingerprint": "380741878da31cb6b77c730ae29f84c8"
+    },
+    "public.report_departments": {
+      "rows": "6",
+      "fingerprint": "67668f298dcd77d8fd3907605c55a178"
+    },
+    "public.role_permission_scopes": {
+      "rows": "210",
+      "fingerprint": "91fe20e647d4030071206ef1e880fecd"
+    },
+    "public.role_permissions": {
+      "rows": "243",
+      "fingerprint": "0a7a0b9ac085333931652d5ef8933cee"
+    },
+    "public.roles": {
+      "rows": "8",
+      "fingerprint": "e3904af101aeeffcda53f0e5a071f571"
+    },
+    "public.social_agent_presence": {
+      "rows": "2",
+      "fingerprint": "ba13e97f8773ed6d0206f343ef82265f"
+    },
+    "public.social_conversation_assignments": {
+      "rows": "1",
+      "fingerprint": "13649b6e0792545564ea02cf78f1214a"
+    },
+    "public.social_knowledge_entries": {
+      "rows": "3",
+      "fingerprint": "54e88b7f8feb7db92ff4bac44c75a531"
+    },
+    "public.social_page_teams": {
+      "rows": "1",
+      "fingerprint": "f14cecedf4b8d102950392497738a7f1"
+    },
+    "public.social_page_user_access": {
+      "rows": "1",
+      "fingerprint": "f551633930082a03c1e420dcfa940bf3"
+    },
+    "public.social_saved_replies": {
+      "rows": "0",
+      "fingerprint": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "public.social_team_members": {
+      "rows": "1",
+      "fingerprint": "135069553f5dd53f2432c09292d58f75"
+    },
+    "public.social_teams": {
+      "rows": "1",
+      "fingerprint": "afaeefb4da8bc7fbbb6f9ccc4835d545"
+    },
+    "public.user_roles": {
+      "rows": "14",
+      "fingerprint": "bc6d8e158c9cbbbe966e281600b7c5a8"
+    },
+    "public.warehouses": {
+      "rows": "1",
+      "fingerprint": "b548c21576d72b96592114e1b0836c77"
+    }
+  },
+  "ownedFixtureCleaned": true,
+  "finishedAtUtc": "2026-12-15T07:38:25.700Z"
+}

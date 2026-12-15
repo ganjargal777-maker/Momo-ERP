@@ -1,20 +1,22 @@
 # PR #6 production rollout order
 
 Target: Momo project `lxjkkqypiwnnrjmnpick`; release branch
-`codex/erp-independent-release-20261215`. Current main reconciled: `43cc665`.
+`codex/erp-independent-release-20261215`. Current main reconciled: `bc1b82b`.
 Draft PR #5 is untouched. This document does not authorize bypassing the current
 archive restore gate. Exact reviewed source/rollback hashes and read-only metadata
 are in [the migration manifest](evidence/sales-release-migration-plan.json).
 
 The fresh complete backup receipt is
-[sales-production-backup-20261215.json](evidence/sales-production-backup-20261215.json):
-128 tables, 10 schemas, captured 2026-12-15 07:32:41 UTC. The historical failed
+[sales-production-backup-20261215-postmarketing.json](evidence/sales-production-backup-20261215-postmarketing.json):
+133 tables, 11 schemas, captured 2026-12-15 07:48:05 UTC. It includes the concurrent
+production Marketing content tracker. The earlier 07:32 archive passed its own
+rehearsal, but predates that schema and is retained only as historical proof. The failed
 `28P01` attempts are retained as history; this current archive must separately pass
 isolated restore, exact migration application, row retention and rollback checks.
 
 ## Already installed: do not apply again
 
-Production versions differ from repository filenames. Six dependencies match the
+Production versions differ from repository filenames. Seven dependencies match the
 repository SQL after whitespace normalization. Flexible reports additionally
 contain a six-line production predecessor gate; the remaining SQL is identical.
 
@@ -27,6 +29,7 @@ contain a six-line production predecessor gate; the remaining SQL is identical.
 | flexible_report_scope_filters | 20261215060945 | Preserve, including its source gate |
 | employee_invitation_scope | 20261215061002 | Preserve |
 | manager_head_invitation_defaults | 20261215064741 | Preserve |
+| marketing_content_tracker_scoped | 20261215073934 | Preserve existing native tracker and grants |
 
 Do not run an unrestricted `supabase db push` or repair history based only on
 filenames. Record each new migration by reviewed name/content through the existing
@@ -73,6 +76,10 @@ curated frontend. Rebuild using the verified production public configuration and
 expected project ref. The ignored current `build/` and runtime config are synthetic
 loopback verification artifacts and must not be published.
 
+Preserve the existing Marketing content tracker, its native module/service/report
+assets, role assignments and stored content. The new `marketing-hub-ui.js` appends
+links alongside it in the single Marketing view. Existing `marketing.read`
+navigation remains available; the new hub proof adds no tracker write right.
 Preserve current main's server lead paging, uncertain-order request recovery,
 staff-reviewed AI drafts, invitation scopes/defaults and flexible reports/insights.
 The release-branch Vercel deployment rule remains false while reviewing/pushing;

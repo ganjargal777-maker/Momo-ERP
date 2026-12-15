@@ -2,8 +2,9 @@ import test from 'node:test';import assert from 'node:assert/strict';import {rea
 const window={};runInNewContext(readFileSync(new URL('../dist/navigation-policy.js',import.meta.url),'utf8'),{window});
 const create=window.MomoNavigationPolicy.create;
 
-test('Marketing is denied without server proof and never grants the linked business permissions',()=>{
- for(const marketingAccess of[undefined,true,()=>false,()=> 'true'])assert.equal(create({employee:true,can:()=>true,marketingAccess}).allowed('marketing'),false);
+test('Marketing hub proof adds no linked business rights and preserves existing tracker read access',()=>{
+ for(const marketingAccess of[undefined,true,()=>false,()=> 'true'])assert.equal(create({employee:true,can:p=>p!=='marketing.read',marketingAccess}).allowed('marketing'),false);
+ assert.equal(create({can:p=>p==='marketing.read'}).allowed('marketing'),true);
  let proof=false;const p=create({employee:true,can:()=>false,marketingAccess:()=>proof});assert.equal(p.allowed('marketing'),false);proof=true;assert.equal(p.allowed('marketing'),true);for(const view of['finance','ai-agent','ai-inbox','boost','reports'])assert.equal(p.allowed(view),false);assert.equal(create({employee:false,marketingAccess:()=>true}).allowed('marketing'),false);
 });
 

@@ -1,11 +1,11 @@
 {
   "schema_version": 1,
-  "status": "PREPARED_WAITING_CURRENT_ARCHIVE_RESTORE_GATE",
+  "status": "PREPARED_WAITING_POST_MARKETING_ARCHIVE_RESTORE_GATE",
   "project_ref": "lxjkkqypiwnnrjmnpick",
   "pr": 6,
   "branch": "codex/erp-independent-release-20261215",
   "base_checkpoint": "4dcb291aae4ec14bacbc4ecb5a23caf3a7396535",
-  "fetched_main": "43cc665774c03c14d7c0ca677719a79a7c8efbdd",
+  "fetched_main": "bc1b82ba624ceaf2aa6b48fe4863fa44592b51e0",
   "production_metadata_checked_at_utc": "2026-12-15T07:29:46.05159+00:00",
   "production_business_reads": 0,
   "production_mutations": 0,
@@ -79,6 +79,15 @@
       "deploy_again": false,
       "local_normalized_md5": "1f327ec6c544a181fb8edc186a3e18fd",
       "match": true
+    },
+    {
+      "name": "marketing_content_tracker_scoped",
+      "version": "20261215073934",
+      "normalized_md5": "a1c9e8bf52fa06e3a2b6768f281d4a27",
+      "local_file": "20261215063954_marketing_content_tracker_scoped.sql",
+      "deploy_again": false,
+      "local_normalized_md5": "a1c9e8bf52fa06e3a2b6768f281d4a27",
+      "match": true
     }
   ],
   "preconditions": {
@@ -115,11 +124,12 @@
     "deploy_again": false
   },
   "current_backup": {
-    "receipt": "docs/evidence/sales-production-backup-20261215.json",
-    "captured_at_utc": "2026-12-15T07:32:41Z",
-    "archive_sha256": "a4cf5d30ffb8a512ea377b45a8e44eb0555b9f6cfab6b49996b5f201756e0795",
-    "tables": 128,
-    "schemas": 10
+    "receipt": "docs/evidence/sales-production-backup-20261215-postmarketing.json",
+    "captured_at_utc": "2026-12-15T07:48:05Z",
+    "archive_sha256": "765acdd783fc0c1bc394a58ce8b21087e154db341f5dc5b901e73cb273de5181",
+    "tables": 133,
+    "schemas": 11,
+    "includes": "momo_marketing_private"
   },
   "new_migrations": [
     {
@@ -292,7 +302,9 @@
       "social_inbox.read"
     ],
     "marketing_report_edit": false,
-    "finance_permissions_added": false
+    "finance_permissions_added": false,
+    "native_marketing_tracker_preserved": true,
+    "thin_hub_asset": "marketing-hub-ui.js"
   },
   "validation": {
     "affected_main_and_marketing_tests": {
@@ -306,6 +318,21 @@
       "skip": 0
     },
     "curated_build": "PASS_SYNTHETIC_LOOPBACK_ONLY",
-    "production_restore": "WAITING_ROOT_GATE"
+    "production_restore": "WAITING_POST_MARKETING_GATE",
+    "concurrent_marketing_overlap": {
+      "pass": 34,
+      "fail": 0,
+      "skip": 0
+    }
+  },
+  "production_latest_version": "20261215073934",
+  "previous_snapshot": {
+    "receipt": "docs/evidence/sales-production-backup-20261215.json",
+    "captured_at_utc": "2026-12-15T07:32:41Z",
+    "archive_sha256": "a4cf5d30ffb8a512ea377b45a8e44eb0555b9f6cfab6b49996b5f201756e0795",
+    "tables": 128,
+    "schemas": 10,
+    "restore": "PASS_CAPTURED_ARCHIVE_ONLY",
+    "original_rows_preserved": 1236
   }
 }

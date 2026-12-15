@@ -2,7 +2,8 @@
 
 Implemented in the isolated release branch; production activation awaits the
 current complete archive restore/rollback gate. Draft PR #5 and its branch are preserved.
-Current main `43cc665` is reconciled. The fresh backup succeeded at 07:32:41 UTC;
+Current main `bc1b82b` is reconciled, preserving its existing Marketing content
+tracker. The fresh post-Marketing backup succeeded at 07:48:05 UTC;
 the earlier `28P01` failures below are historical evidence. Exact new SQL, installed
 dependency mappings and rollback order: [SALES_DEPLOYMENT_ORDER.md](SALES_DEPLOYMENT_ORDER.md).
 The user-requested Marketing hub adds server-verified department visibility and
