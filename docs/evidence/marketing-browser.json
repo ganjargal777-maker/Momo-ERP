@@ -1,0 +1,39 @@
+{
+  "checkedAtUtc": "2026-12-15T06:44:08.635Z",
+  "scope": "loopback-synthetic-RPC-browser-acceptance",
+  "shell": "actual ERP index HTML/CSS with unrelated scripts and external resources removed",
+  "rpcProvider": "explicit synthetic fixture",
+  "iconProvider": "offline no-op",
+  "databaseVerified": false,
+  "hostedProductionVerified": false,
+  "productionWrites": 0,
+  "externalRequests": [],
+  "checks": [
+    {
+      "name": "employee sees own owner-scoped catalog and own performance only",
+      "status": "PASS"
+    },
+    {
+      "name": "employee save carries immutable owner and server completion attribution",
+      "status": "PASS"
+    },
+    {
+      "name": "head and manager monitor only listed subordinates without editing their work",
+      "status": "PASS"
+    },
+    {
+      "name": "director sees organization total and can filter performance by employee",
+      "status": "PASS"
+    },
+    {
+      "name": "employee CSV export carries attribution and mobile ownership controls fit viewport",
+      "status": "PASS"
+    },
+    {
+      "name": "read-only and missing marketing grants preserve access boundaries",
+      "status": "PASS"
+    }
+  ],
+  "status": "PASS",
+  "pageErrors": []
+}

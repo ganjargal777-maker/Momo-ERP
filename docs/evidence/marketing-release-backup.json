@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "status": "BLOCKED",
+  "projectRef": "lxjkkqypiwnnrjmnpick",
+  "scope": "fresh-read-only-public-all-momo-private-auth-migration-history-backup",
+  "blocker": "automatic_approval_review_rejected_sensitive_production_export",
+  "reviewReason": "Fresh backup contains private application, authentication and history data; exact sensitive payload and local destination require specific user authorization.",
+  "capturePerformed": false,
+  "temporaryReadonlyRolesIssued": 0,
+  "productionBusinessWrites": 0,
+  "productionSchemaChanges": 0,
+  "credentialsPrinted": false,
+  "rawRowsPrinted": false,
+  "proposedProtectedDestination": "C:/Users/begii/AppData/Local/Temp/MomoERP-marketing-20261215-<UUID>",
+  "proposedSchemas": ["public", "all discovered momo_*", "auth", "supabase_migrations"],
+  "excluded": ["storage objects", "provider configuration", "global role privileges"],
+  "nextStep": "Obtain specific user authorization for the private backup payload and owner-only destination before rerunning capture. Do not bypass the approval rejection."
+}

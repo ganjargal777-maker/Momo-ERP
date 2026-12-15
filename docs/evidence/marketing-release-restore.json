@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "status": "BLOCKED",
+  "projectRef": "lxjkkqypiwnnrjmnpick",
+  "scope": "fresh-canonical-private-application-Auth-history-isolated-restore-and-marketing-rollback",
+  "blocker": "fresh_capture_not_authorized_by_automatic_approval_review",
+  "freshCanonicalRestorePerformed": false,
+  "marketingMigrationAppliedInThisGate": false,
+  "productionRestorePerformed": false,
+  "productionWrites": 0,
+  "providerRequests": 0,
+  "credentialsPrinted": false,
+  "rawRowsPrinted": false,
+  "plannedIsolation": {"postgresqlMajor":17,"network":"none","publishedPorts":0,"containerOwnershipRequired":true},
+  "nextStep": "Run exact reviewed migration/rollback hashes against a specifically authorized fresh backup only in an owned isolated local container."
+}
