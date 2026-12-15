@@ -4,6 +4,7 @@ const POST_ID = /^[1-9]\d{0,31}_[1-9]\d{0,31}$/u;
 const HOSTS = new Set(['facebook.com', 'www.facebook.com', 'm.facebook.com', 'web.facebook.com', 'm.web.facebook.com']);
 const SETTINGS = 'momo-agent:settings:v1', SOURCE = 'momo-agent:source:v1';
 const ARCHIVED = 'momo-agent:archived:v1';
+const USAGE = 'momo-agent:usage:v1';
 const DEFAULTS = Object.freeze({version:0,name:'MomoShop AI Agent',instructions:'Монгол хэлээр товч, эелдэг хариул. Зөвхөн шинэчилсэн бараа, постын мэдээллийг ашигла. Үнэ, үлдэгдэл болон хүргэлтийг таамаглахгүй. Нийтийн сэтгэгдэлд хувийн мэдээлэл асуухгүй.',deliveryConditions:'',enabled:false,messengerEnabled:true,commentsEnabled:true});
 const CONTROLS = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/u;
 const PHONE = /(?:\+976[\s-]*)?(?:\d[\s-]*){8,}/gu;
@@ -23,6 +24,42 @@ class Failure extends Error {
 }
 const fail = (status, code, message) => { throw new Failure(status, code, message); };
 const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);
+function gatewayConfiguration(url,token) {
+  if (!url || typeof token!=='string' || !token.trim() || token.length>4096 || /[\r\n]/u.test(token)) return null;
+  try {
+    const value=new URL(url);
+    if(value.protocol!=='https:'||value.username||value.password||value.port||value.search||value.hash||value.pathname.replace(/\/$/u,'')!=='/internal/ai'||!/^[-a-z0-9.]+$/iu.test(value.hostname)||/^(?:localhost|\d+\.\d+\.\d+\.\d+)$/iu.test(value.hostname))return null;
+    return {base:value.origin+'/internal/ai',token};
+  } catch {return null;}
+}
+function validatedUsage(value) {
+  value=object(value)?value:{};
+  const count=key=>{const n=value[key];if(n===undefined||n===null)return null;if(!Number.isSafeInteger(n)||n<0)fail(422,'invalid_usage','AI хэрэглээний тоон мэдээлэл буруу байна.');return n;};
+  const inputTokens=count('inputTokens'),outputTokens=count('outputTokens');
+  let cachedInputTokens=count('cachedInputTokens'),totalTokens=count('totalTokens');
+  if(cachedInputTokens!==null&&inputTokens!==null&&cachedInputTokens>inputTokens)fail(422,'invalid_usage','AI cached token мэдээлэл буруу байна.');
+  if(totalTokens!==null&&inputTokens!==null&&outputTokens!==null&&totalTokens!==inputTokens+outputTokens)fail(422,'invalid_usage','AI нийт token мэдээлэл буруу байна.');
+  const rates=object(value.pricing)?value.pricing:{};
+  const pricing=Object.fromEntries(['inputUsdPerMillion','outputUsdPerMillion','cachedInputUsdPerMillion'].map(key=>{
+    const n=rates[key];if(n===undefined||n===null)return [key,null];
+    if(typeof n!=='number'||!Number.isFinite(n)||n<0||n>1000000)fail(422,'invalid_usage','AI үнийн мэдээлэл буруу байна.');return [key,n];
+  }));
+  let costUsdEstimate=value.costUsdEstimate??null;
+  if(costUsdEstimate!==null&&(typeof costUsdEstimate!=='number'||!Number.isFinite(costUsdEstimate)||costUsdEstimate<0||costUsdEstimate>1000000))fail(422,'invalid_usage','AI зардлын мэдээлэл буруу байна.');
+  if([inputTokens,outputTokens,cachedInputTokens,totalTokens,...Object.values(pricing)].some(n=>n===null))costUsdEstimate=null;
+  else if(costUsdEstimate!==null) {
+    const calculated=((inputTokens-cachedInputTokens)*pricing.inputUsdPerMillion+cachedInputTokens*pricing.cachedInputUsdPerMillion+outputTokens*pricing.outputUsdPerMillion)/1000000;
+    if(Math.abs(calculated-costUsdEstimate)>Math.max(1e-10,calculated*0.000001))costUsdEstimate=null;
+  }
+  return {inputTokens,outputTokens,cachedInputTokens,totalTokens,costUsdEstimate,pricing};
+}
+function usagePeriod(period,now) {
+  if(!['day','month'].includes(period))fail(400,'invalid_period','Өдөр эсвэл сарын хэрэглээ сонгоно уу.');
+  const shifted=new Date(now.getTime()+8*3600000),year=shifted.getUTCFullYear(),month=shifted.getUTCMonth(),day=shifted.getUTCDate();
+  const start=Date.UTC(year,month,period==='day'?day:1)-8*3600000;
+  const end=(period==='day'?Date.UTC(year,month,day+1):Date.UTC(year,month+1,1))-8*3600000;
+  return {period,periodStart:new Date(start).toISOString(),periodEnd:new Date(end).toISOString(),timezone:'Asia/Ulaanbaatar'};
+}
 function exact(value, keys) {
   if (!object(value) || Object.keys(value).some(key => !keys.includes(key))) fail(400, 'invalid_request', 'Хүсэлтийн талбарууд буруу байна.');
 }
@@ -206,11 +243,35 @@ function sourceInput(value) {
   return source;
 }
 
-export function createAgentManagementHandler({ createClient, env = {}, fetchImpl = globalThis.fetch, timeoutMs = 12000, providerTimeoutMs = 9000 } = {}) {
+export function createAgentManagementHandler({ createClient, env = {}, fetchImpl = globalThis.fetch, timeoutMs = 12000, providerTimeoutMs = 9000, now = () => new Date() } = {}) {
   if (typeof createClient !== 'function' || typeof fetchImpl !== 'function' || !Number.isSafeInteger(timeoutMs) || timeoutMs < 10 || timeoutMs > 30000 ||
-      !Number.isSafeInteger(providerTimeoutMs) || providerTimeoutMs < 10 || providerTimeoutMs > 10000) throw new TypeError('Invalid Agent handler dependencies.');
+      !Number.isSafeInteger(providerTimeoutMs) || providerTimeoutMs < 10 || providerTimeoutMs > 10000 || typeof now!=='function') throw new TypeError('Invalid Agent handler dependencies.');
   const get = name => typeof env === 'function' ? env(name) : env[name];
-  const running = new Set(), attempts = new Map();
+  const running = new Set(), attempts = new Map(), gatewayStatusCache = new Map();
+  async function gatewayRequest(config,organizationId,path,{body,signal,timeout=providerTimeoutMs}={}) {
+    const controller=new AbortController();let timer;
+    const deadline=new Promise((_,reject)=>{timer=setTimeout(()=>{controller.abort();reject(new Error('gateway timeout'));},timeout);});
+    try {
+      return await Promise.race([deadline,(async()=>{
+        const response=await fetchImpl(config.base+path,{method:body?'POST':'GET',redirect:'error',signal:signal?AbortSignal.any([signal,controller.signal]):controller.signal,
+          headers:{Authorization:`Bearer ${config.token}`,'x-organization-id':organizationId,...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{})});
+        if(!response.ok){await response.body?.cancel().catch(()=>{});throw new Error('gateway rejected');}
+        return boundedJson(response,path==='/status'?8192:262144,controller.signal);
+      })()]);
+    } finally {clearTimeout(timer);controller.abort();}
+  }
+  async function gatewayReadiness(config,organizationId,signal) {
+    const key=config.base+':'+organizationId,cached=gatewayStatusCache.get(key);
+    if(cached&&cached.token===config.token&&cached.until>Date.now())return cached.value;
+    let value={configured:false,model:null,unavailable:true};
+    try {
+      const data=await gatewayRequest(config,organizationId,'/status',{signal,timeout:Math.min(2000,Math.max(10,timeoutMs-50))});
+      const validModel=typeof data?.model==='string'&&/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/u.test(data.model)&&!data.model.includes(config.token);
+      if(data?.ok===true&&typeof data.configured==='boolean'&&data.autoReply===false)value={configured:data.configured===true&&validModel,model:validModel?data.model:null,unavailable:false};
+    } catch {/* A missing/unavailable gateway keeps factual drafting available. */}
+    if(gatewayStatusCache.size>=1000)gatewayStatusCache.clear();
+    gatewayStatusCache.set(key,{token:config.token,until:Date.now()+(value.unavailable?3000:15000),value});return value;
+  }
   return async request => {
     const requestId = crypto.randomUUID(), verifiedAt = new Date().toISOString(), origin = request.headers.get('origin') || ''; let allowed;
     const json = (status, value) => new Response(JSON.stringify({ ...value, requestId }), { status, headers: {
@@ -230,8 +291,8 @@ export function createAgentManagementHandler({ createClient, env = {}, fetchImpl
         const authorization = request.headers.get('authorization') || '';
         if (!/^Bearer [A-Za-z0-9._~-]{1,4096}$/u.test(authorization)) fail(401,'unauthorized','Эхлээд нэвтэрнэ үү.');
         const body = await boundedJson(request,65536,controller.signal);
-        if (!object(body) || !['status','load','catalog','linkProduct','saveSettings','saveSource','archiveSource','import','preview'].includes(body.action) || !UUID.test(body.pageId || '')) fail(400,'invalid_request','Үйлдэл эсвэл Page сонголт буруу байна.');
-        exact(body,['status','load'].includes(body.action) ? ['action','pageId'] : body.action === 'catalog' ? ['action','pageId','query'] : body.action === 'linkProduct' ? ['action','pageId','productId'] : body.action === 'saveSettings' ? ['action','pageId','settings'] : body.action === 'saveSource' ? ['action','pageId','source'] : body.action === 'archiveSource' ? ['action','pageId','id','expectedVersion'] : body.action === 'import' ? ['action','pageId','kind','reference'] : ['action','pageId','channel','message','sourceId']);
+        if (!object(body) || !['status','load','usage','catalog','linkProduct','saveSettings','saveSource','archiveSource','import','preview'].includes(body.action) || !UUID.test(body.pageId || '')) fail(400,'invalid_request','Үйлдэл эсвэл Page сонголт буруу байна.');
+        exact(body,['status','load'].includes(body.action) ? ['action','pageId'] : body.action === 'usage' ? ['action','pageId','period'] : body.action === 'catalog' ? ['action','pageId','query'] : body.action === 'linkProduct' ? ['action','pageId','productId'] : body.action === 'saveSettings' ? ['action','pageId','settings'] : body.action === 'saveSource' ? ['action','pageId','source'] : body.action === 'archiveSource' ? ['action','pageId','id','expectedVersion'] : body.action === 'import' ? ['action','pageId','kind','reference'] : ['action','pageId','channel','message','sourceId']);
         if (body.action==='catalog'&&(body.query!==undefined&&(typeof body.query!=='string'||body.query.length>120||CONTROLS.test(body.query)))) fail(400,'invalid_query','Барааны нэр эсвэл SKU-г 120 тэмдэгтэд багтаана уу.');
         if (body.action==='linkProduct'&&!UUID.test(body.productId||'')) fail(400,'invalid_product','ERP бараа сонгоно уу.');
         if (body.action === 'import' && !['post','video'].includes(body.kind)) fail(400,'invalid_request','Пост эсвэл бичлэг сонгоно уу.');
@@ -243,7 +304,7 @@ export function createAgentManagementHandler({ createClient, env = {}, fetchImpl
         const { data:identity,error:identityError } = await caller.auth.getUser(authorization.slice(7));
         const actor = identity?.user;
         if (identityError || !UUID.test(actor?.id || '') || actor.is_anonymous === true) fail(401,'unauthorized','Нэвтрэх хугацаа дууссан байна.');
-        const writing = !['status','load','catalog'].includes(body.action); let organizationId;
+        const writing = !['status','load','catalog','usage'].includes(body.action); let organizationId;
         const gate = async () => {
           if (controller.signal.aborted) throw new Error('aborted');
           // profiles has the restrictive live-session RLS gate. No JWT metadata
@@ -265,12 +326,20 @@ export function createAgentManagementHandler({ createClient, env = {}, fetchImpl
           return page;
         };
         const page = await gate();
-        const apiKey = get('OPENAI_API_KEY') || '', model = get('AGENT_AI_MODEL') || '';
+        const gatewayRequested=Boolean(get('AGENT_AI_GATEWAY_URL')||get('AGENT_AI_GATEWAY_TOKEN'));
+        const gateway=gatewayConfiguration(get('AGENT_AI_GATEWAY_URL'),get('AGENT_AI_GATEWAY_TOKEN'));
+        const apiKey = gatewayRequested?'':get('OPENAI_API_KEY') || '';
+        let model = gatewayRequested?'':get('AGENT_AI_MODEL') || '';
         const metaToken = get('AGENT_META_PAGE_TOKEN') || '', externalPage = get('AGENT_META_PAGE_ID') || '';
-        const validModel = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/u.test(model);
-        const aiConfigured = Boolean(apiKey.trim() && validModel);
+        let validModel = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/u.test(model);
+        let aiConfigured = Boolean(apiKey.trim() && validModel),gatewayUnavailable=false;
+        if(gateway) {
+          const status=await gatewayReadiness(gateway,organizationId,controller.signal);
+          aiConfigured=status.configured;model=status.model||'';validModel=Boolean(status.model);gatewayUnavailable=status.unavailable;
+        }
         const facebookConfigured = Boolean(metaToken.trim() && !/[\r\n]/u.test(metaToken) && ID.test(externalPage) && page.external_page_id === externalPage);
-        if (body.action === 'status') return {ok:true,capabilities:{aiConfigured,facebookConfigured,model:validModel ? model : null,suggestionOnly:true}};
+        const capabilities={aiConfigured,facebookConfigured,model:validModel?model:null,suggestionOnly:true,gatewayConfigured:Boolean(gateway),aiBackend:gatewayRequested?'render':aiConfigured?'direct':'none',...(gatewayUnavailable?{gatewayUnavailable:true}:{})};
+        if (body.action === 'status') return {ok:true,capabilities};
         if (['import','preview'].includes(body.action)) {
           activeKey = `${actor.id}:${body.action}`;
           const now = Date.now(), recent = (attempts.get(activeKey) || []).filter(at => at > now-60000);
@@ -281,7 +350,7 @@ export function createAgentManagementHandler({ createClient, env = {}, fetchImpl
           }
           running.add(activeKey); acquired = true; recent.push(now); attempts.set(activeKey,recent);
         }
-        const secrets = [apiKey,metaToken,authorization.slice(7)].filter(s => s.length >= 8);
+        const secrets = [apiKey,metaToken,get('AGENT_AI_GATEWAY_TOKEN')||'',authorization.slice(7)].filter(s => s.length >= 8);
         const secretIn = value => secrets.some(secret => JSON.stringify(value).includes(secret)) || /\bsk-(?:proj-)?[a-z0-9_-]{16,}/iu.test(JSON.stringify(value));
         const loadRows = async () => {
           const result = await caller.from('social_knowledge_entries').select('id,organization_id,page_id,title,answer,is_active,updated_at,source_reply_id')
@@ -290,6 +359,42 @@ export function createAgentManagementHandler({ createClient, env = {}, fetchImpl
           if (!Array.isArray(result?.data)) fail(422,'invalid_knowledge','AI мэдээллийн бүтэц буруу байна.');
           return result.data;
         };
+        const recordUsage = async usage => {
+          try {
+            const stamp=now().toISOString();
+            const metadata={schema:'momo.agent.usage.v1',requestId,organizationId,pageId:body.pageId,backend:gateway?'render':'direct',model,channel:body.channel,recordedAt:stamp,usage};
+            const payload={id:requestId,organization_id:organizationId,page_id:body.pageId,title:'AI хэрэглээ · '+requestId,answer:JSON.stringify(metadata),source_reply_id:USAGE,approved_by:actor.id,is_active:true,created_at:stamp,updated_at:stamp};
+            const result=await caller.from('social_knowledge_entries').insert(payload).select('id').single();
+            if(!result?.error&&result?.data?.id===requestId)return true;
+            if(result?.error?.code==='23505') {
+              const existing=await caller.from('social_knowledge_entries').select('id,organization_id,page_id,source_reply_id').eq('id',requestId).eq('organization_id',organizationId).eq('page_id',body.pageId).eq('source_reply_id',USAGE).maybeSingle();
+              return !existing?.error&&existing?.data?.id===requestId;
+            }
+          } catch {/* Preserve the draft if only metadata storage failed. */}
+          return false;
+        };
+        if(body.action==='usage') {
+          const period=usagePeriod(body.period||'month',now());
+          const result=await caller.from('social_knowledge_entries').select('id,organization_id,page_id,answer,created_at,source_reply_id')
+            .eq('organization_id',organizationId).eq('page_id',body.pageId).eq('source_reply_id',USAGE).gte('created_at',period.periodStart).lt('created_at',period.periodEnd).order('created_at',{ascending:false}).limit(1001);
+          if(result?.error||!Array.isArray(result?.data))fail(503,'usage_unavailable','AI хэрэглээний бүртгэлийг уншиж чадсангүй. Тэг зардал гэж үзэхгүй.');
+          let partial=result.data.length>1000,invalidRecords=0,uncostedCalls=0,unknownTokenCalls=0,knownCostUsdEstimate=0;
+          const totals={inputTokens:0,outputTokens:0,cachedInputTokens:0,totalTokens:0};let calls=0;
+          for(const row of result.data.slice(0,1000)) {
+            try {
+              if(row.organization_id!==organizationId||row.page_id!==body.pageId||row.source_reply_id!==USAGE||!UUID.test(row.id||'')||typeof row.answer!=='string'||row.answer.length>12000)throw new Error('invalid ledger scope');
+              const value=JSON.parse(row.answer);
+              if(value.schema!=='momo.agent.usage.v1'||value.requestId!==row.id||value.organizationId!==organizationId||value.pageId!==body.pageId||!['render','direct'].includes(value.backend)||!['messenger','comment'].includes(value.channel)||typeof value.model!=='string'||!/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/u.test(value.model))throw new Error('invalid ledger');
+              const usage=validatedUsage(value.usage);calls++;
+              if(usage.costUsdEstimate===null)uncostedCalls++;else knownCostUsdEstimate+=usage.costUsdEstimate;
+              if(Object.keys(totals).some(key=>usage[key]===null))unknownTokenCalls++;
+              for(const key of Object.keys(totals))totals[key]=totals[key]===null||usage[key]===null?null:totals[key]+usage[key];
+            } catch {invalidRecords++;partial=true;}
+          }
+          await gate();
+          knownCostUsdEstimate=Number(knownCostUsdEstimate.toFixed(12));
+          return {ok:true,usage:{...period,calls,...totals,costUsdEstimate:partial||uncostedCalls?null:knownCostUsdEstimate,knownCostUsdEstimate,uncostedCalls,unknownTokenCalls,invalidRecords,partial,limit:1000,scope:'recorded-ai-calls',currency:'USD',costIsEstimate:true}};
+        }
         const erpProducts = async ({ids,query=''}={}) => {
           const permission=await caller.rpc('has_permission',{required_permission:'products.read'});
           if (permission?.error||permission?.data!==true) return {available:false,products:[]};
@@ -334,7 +439,7 @@ export function createAgentManagementHandler({ createClient, env = {}, fetchImpl
             const saved=knowledge.settings;
             return {ok:true,settings:saved?{version:saved.revision,name:saved.name,instructions:saved.instructions,deliveryConditions:saved.deliveryConditions,enabled:saved.enabled,messengerEnabled:saved.messengerEnabled,commentsEnabled:saved.commentsEnabled}:{...DEFAULTS},
               sources:knowledge.sources.map(source=>({id:source.id,version:source.revision,kind:source.kind,title:source.title,text:source.text,url:source.url,enabled:source.enabled,updatedAt:source.updatedAt,...(source.erpProductId?{erpProductId:source.erpProductId}:{})})),
-              capabilities:{aiConfigured,facebookConfigured,model:validModel?model:null,suggestionOnly:true}};
+              capabilities};
           }
           let previous,data,id,marker;
           const conflict=()=>fail(409,'version_conflict','Мэдээлэл өөр цонхноос шинэчлэгдсэн байна. Дахин ачаалж шалгаад хадгална уу.');
@@ -414,25 +519,37 @@ export function createAgentManagementHandler({ createClient, env = {}, fetchImpl
         const erpVersion=JSON.stringify(selected.filter(source=>source.erpProductId).map(source=>source.erpFacts));
         let customerMessage = minimized(body.message);
         for (const secret of secrets) customerMessage = customerMessage.replaceAll(secret,'[нууц утга хассан]');
-        let generated;
+        let generated,usage;
         try {
-          const response = await fetchImpl('https://api.openai.com/v1/responses',{method:'POST',redirect:'error',signal:AbortSignal.any([controller.signal,AbortSignal.timeout(providerTimeoutMs)]),
-            headers:{'Content-Type':'application/json',Authorization:`Bearer ${apiKey}`},body:JSON.stringify({model,store:false,max_output_tokens:1200,reasoning:{effort:'low'},
-              input:[{role:'system',content:CORE},{role:'developer',content:`Agent нэр: ${settings.name}\nАдмины хариулах заавар:\n${settings.instructions}`},
-                {role:'user',content:JSON.stringify({channel:body.channel,customerMessage,deliveryConditions:settings.deliveryConditions,knowledge:selected.map(s => ({id:s.id,kind:s.kind,title:s.title,text:s.text,updatedAt:s.updatedAt,...(s.erpFacts?{erpFacts:s.erpFacts}:{})}))})}],
-              text:{format:{type:'json_schema',name:'shop_reply',strict:true,schema:{type:'object',properties:{text:{type:'string'},needsReview:{type:'boolean'}},required:['text','needsReview'],additionalProperties:false}}}})});
-          if (!response.ok) { await response.body?.cancel().catch(() => {}); throw new Error('provider rejected'); }
-          const data = await boundedJson(response,262144,controller.signal);
-          if (!object(data) || data.status !== 'completed' || !Array.isArray(data.output)) throw new Error('incomplete response');
-          const output = data.output.filter(item => item.type === 'message' && item.role === 'assistant').flatMap(item => item.content || []).filter(item => item.type === 'output_text').map(item => item.text).join('');
-          generated = JSON.parse(output);
-          if (!object(generated) || typeof generated.text !== 'string' || !generated.text.trim() || generated.text.length > 2000 || typeof generated.needsReview !== 'boolean' || secretIn(generated) ||
+          const sources=selected.map(s=>({id:s.id,kind:s.kind,title:s.title,text:s.text,updatedAt:s.updatedAt,...(s.erpFacts?{erpFacts:s.erpFacts}:{})}));
+          if(gateway) {
+            const data=await gatewayRequest(gateway,organizationId,'/draft',{signal:controller.signal,body:{organizationId,pageId:body.pageId,requestId,channel:body.channel,message:customerMessage,instructions:settings.instructions,deliveryConditions:settings.deliveryConditions,sources}});
+            if(data?.ok!==true||data.source!=='openai-responses'||typeof data.model!=='string'||!/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/u.test(data.model))throw new Error('invalid gateway reply');
+            model=data.model;generated={text:data.text,needsReview:data.needsReview};usage=validatedUsage(data.usage);
+          } else {
+            const response = await fetchImpl('https://api.openai.com/v1/responses',{method:'POST',redirect:'error',signal:AbortSignal.any([controller.signal,AbortSignal.timeout(providerTimeoutMs)]),
+              headers:{'Content-Type':'application/json',Authorization:`Bearer ${apiKey}`},body:JSON.stringify({model,store:false,max_output_tokens:1200,reasoning:{effort:'low'},
+                input:[{role:'system',content:CORE},{role:'developer',content:`Agent нэр: ${settings.name}\nАдмины хариулах заавар:\n${settings.instructions}`},
+                  {role:'user',content:JSON.stringify({channel:body.channel,customerMessage,deliveryConditions:settings.deliveryConditions,knowledge:sources})}],
+                text:{format:{type:'json_schema',name:'shop_reply',strict:true,schema:{type:'object',properties:{text:{type:'string'},needsReview:{type:'boolean'}},required:['text','needsReview'],additionalProperties:false}}}})});
+            if (!response.ok) { await response.body?.cancel().catch(() => {}); throw new Error('provider rejected'); }
+            const data = await boundedJson(response,262144,controller.signal);
+            if (!object(data) || data.status !== 'completed' || !Array.isArray(data.output)) throw new Error('incomplete response');
+            const output = data.output.filter(item => item.type === 'message' && item.role === 'assistant').flatMap(item => item.content || []).filter(item => item.type === 'output_text').map(item => item.text).join('');
+            generated = JSON.parse(output);
+            usage=validatedUsage({inputTokens:data.usage?.input_tokens,outputTokens:data.usage?.output_tokens,cachedInputTokens:data.usage?.input_tokens_details?.cached_tokens,totalTokens:data.usage?.total_tokens});
+          }
+          if (!object(generated) || typeof generated.text !== 'string' || !generated.text.trim() || generated.text.length > 2000 || typeof generated.needsReview !== 'boolean' || secretIn({generated,model}) ||
               (body.channel === 'comment' && (new RegExp(PHONE.source,'u').test(generated.text) || new RegExp(EMAIL.source,'iu').test(generated.text)))) throw new Error('invalid output');
-        } catch { fail(502,'ai_provider_error','AI хариу бэлтгэж чадсангүй. Серверийн түлхүүр, загварын эрх болон API үлдэгдлийг шалгана уу.'); }
+        } catch {
+          if(gateway) {await gate();return {...factualDraft(selected,settings,body),usageRecorded:false,usageWarning:'AI үйлчилгээний үр дүн болон хэрэглээг баталгаажуулж чадсангүй. Баталгаатай мэдээллээр draft бэлтгэлээ; хэрэглээний бүртгэл дутуу байж болно.'};}
+          fail(502,'ai_provider_error','AI хариу бэлтгэж чадсангүй. Серверийн түлхүүр, загварын эрх болон API үлдэгдлийг шалгана уу.');
+        }
         await gate();
+        const usageRecorded=await recordUsage(usage);
         if (knowledgeVersion !== fingerprint(await loadRows())) fail(409,'knowledge_changed','Заавар эсвэл барааны мэдээлэл шинэчлэгдсэн байна. Хариуг дахин бэлтгэнэ үү.');
         if(erpVersion!==JSON.stringify((await hydrateProducts(selected)).filter(source=>source.erpProductId).map(source=>source.erpFacts)))fail(409,'erp_product_changed','ERP-ийн үнэ эсвэл үлдэгдэл өөрчлөгдлөө. Хариуг дахин бэлтгэнэ үү.');
-        return {ok:true,text:generated.text.trim(),source:'openai-responses',model,matchedSources:selected.map(s => ({id:s.id,title:s.title})),needsReview:generated.needsReview};
+        return {ok:true,text:generated.text.trim(),source:'openai-responses',model,matchedSources:selected.map(s => ({id:s.id,title:s.title})),needsReview:generated.needsReview,usage,usageRecorded,...(!usageRecorded?{usageWarning:'AI хариу бэлэн болсон ч хэрэглээний бүртгэлийг хадгалж чадсангүй. Тайлангийн дүн дутуу байж болно.'}:{})};
       })()]);
       return json(200,result);
     } catch (error) {

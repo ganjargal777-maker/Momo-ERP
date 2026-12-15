@@ -48,6 +48,7 @@ test('Messenger sales canonical evidence quote confirmation stock atomicity and 
   await db.query("insert into public.products(id,organization_id,name,sku,sale_price,cost_price) values($1,$2,'Synthetic serum','SYN-01',100,60)",[ids.product,ids.org]);await db.query("insert into public.warehouses(id,organization_id,name) values($1,$2,'Synthetic warehouse')",[ids.warehouse,ids.org]);await db.query('insert into public.inventory_balances(organization_id,warehouse_id,product_id,quantity) values($1,$2,$3,30)',[ids.org,ids.warehouse,ids.product]);
   const sql=await readFile(join(dir,target),'utf8');await db.query('begin');await db.query(sql);await db.query('rollback');assert.equal((await db.query("select to_regclass('momo_sales_private.cycles') value")).rows[0].value,null);await db.query(sql);
   for(const file of(await readdir(dir)).filter(f=>f.endsWith('.sql')&&f>target).sort())await db.query((await readFile(join(dir,file),'utf8')).replace(/\r\n/gu,'\n'));
+  for(const table of['momo_employee_private.invitation_scope_baselines','momo_reports_private.flexible_scope_baselines','momo_employee_private.appointment_invitation_baselines','momo_regional_private.order_payment_recoveries'])assert.ok((await db.query('select to_regclass($1) value',[table])).rows[0].value,table);
   await p9('init',{operationId:randomUUID(),retryBaseMs:50,maxAttempts:3});await p9('bind_page',{operationId:randomUUID()});
   const {createSalesWorker}=await import(pathToFileURL(join(botRoot,'src/sales-worker.js')).href);
   worker=createSalesWorker({phase9SalesEnabled:true,phase9SalesIntervalMs:1000},{pageIds:[pageId],forPage:()=>({pageId,request:async(op,args)=>{if(op==='sales_apply')captured.set(args.conversationId,structuredClone(args));try{return await sales(op,args);}catch(error){workerErrors.push({code:error.code,message:error.message});throw error;}}})});
@@ -113,7 +114,7 @@ test('Messenger sales canonical evidence quote confirmation stock atomicity and 
    await db.query(await readFile(join(root,'supabase/rollback',target),'utf8'));assert.deepEqual(await Promise.all(tables.map(count)),before);assert.equal((await db.query('select bool_or(enabled or auto_order_enabled) value from momo_sales_private.page_policies')).rows[0].value,false);
    await assert.rejects(()=>sales('sales_pending',{}),e=>e.code==='42501');await assert.rejects(()=>admin('core_messenger_sales_overview'),e=>e.code==='42501');
   });
-  proof={status:'PASS',scope:'isolated synthetic PostgreSQL17 with canonical Phase8/9',migration_sha256:createHash('sha256').update(sql).digest('hex'),checks,production_writes:0,provider_requests:0,real_meta_sends:0};
+  proof={status:'PASS',scope:'isolated synthetic PostgreSQL17 full merged ERP chain with canonical Phase8/9',erp_migrations:(await readdir(dir)).filter(f=>f.endsWith('.sql')&&!skip.has(f)).sort(),excluded_production_bootstrap:[...skip],migration_sha256:createHash('sha256').update(sql).digest('hex'),checks,production_writes:0,provider_requests:0,real_meta_sends:0};
  }finally{if(worker)await worker.close();if(db)await db.end();if(cluster)await cluster.stop();}
  if(proof)await writeFile(join(root,'docs/evidence/messenger-sales-local.json'),JSON.stringify({...proof,fixture_cleaned:true},null,2)+'\n');
 });
