@@ -1,0 +1,38 @@
+{
+  "checkedAtUtc": "2026-12-15T06:07:28.497Z",
+  "scope": "manager-head-employee-invitation-only",
+  "local": {
+    "database": "PASS",
+    "realAuthPostgrestMailpit": "PASS",
+    "invitationAndHistoryBrowser": "PASS",
+    "edgeHandlerGuards": "PASS",
+    "exactFourFunctionRollback": "PASS",
+    "retainedRolesTeamsStaffAndAudit": "PASS",
+    "lastAdminAndScopeGuards": "PASS"
+  },
+  "hosted": {
+    "status": "PENDING",
+    "productionEmailSent": false
+  },
+  "files": {
+    "migration": "20261215055649_employee_invitation_scope.sql",
+    "sha256": "7d39e7284066763598bc2791126271fc6aac93420ae996244563a769087bc112",
+    "rollbackSha256": "4ad19625803d3af5dbcb8f9109b77a4b1e4b50a3d707152a09191fb41457715c"
+  },
+  "backup": {
+    "priorVerifiedProductionBackup": "docs/evidence/role-admin-restore-gate.json",
+    "freshAffectedFunctions": 4,
+    "freshEdgeVersion": 24,
+    "privateBundleSha256": "6d8a4edb88fabf985001c69e725f04811cc3415824ad14a514514e34dad1614f",
+    "credentialsLogged": false
+  },
+  "boundaries": {
+    "canonicalEmployeeAndExistingHoldersUnchanged": true,
+    "assignmentPermissionRulesUnchanged": true,
+    "teamDepartmentCeilingPreserved": true,
+    "serviceCredentialServerOnly": true,
+    "verifyJwt": true,
+    "paidResourcesCreated": 0,
+    "unrelatedModulesChanged": false
+  }
+}
