@@ -3,6 +3,9 @@
   "framework": null,
   "buildCommand": "npm run build",
   "outputDirectory": "build",
+  "git": {
+    "deploymentEnabled": { "codex/erp-independent-release-20261215": false }
+  },
   "headers": [
     { "source": "/runtime-config.js", "headers": [{ "key": "Cache-Control", "value": "no-store, max-age=0" }] },
     { "source": "/auth.js", "headers": [{ "key": "Cache-Control", "value": "no-cache, max-age=0, must-revalidate" }] },

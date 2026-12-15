@@ -3,7 +3,7 @@
   'use strict';
   const h = value => String(value ?? '').replace(/[&<>"']/gu, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]);
   const labelDate = value => value ? new Date(value).toLocaleString('mn-MN', { timeZone: 'Asia/Ulaanbaatar', dateStyle: 'short', timeStyle: 'short' }) : '—';
-  const deliveryLabels = { pending: 'Хүлээгдэж буй', assigned: 'Хуваарилсан', in_transit: 'Замд', delivered: 'Хүргэгдсэн', failed: 'Амжилтгүй', returned: 'Буцсан' };
+  const deliveryLabels = { pending: 'Хүлээгдэж буй', assigned: 'Хуваарилсан', in_transit: 'Хүргэлтэд гарсан', delivered: 'Амжилттай хүргэгдсэн', failed: 'Амжилтгүй', postponed:'Хойшилсон', returned: 'Буцаагдсан' };
   const q = selector => document.querySelector(selector);
   const set = (selector, value) => { const element = q(selector); if (element) element.textContent = value ?? '—'; };
   window.addEventListener('momo:core-ready', () => {
@@ -60,7 +60,7 @@
     function displayOrder(item) {
       return { ...item, databaseId: item.id, displayId: `ORD-${item.order_number}`, customer: item.customer_name, phone: item.phone_normalized,
         product: (item.order_items ?? []).map(line => `${line.products?.name ?? line.product_id} × ${line.quantity}`).join(', '), amount: Number(item.collect_amount),
-        productAmount: Number(item.product_total), statusLabel: format.orderLabels[item.status], address: item.delivery_address, date: labelDate(item.created_at),
+        productAmount: Number(item.product_total), statusLabel: item.status==='new'&&item.confirmed_at?'Баталгаажсан':format.orderLabels[item.status], address: item.delivery_address, date: labelDate(item.created_at),
         dateKey: new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ulaanbaatar' }).format(new Date(item.created_at)) };
     }
     function mapRows() {

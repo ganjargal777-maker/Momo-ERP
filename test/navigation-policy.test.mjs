@@ -14,8 +14,8 @@ test('verified scoped Settings access exposes administration without business or
 
 test('operational release preserves Inbox default and permits authorized core deep links',()=>{
   const p=create({mode:'ai-social',can:()=>true});assert.equal(p.initial('orders'),'orders');assert.equal(p.initial('ai-assistant'),'ai-inbox');
-  for(const name of ['dashboard','leads','customers']){assert.equal(p.comingSoon(name),true);assert.equal(p.allowed(name),false);}
-  for(const name of ['orders','delivery','products','warehouse','finance']){assert.equal(p.comingSoon(name),false);assert.equal(p.allowed(name),true);assert.equal(p.initial(name),name);}
+  assert.equal(p.comingSoon('customers'),true);assert.equal(p.allowed('customers'),false);
+  for(const name of ['dashboard','leads','regional','orders','delivery','products','warehouse','finance']){assert.equal(p.comingSoon(name),false);assert.equal(p.allowed(name),true);assert.equal(p.initial(name),name);}
   assert.equal(p.comingSoon('settings'),false);assert.equal(p.allowed('settings'),true);assert.equal(p.initial('settings'),'settings');
   assert.equal(p.comingSoon('reports'),false);assert.equal(p.allowed('reports'),true);assert.equal(p.initial('reports'),'reports');
   assert.equal(p.allowed('ai-assistant'),true);assert.equal(p.allowed('ai-inbox'),true);

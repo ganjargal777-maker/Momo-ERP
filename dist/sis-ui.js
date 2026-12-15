@@ -58,7 +58,7 @@
     active?.destroy();
     const actor = identity(context), controller = new AbortController();
     let disposed = false, status = null, pending = false, reading = false, loaded = false, generation = 0, catalogGeneration = 0;
-    let preview = null, offset = 0, total = 0;
+    let preview = null, offset = 0, total = 0, preparation = null, prepareRequest = null;
     const current = () => !disposed && global.nexerpAuth === context && identity(context) === actor &&
       access?.auth === context && access.identity === actor && permitted(context);
     const rpc = async (name, payload) => {
@@ -96,11 +96,15 @@
     const previous = button('sis-catalog-previous', 'Өмнөх'), next = button('sis-catalog-next', 'Дараах');
     const range = node('span', { id: 'sis-catalog-range', className: 'sis-help' });
     const errorsHost = node('div', { id: 'sis-errors' }), historyHost = node('div', { id: 'sis-history' });
+    const preparationHost = node('div', { id: 'sis-preparation-list', 'aria-live': 'polite' });
+    const prepareBatch = button('sis-prepare-batch', 'Бэлэн бүртгэлийг багцад хадгалах');
     root.replaceChildren(
       node('header', { className: 'sis-heading' }, node('div', {}, node('p', { className: 'eyebrow', text: 'SIS × MOMO ERP' }),
         node('h2', { text: 'SIS холболт' }), node('p', { className: 'sis-help', text: 'Барааны эх сурвалж: SIS. Бүх цаг Улаанбаатарын цагаар.' })), badge), notice,
       node('section', { className: 'sis-card' }, node('div', { className: 'sis-actions' }, refresh, sync), timings, metrics, blockers),
       node('section', { className: 'sis-card' }, node('h3', { text: 'Автомат ажиллагааны хуваарь' }), settings),
+      node('section', { className: 'sis-card' }, node('h3', { text: '21:10 дамжуулалтын бэлтгэл' }),
+        node('p', { className: 'sis-help', text: 'Баталгаажсан, SIS-д бэлэн тэмдэглэсэн захиалга болон дугаарыг серверийн cutoff-оор тусдаа багцад хадгална. Бодит илгээлт болон автомат синк унтраалттай.' }), preparationHost, prepareBatch),
       node('section', { className: 'sis-card' }, node('h3', { text: 'SIS барааны Excel файл унших' }),
         node('p', { id: 'sis-import-help', className: 'sis-help', text: '10 MB хүртэлх SIS экспорт. Файлыг эхлээд энэ браузерт шалгана. Баталгаатай кодоор ERP бараатай холбоно; шинэ барааг шалгах жагсаалтад хадгална. Энэ горимд ERP үнэ, нэр, өртөг болон агуулахын үлдэгдэл өөрчлөгдөхгүй.' }),
         node('label', { for: 'sis-catalog-file', className: 'sis-file-label' }, 'SIS-ийн .xlsx экспорт', fileInput), importedAt, previewStatus, previewHost, apply),
@@ -118,6 +122,7 @@
       sync.disabled = busy || status?.settings?.provider_configured !== true;
       apply.disabled = busy || !preview || preview.result.errors.some(error => error.row === 1) || !preview.rows.length;
       searchButton.disabled = busy; previous.disabled = busy || offset <= 0; next.disabled = busy || offset + pageSize >= total;
+      prepareBatch.disabled = busy || !preparation;
       root.setAttribute('aria-busy', String(busy));
     }
     function table(headers, rows) {
@@ -176,13 +181,27 @@
       } catch (error) { if (current() && token === catalogGeneration) { catalogHost.textContent = friendly(error); range.textContent = ''; } }
       finally { if (current() && token === catalogGeneration) controls(); }
     }
+    async function loadPreparation() {
+      try {
+        const value = await rpc('sis_preparation_dashboard', {});
+        if (!current()) return;
+        if (value?.dispatch_enabled !== false || !Array.isArray(value.orders) || !Array.isArray(value.leads) || !Array.isArray(value.queue)) throw new Error('Invalid SIS preparation response');
+        preparation = value;
+        const rows = [...value.orders.map(row => [row.order_number ? 'ORD-' + row.order_number : row.id, 'Захиалга', row.customer_name, row.department, row.sales_channel, money(row.order_total), dateText(row.ready_at), row.queued ? 'Багцад хадгалсан' : row.eligible ? 'Энэ cutoff-д бэлэн' : 'Дараагийн cutoff']),
+          ...value.leads.map(row => [row.id, 'Дугаар', row.customer_name, row.department, row.sales_channel, '—', dateText(row.ready_at), row.queued ? 'Багцад хадгалсан' : row.eligible ? 'Энэ cutoff-д бэлэн' : 'Дараагийн cutoff'])];
+        preparationHost.replaceChildren(node('p', { className: 'sis-help', text: `Сүүлийн cutoff: ${dateText(value.cutoff_at)} · Дараагийн cutoff: ${dateText(value.next_cutoff_at)}. Бэлтгэсэн: ${value.counts?.prepared ?? 0} · Илгээсэн: ${value.counts?.sent ?? 0}.` }),
+          rows.length ? table(['Бүртгэл', 'Төрөл', 'Харилцагч', 'Алба', 'Суваг', 'Нийт', 'Бэлэн болсон', 'Бэлтгэл'], rows) : node('p', { className: 'sis-help', text: 'SIS-д бэлэн тэмдэглэсэн захиалга, дугаар алга.' }),
+          node('p', { className: 'sis-help', text: 'Хадгалсан багц: ' + value.queue.length + ' харагдаж байна. Эдгээр нь API холбогдоогүй тул илгээгдээгүй.' }),
+          value.queue.length ? table(['Төрөл', 'ERP бүртгэл', 'Төлөв', 'Cutoff'], value.queue.map(row => [row.kind === 'order' ? 'Захиалга' : 'Дугаар', row.erp_id, row.state === 'blocked' ? 'Илгээгээгүй · API идэвхгүй' : row.state, dateText(row.cutoff_at)])) : null);
+      } catch (error) { if (current()) { preparation = null; preparationHost.textContent = friendly(error); } }
+    }
     async function reload() {
       if (pending || !current()) return;
       pending = true; controls();
       try {
         const value = await rpc('sis_connection_status');
         if (!value || value.version !== 1 || !value.settings || !value.counts) throw new Error('Invalid status response');
-        status = value; loaded = true; renderStatus(); await loadCatalog();
+        status = value; loaded = true; renderStatus(); await loadCatalog(); await loadPreparation();
       } catch (error) { if (current()) { message(friendly(error), true); badge.textContent = 'Холболт шалгах'; } }
       finally { if (current()) { pending = false; controls(); } }
     }
@@ -249,6 +268,18 @@
         renderPreview();
       } catch (error) { if (current() && token === generation) previewStatus.textContent = error.message || 'Файлыг уншиж чадсангүй.'; }
       finally { if (current() && token === generation) { reading = false; controls(); } }
+    }, { signal: controller.signal });
+    prepareBatch.addEventListener('click', async () => {
+      if (pending || reading || !current() || !preparation) return;
+      pending = true; controls();
+      prepareRequest ??= { request_id: crypto.randomUUID(), expected_cutoff_at: preparation.cutoff_at };
+      try {
+        const result = await rpc('sis_prepare_batch', prepareRequest);
+        if (result?.dispatch_enabled !== false || !Number.isInteger(result.prepared)) throw new Error('Invalid preparation receipt');
+        prepareRequest = null; message(`${result.prepared} бүртгэлийг бэлтгэлийн багцад хадгаллаа. SIS рүү илгээгээгүй.`);
+        await loadPreparation();
+      } catch (error) { if (error?.code) prepareRequest = null; if (current()) message(friendly(error) + ' Ижил багцыг дахин шалгахад давхар бүртгэл үүсэхгүй.', true); }
+      finally { if (current()) { pending = false; controls(); } }
     }, { signal: controller.signal });
     apply.addEventListener('click', async () => {
       if (pending || reading || !preview || preview.result.errors.some(error => error.row === 1) || !preview.rows.length || !current()) return;

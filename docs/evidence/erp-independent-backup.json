@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "status": "FAIL",
+  "scope": "fresh-read-only-existing-owner-ERP-capture",
+  "projectRef": "lxjkkqypiwnnrjmnpick",
+  "protectedStage": "C:\\Users\\begii\\AppData\\Local\\Temp\\MomoERP-erp-existing-owner-20261215-293a58e4-c0ad-4723-b69c-c7462234b9df",
+  "productionBusinessWrites": 0,
+  "productionSchemaChanges": 0,
+  "newCredentialsIssued": 0,
+  "credentialsPrinted": false,
+  "rawRowsPrinted": false,
+  "sourceTransactionReadOnly": true,
+  "existingOwnerCredentialUsed": true,
+  "temporaryCredentialFileRemoved": true,
+  "priorReadonlyRoleFailure": {
+    "stage": "source_snapshot",
+    "sqlstate": "28P01",
+    "archiveCreated": false
+  },
+  "capture": {
+    "status": "FAIL",
+    "error": {
+      "stage": "source_snapshot",
+      "code": "capture_failed",
+      "sqlstate": "28P01"
+    },
+    "capturedAtUtc": "2026-12-15T06:06:14.487Z"
+  }
+}

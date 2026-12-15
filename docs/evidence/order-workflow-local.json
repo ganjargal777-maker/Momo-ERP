@@ -1,0 +1,46 @@
+{
+  "status": "PASS",
+  "scope": "isolated synthetic PostgreSQL17",
+  "migration_sha256": "87af0c2139a864db3ba7f79b3b89248188e273d46c69b2e5f100901aeb6d2d66",
+  "checks": [
+    {
+      "name": "workflow ACL denies staff foreign tenant and anonymous access; paused MOMY is excluded",
+      "status": "PASS"
+    },
+    {
+      "name": "rich creation reserves once with server prices fees assignment and total",
+      "status": "PASS"
+    },
+    {
+      "name": "Manager and Head read and assign only managed lower team through new and legacy paths",
+      "status": "PASS"
+    },
+    {
+      "name": "item replacement is atomic archives original costs and refuses stale edits or overselling",
+      "status": "PASS"
+    },
+    {
+      "name": "confirmation and explicit readiness are separate; edits reset confirmation and readiness",
+      "status": "PASS"
+    },
+    {
+      "name": "cancel-only permission cancels once without broader edit permission or stock duplication",
+      "status": "PASS"
+    },
+    {
+      "name": "lead readiness requires contact product assignment department channel and excludes converted records",
+      "status": "PASS"
+    },
+    {
+      "name": "SIS queue freezes only eligible ready rows once, late rows wait, and never dispatches",
+      "status": "PASS"
+    },
+    {
+      "name": "dispatched cost and stored session revocation stay protected; rollback retains source and queue",
+      "status": "PASS"
+    }
+  ],
+  "production_writes": 0,
+  "provider_requests": 0,
+  "fixture_cleaned": true
+}

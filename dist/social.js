@@ -302,5 +302,16 @@ document.querySelector('#save-ai').onclick=async()=>{
       syncAiControls();render();renderSavedReplies();renderPresence();
     }catch(error){aiReady=false;lastAiAnswer=null;syncAiControls();document.querySelector('#ai-mode').textContent='Өгөгдөл ачаалсангүй';document.querySelector('#social-mode').textContent='Schema/эрхийн алдаа';pane().innerHTML='<div class="panel social-disabled"><h2>Өгөгдөл ачаалсангүй</h2><p>'+esc(error.message)+'</p></div>';}
   }
+  window.addEventListener('momo:sales-open-conversation',async event=>{
+    if(!aiContextCurrent()||!auth.can('social_inbox.read'))return;
+    const {pageId,conversationId}=event.detail??{},uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
+    if(!uuid.test(pageId??'')||!uuid.test(conversationId??''))return;
+    try{if(!state.pages.length&&await reload(false)!==true)return;if(!aiContextCurrent())return;
+      const page=state.pages.find(p=>p.id===pageId&&p.is_active);if(!page)throw Error('Эх чатын Page харах эрх байхгүй.');
+      if(typeof window.showView==='function'&&window.showView('ai-inbox')===false)return;
+      activeTab='inbox';selectedTeamId='';selectedAgentId='';selectedStatus='';render();await selectInbox(pageId,'messenger');
+      if(aiContextCurrent()&&selectedPageId===pageId)await openConversation({id:conversationId});
+    }catch(error){if(aiContextCurrent())showError(error);}
+  });
   boot();window.lucide?.createIcons();
 })();

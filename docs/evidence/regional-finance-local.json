@@ -1,0 +1,43 @@
+{
+  "status": "PASS",
+  "scope": "isolated synthetic PostgreSQL17",
+  "checks": [
+    {
+      "name": "canonical finance counts original unlinked allocation once with prepaid obligation and no false receivable",
+      "status": "PASS"
+    },
+    {
+      "name": "cash reversal remains allowed and append-only while all dispatch paths hold the unpaid regional order",
+      "status": "PASS"
+    },
+    {
+      "name": "only designated verified exact unused replacement income clears hold without a new cash entry",
+      "status": "PASS"
+    },
+    {
+      "name": "actual delivered return exposes full customer refund and its later real reversal clears refund exactly once",
+      "status": "PASS"
+    },
+    {
+      "name": "direct replacement receipt uses total obligation and is counted once after allocation; delivered reversal becomes receivable",
+      "status": "PASS"
+    },
+    {
+      "name": "cancelled prepaid receipts remain refund liabilities without fabricating cash refunds or extra stock receipts",
+      "status": "PASS"
+    },
+    {
+      "name": "historical direct income with other category and its same-category reversal net to zero without phantom refunds",
+      "status": "PASS"
+    },
+    {
+      "name": "preserving rollback keeps accounting and payment holds for existing orders and disables only recovery entrypoints",
+      "status": "PASS"
+    }
+  ],
+  "migration_sha256": "c7a8e214ad10a0a39e0c7b08fe1f937c57f6b9bde999c923e8ac90d52ed13344",
+  "production_writes": 0,
+  "provider_requests": 0,
+  "payment_transactions": 0,
+  "fixture_cleaned": true
+}

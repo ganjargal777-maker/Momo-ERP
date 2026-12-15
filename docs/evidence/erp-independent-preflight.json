@@ -1,0 +1,87 @@
+{
+  "schemaVersion": 1,
+  "status": "BLOCKED",
+  "scope": "read-only-production-ERP-and-Messenger-release-prerequisites",
+  "checkedAtUtc": "2026-12-15T06:10:00Z",
+  "productionBusinessWrites": 0,
+  "productionSchemaChanges": 0,
+  "metaWrites": 0,
+  "realMessengerSends": 0,
+  "credentialsPrinted": false,
+  "rawBusinessRowsPrinted": false,
+  "erp": {
+    "projectRef": "lxjkkqypiwnnrjmnpick",
+    "migrationHead": "20261215054343",
+    "applicationSchemas": 10,
+    "applicationAuthHistoryTables": 124,
+    "productCount": 0,
+    "orderCount": 0,
+    "sisSchemaPresent": false,
+    "enabledSchedulerExtensions": [],
+    "vaultPresent": true,
+    "protectedSettingsCapabilityMd5": "f42b1eed0ff2ead9c45572b722311054",
+    "coreSourceColumnMetadataMd5": "91b15126eb6868d37dca51829547dd8e",
+    "productionFrontend": {
+      "commit": "da54a5c8767f25eddd5ebde43bdd0b4b67db7c57",
+      "githubDeployment": 8558502892,
+      "status": "success",
+      "url": "https://momo-boshfbyv7-momoshop1.vercel.app",
+      "origin": "https://erp.momoshop.mn",
+      "runtimeUiMode": "ai-social",
+      "phase9Messaging": true,
+      "coreCatalogAssetHttpStatus": 200,
+      "pipeline": "Existing GitHub main -> Vercel production. Draft branches create previews."
+    }
+  },
+  "backup": {
+    "currentLogicalCapture": "BLOCKED",
+    "receipt": "erp-independent-backup.json",
+    "attempts": [
+      {"method": "temporary read-only CLI role", "status": "FAIL", "stage": "source_snapshot", "sqlstate": "28P01", "sourceRowsRead": 0},
+      {"method": "existing owner-protected backup credential", "status": "FAIL", "stage": "source_snapshot", "sqlstate": "28P01", "sourceRowsRead": 0}
+    ],
+    "temporaryCredentialFilesRemoved": true,
+    "officialUi": {
+      "authenticated": true,
+      "latestPhysicalBackupUtc": "2026-12-14T22:44:19Z",
+      "controlsObserved": ["Physical", "Restore"],
+      "downloadControlObserved": false,
+      "restoreClicked": false,
+      "newProjectCreated": false,
+      "databasePasswordChanged": false
+    },
+    "historicalPhysicalArchive": {
+      "status": "PASS",
+      "scope": "Historical only; does not include current finance schema",
+      "capturedAtUtc": "2026-12-14T08:19:57.094Z",
+      "schemas": 9,
+      "tables": 104,
+      "filesHashVerified": 7,
+      "archiveSha256": "de35b18c2151cfec8dfb967bfd5ff8d80b88375c1838e51a0d600d468ccbce7e",
+      "containsCurrentFinanceSchema": false
+    }
+  },
+  "messenger": {
+    "serviceId": "srv-dc3vjhh7lnhs73evi2sg",
+    "workspaceId": "tea-dc3d7k8u01pc73eb9okg",
+    "origin": "https://momoshop-messenger-bot.onrender.com",
+    "branch": "codex/phase9-production-readiness",
+    "autoDeploy": false,
+    "currentBrowserVerifiedLiveCommit": "e2adf6cb7510cbdeb8213c266c60e1cc1a311804",
+    "currentBrowserVerifiedDeploy": "dep-dcgdiclbedkc73b27jdg",
+    "connectorEarlierCommitWasStale": "0b2347ad3e37ca78c8c95eee51b34211170c899d",
+    "safeEnvironmentValuesVerifiedInUi": {"AUTO_REPLY": "false", "BOT_MODE": "live", "META_PAGE_ID": "390502957490832"},
+    "secretVariablesRevealed": false,
+    "selectedNonsecretValuesRehidden": true,
+    "healthz": 200,
+    "ingressReadyz": 404,
+    "runtimeInterpretation": "Legacy SQLite path inferred from deployed source defaults, env-key inventory and public health shape. No claim of PostgreSQL ingress readiness.",
+    "disk": {"mountPath": "/var/data", "sizeGb": 1, "latestSnapshotUiLocalTime": "December 15, 2026 at 7:55 AM", "restorePerformed": false},
+    "erpPageRegistrationCount": 10,
+    "connectedPage": {"name": "MOMO SHOP Хороолол", "erpPageId": "a2aadc9f-f481-4025-96ff-ce57ed9e1668", "metaPageId": "390502957490832", "serverCredentialReferencePresent": true},
+    "pausedPageExcludedFromNewActivation": {"name": "Momy брэнд", "erpPageId": "854feefb-fb18-4d1f-b5d0-147d44d401f6", "metaPageId": "574979225690328", "historicalRowChanged": false},
+    "liveMetaPermissionGate": "NOT_VERIFIED",
+    "historicalMetaPermissionEvidence": "Nov 27 evidence is historical and cannot be counted as current Meta PASS."
+  },
+  "nextSafeStep": "Continue independent implementation and synthetic checks. Obtain a current backup through a working owner-approved database access route before production schema changes. For Messenger, preserve paused MOMY exclusion and complete current Meta/Page/backup gates before activation."
+}

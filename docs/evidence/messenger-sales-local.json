@@ -1,0 +1,47 @@
+{
+  "status": "PASS",
+  "scope": "isolated synthetic PostgreSQL17 with canonical Phase8/9",
+  "migration_sha256": "a15084f276a90255fd5cc93207d2d833c118465dd99425bf9ba9d364033a487d",
+  "checks": [
+    {
+      "name": "service-only ACL default-off intake and live administrator overview exclude MOMY and secrets",
+      "status": "PASS"
+    },
+    {
+      "name": "binding and conversation gates reject cross-tenant actor Page and paused/standby contexts",
+      "status": "PASS"
+    },
+    {
+      "name": "rapid historical phone/address messages create one attributed lead and one unsent quote, with exact replay",
+      "status": "PASS"
+    },
+    {
+      "name": "unsent quote, simulated delivery and unrelated sent text cannot authorize conversion",
+      "status": "PASS"
+    },
+    {
+      "name": "order conversion is atomic on failure then reserves once with exact cost and delivery snapshots",
+      "status": "PASS"
+    },
+    {
+      "name": "new purchase cannot reuse an earlier cycle phone/address and same phone can be provided again",
+      "status": "PASS"
+    },
+    {
+      "name": "changed live product facts invalidate prior quote and fresh drafts renew time and reply binding",
+      "status": "PASS"
+    },
+    {
+      "name": "regional intake preserves contact but cannot verify payment or produce an urban order",
+      "status": "PASS"
+    },
+    {
+      "name": "manual employee edits win, malformed timestamps are safe, rollback retains business and receipts",
+      "status": "PASS"
+    }
+  ],
+  "production_writes": 0,
+  "provider_requests": 0,
+  "real_meta_sends": 0,
+  "fixture_cleaned": true
+}
