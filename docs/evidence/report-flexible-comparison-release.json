@@ -1,0 +1,236 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-12-15",
+  "scope": "MOMO ERP flexible report comparisons, scoped filters, exports and gated insights",
+  "release": {
+    "featureCommit": "93637edd6fc70056c35e68f9ab326c43e5565be7",
+    "productionAssetCommit": "09b215eee2635961244c1703c8965b1f80d9cba2",
+    "branch": "codex/report-flexible-periods-20261215",
+    "origin": "https://erp.momoshop.mn",
+    "push": "PASS branch and main",
+    "vercel": "PASS success",
+    "deployment": "https://vercel.com/momoshop1/momo-erp/nQDVrWn3KCNAz3kxaPkvSaWL6DBC"
+  },
+  "implemented": {
+    "periods": [
+      "daily",
+      "weekly",
+      "monthly",
+      "custom"
+    ],
+    "filters": [
+      "department",
+      "branch_id",
+      "team_id",
+      "employee_id"
+    ],
+    "impact": "Shared absolute delta/relative percent/percentage points and inverse cost/cancellation semantic colors",
+    "departments": "Marketing, online_sales, retail, finance, existing purchasing and management; management uses authorized components, direct ERP unified totals avoid summing overlapping departments",
+    "exports": "Visible snapshot, fresh scope and cost-visibility proof, same analysis; reject changed source",
+    "manualData": "Unchanged; fine-grained IDs absent means omit shared aggregate with warning, daily/custom never prorates weekly sources",
+    "navigation": "Updated validation of released permission-bound routes, Inbox default retained; safe allowlist read from reviewed build commit",
+    "ai": "Evidence rules active; provider integration prepared, production providerReleaseApproved:false prevents paid requests even if an environment flag/key exists"
+  },
+  "tests": [
+    {
+      "command": "node --test test/report-flexible-period-model.test.mjs test/report-statistics-model.test.mjs test/report-model.test.mjs",
+      "status": "PASS",
+      "passed": 22,
+      "environment": "isolated model/date/calculation tests"
+    },
+    {
+      "command": "node --test --test-name-pattern \"absolute delta\" test/report-flexible-period-model.test.mjs",
+      "status": "PASS",
+      "passed": 1,
+      "note": "Targeted after adding inverse metric keys"
+    },
+    {
+      "command": "node --test test/report-two-period-ui.test.mjs",
+      "status": "PASS",
+      "passed": 1,
+      "environment": "isolated native browser; actual insights modules, synthetic service/provider, captured export snapshot"
+    },
+    {
+      "command": "node --test test/report-export.test.mjs test/report-meeting-export.test.mjs",
+      "status": "PASS",
+      "passed": 2,
+      "environment": "isolated native browser downloads"
+    },
+    {
+      "command": "node --test test/report-flexible-scope-db.local.test.mjs",
+      "status": "PASS",
+      "passed": 4,
+      "environment": "disposable Docker PostgreSQL17; Director/Manager/Head, unauthorized filters, time zone, retained data, exact rollback"
+    },
+    {
+      "command": "node --test test/report-flexible-service.test.mjs test/report-selected-period-service.test.mjs",
+      "status": "PASS",
+      "passed": 2,
+      "environment": "synthetic service, selected pairs, fresh snapshot parity including product data"
+    },
+    {
+      "command": "node --test test/report-comparison-analysis.test.mjs",
+      "status": "PASS",
+      "passed": 4,
+      "environment": "synthetic caller/provider; disabled paid default, privacy projection, changed data/scope denial, strict output and fresh recheck"
+    },
+    {
+      "command": "node --test test/production-navigation-check.test.mjs",
+      "status": "PASS",
+      "passed": 2,
+      "environment": "no network; permission navigation plus actual dotted vendor allowlist/traversal rejection"
+    }
+  ],
+  "productionVerification": {
+    "curatedBuild": "PASS 49 public files, legacy catalog excluded",
+    "publicHttp": "PASS 50 files with49 exact Git blobs including logo and validated generated runtime",
+    "navigation": "PASS Inbox default, 8 released views, 3 suspended views, no unheld route grants",
+    "httpEvidence": "report-flexible-comparison-http.json",
+    "edgeFunction": {
+      "name": "report-comparison-analysis",
+      "status": "ACTIVE",
+      "version": 1,
+      "verifyJwt": true,
+      "runtimePreflight": "PASS",
+      "invalidJwt": "PASS401",
+      "providerRequests": 0
+    },
+    "migration": {
+      "file": "20261215055805_flexible_report_scope_filters.sql",
+      "sha256": "b39551a60291129b50278954f51a033dd860f85ab878f1a5b94fb047acccb0b2",
+      "productionVersion": "20261215061002",
+      "status": "PASS",
+      "pinnedSourceDefinitions": 4,
+      "baselineRows": 2,
+      "exactBaselineDefinitions": "PASS",
+      "privateBaselineRls": true,
+      "anonAndAuthenticatedBaselineSelect": false,
+      "oldUnscopedDirectFunctionDenied": true,
+      "originalErpSourceUnchanged": true
+    }
+  },
+  "dataRetention": {
+    "beforeUtc": "2026-12-15T06:03:52.099086+00:00",
+    "afterUtc": "2026-12-15T06:10:41.57151+00:00",
+    "before": {
+      "report_count": 12,
+      "assignment_count": 18,
+      "latest_migration": "20261215054343",
+      "role_fingerprint": "ed655316271f1b2aed2c6f4068f7b642",
+      "report_fingerprint": "30843b2ea0f650f71db41c98989d943c",
+      "saved_target_values": 14,
+      "user_role_fingerprint": "2f37f35085712ae329bef87e02e08d72",
+      "assignment_fingerprint": "1a796de6b5e26d124aee7aeed64f9608",
+      "role_grant_fingerprint": "53ee3e29a2776f5e897501e2c33b39a2"
+    },
+    "after": {
+      "report_count": 12,
+      "assignment_count": 18,
+      "latest_migration": "20261215061002",
+      "role_fingerprint": "ed655316271f1b2aed2c6f4068f7b642",
+      "report_fingerprint": "30843b2ea0f650f71db41c98989d943c",
+      "saved_target_values": 14,
+      "user_role_fingerprint": "2f37f35085712ae329bef87e02e08d72",
+      "assignment_fingerprint": "1a796de6b5e26d124aee7aeed64f9608",
+      "role_grant_fingerprint": "53ee3e29a2776f5e897501e2c33b39a2"
+    },
+    "unchanged": {
+      "report_count": true,
+      "assignment_count": true,
+      "saved_target_values": true,
+      "report_fingerprint": true,
+      "assignment_fingerprint": true,
+      "role_fingerprint": true,
+      "role_grant_fingerprint": true,
+      "user_role_fingerprint": true
+    },
+    "productionBusinessRowsOrUserGrantWrites": 0,
+    "privateSourceBaselineWrites": 2
+  },
+  "backupRollback": {
+    "historicalVerifiedProductionBackup": "role-admin-backup.json; role-admin-data-retention.json; original archive retained",
+    "freshSourceBackupSha256": "c5e6371239e4aa96e553339a8abd82d4006a1f1541197eebd00a2f11c1d519c2",
+    "erpSourceBackupSha256": "dd32786941ae132d1087d1aacfff0df7e5d9134703cc0f455b6f2e81dff28a29",
+    "freshSourcesPrivateOwnerOnly": true,
+    "sourcePreconditionsMatchedBeforeApply": true,
+    "localExactRollback": "PASS; reports, targets, plans, grants and operational rows retained",
+    "fullProductionRestoreRepeated": "SKIPPED; additive read-only function release",
+    "rollbackFile": "supabase/rollback/20261215055805_flexible_report_scope_filters.sql"
+  },
+  "securityAdvisors": {
+    "warningCountsBeforeAndAfter": {
+      "authenticatedSecurityDefiner": 13,
+      "leakedPasswordProtection": 1
+    },
+    "newWarningFindings": 0,
+    "newPrivateNoPolicyBaselineTables": 1,
+    "note": "Expected private source baseline has RLS, no Data API grants or policies. Two unrelated invitation private tables appeared concurrently and were left untouched."
+  },
+  "resolvedFailures": [
+    {
+      "status": "FAIL",
+      "issue": "Initial scoped SQL JSONB concatenation operator precedence",
+      "resolution": "Fixed before final PostgreSQL scope/rollback run PASS"
+    },
+    {
+      "status": "FAIL",
+      "issue": "Synthetic marketing fixture had no Page attribution but expected unrelated revenue",
+      "resolution": "Corrected fixture expectation; final tests PASS"
+    },
+    {
+      "status": "FAIL",
+      "issue": "First production validator attempt rejected existing safe .min.js vendor filenames",
+      "networkRequests": 0,
+      "resolution": "Safe dotted filenames accepted; traversal still rejected, local2PASS and hosted50-file/navigationPASS"
+    },
+    {
+      "status": "FAIL",
+      "issue": "New backup files in sandbox TEMP were not persistent across process sessions",
+      "resolution": "Persisted exact captured source to explicit owner-only host TEMP files and verified hashes/readability"
+    },
+    {
+      "status": "FAIL",
+      "issue": "Main push initially rejected due to concurrent MOMO changes",
+      "resolution": "Merged disjoint current main preserving existing agent/invitation features, then normal push succeeded; no force push"
+    }
+  ],
+  "skipped": [
+    "Broad repeated regression/audits",
+    "Real employee impersonation or synthetic production business writes",
+    "Real paid OpenAI provider requests",
+    "OpenAI key/project/billing setup",
+    "Unrelated project configuration"
+  ],
+  "unchangedSystems": [
+    "AutoBoost",
+    "SAGE",
+    "Messenger Bot",
+    "OpenAI projects/API keys/billing"
+  ],
+  "remaining": {
+    "reportRelease": "Published and usable",
+    "aiProvider": "Paused before paid usage per existing owner instruction; server/provider configuration and explicit payment authorization still required for real AI generation",
+    "productionAuthCoverage": "Local live-session/RBAC/RLS tests and public deployed asset verification are distinguished; no claim of new logged-in real-employee production acceptance"
+  },
+  "affectedFiles": [
+    "dist/report-model.js",
+    "dist/report-statistics-model.js",
+    "dist/report-statistics.js",
+    "dist/report-weekly-comparison.js",
+    "dist/report-ui.js",
+    "dist/report-service.js",
+    "dist/report-export.js",
+    "dist/report-meeting-export.js",
+    "dist/report-insights-core.js",
+    "dist/report-insights.js",
+    "dist/reports.css",
+    "dist/index.html",
+    "scripts/build-deployment.mjs",
+    "scripts/validate-two-module-production-ui.mjs",
+    "supabase/config.toml",
+    "supabase/functions/report-comparison-analysis",
+    "supabase/migrations/20261215055805_flexible_report_scope_filters.sql",
+    "supabase/rollback/20261215055805_flexible_report_scope_filters.sql",
+    "focused tests and docs"
+  ]
+}
