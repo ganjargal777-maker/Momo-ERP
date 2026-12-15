@@ -1,0 +1,208 @@
+{
+  "schemaVersion": 1,
+  "status": "PASS",
+  "scope": "current-canonical-real-Auth-business-archive-ERP-forward-safe-rollback",
+  "projectRef": "lxjkkqypiwnnrjmnpick",
+  "startedAtUtc": "2026-12-15T07:49:05.646Z",
+  "productionWrites": 0,
+  "productionConnections": 0,
+  "providerRequests": 0,
+  "rawRowsPrinted": false,
+  "credentialsPrinted": false,
+  "checks": [
+    {
+      "name": "current-canonical-archive-restored-all-source-Auth-business-history-table-counts",
+      "status": "PASS",
+      "tables": 133
+    },
+    {
+      "name": "all-reviewed-forward-migrations-retain-original-row-multiplicity-private-ACLs-and-standalone-messaging",
+      "status": "PASS"
+    },
+    {
+      "name": "SIS-auto-and-cron-remain-disabled-authenticated-only-guarded-order-payment-entrypoints",
+      "status": "PASS"
+    },
+    {
+      "name": "old-main-orders-and-leads-selects-work-after-full-rollback-with-real-archived-live-admin-session",
+      "status": "PASS",
+      "countsOnly": true
+    },
+    {
+      "name": "single-forward-safe-rollback-retains-original-Auth-business-cash-history-and-revokes-new-write-APIs",
+      "status": "PASS"
+    }
+  ],
+  "protectedStage": "C:\\Users\\begii\\AppData\\Local\\Temp\\MomoERP-independent-restore-20261215-a216734f-60aa-4c2e-b2db-e78eb0bb0651",
+  "backup": {
+    "capturedAtUtc": "2026-12-15T07:47:58.789Z",
+    "archiveSha256": "765acdd783fc0c1bc394a58ce8b21087e154db341f5dc5b901e73cb273de5181",
+    "manifestSha256": "c13a8df4ad539a712d745c3217c8858285a4e342d7648c22d9a2bcc6227ec241",
+    "tables": 133,
+    "schemas": 11,
+    "ownerOnlyAclVerified": true
+  },
+  "migrations": [
+    {
+      "file": "20261215054241_sis_read_only_integration.sql",
+      "sha256": "99ae94c9fd09b802490098806a85e035f6245d3ccbef7ac2c12e485ed5d1ebd1"
+    },
+    {
+      "file": "20261215060203_core_product_detail.sql",
+      "sha256": "bbf15a3b1363aa76c70c0d5046c4c11b4c0000a25a75192f277de5e9b9ba48fd"
+    },
+    {
+      "file": "20261215060205_erp_order_workflow_preparation.sql",
+      "sha256": "87af0c2139a864db3ba7f79b3b89248188e273d46c69b2e5f100901aeb6d2d66"
+    },
+    {
+      "file": "20261215061229_messenger_sales_intake.sql",
+      "sha256": "a15084f276a90255fd5cc93207d2d833c118465dd99425bf9ba9d364033a487d"
+    },
+    {
+      "file": "20261215061309_erp_profit_advertising_attribution.sql",
+      "sha256": "129efac390b8664403b3f5685fec190c2573ef0de8a9a27afef4af550c1265db"
+    },
+    {
+      "file": "20261215062435_regional_sales_workspace.sql",
+      "sha256": "a3405c627a94d334be3227c12b408ef917c67aff65abaaa2fca54d51378757a9"
+    },
+    {
+      "file": "20261215062439_delivery_workflow.sql",
+      "sha256": "c7dac564186a1665291dbbdc02ed90fd28ccbe780daa500e081a6c821ede5417"
+    },
+    {
+      "file": "20261215062503_sales_dashboard_verified_metrics.sql",
+      "sha256": "43f8c9596c7aa44be0dace4c805a667a04ec7b37a1759f5a8aead0f8f05774c9"
+    },
+    {
+      "file": "20261215064004_regional_finance_payment_hold.sql",
+      "sha256": "c7a8e214ad10a0a39e0c7b08fe1f937c57f6b9bde999c923e8ac90d52ed13344"
+    },
+    {
+      "file": "20261215073045_marketing_navigation_scope.sql",
+      "sha256": "f91db6742c1bc780097c214eb14486ff48782addcaa5fd292102935b741009e1"
+    },
+    {
+      "file": "20261215073434_marketing_department_read_scope.sql",
+      "sha256": "8b477abf6a7a9583e5b8d8986d7f1055404ea28fabe08413b09d8af96dd204d8"
+    }
+  ],
+  "rollback": {
+    "files": [
+      {
+        "file": "20261215073434_marketing_department_read_scope.sql",
+        "sha256": "1dc3dca16099e15fd25bb3a56ef706d0d70ab6b29dea29c78cb5b0b87124cb74"
+      },
+      {
+        "file": "20261215073045_marketing_navigation_scope.sql",
+        "sha256": "c744319d963444b801bef7315104e17e76d226e621dc31a4bf1f0a818eaffa61"
+      },
+      {
+        "file": "20261215064004_regional_finance_payment_hold.sql",
+        "sha256": "7b43d3d8bf7419cd7a38e9587699217f882bad4ce4447e119e630ceec63a940b"
+      },
+      {
+        "file": "20261215062503_sales_dashboard_verified_metrics.sql",
+        "sha256": "1264ddd911436c030a7785025f23793b00184b93b81880efda0517233ae35df8"
+      },
+      {
+        "file": "20261215062439_delivery_workflow.sql",
+        "sha256": "873678f695f406d605cdb7b48d51b7c5e29048b66fe337c19c2fc92819f10a02"
+      },
+      {
+        "file": "20261215062435_regional_sales_workspace.sql",
+        "sha256": "480abf38aea32930ba493f99314ed821e5f14cfc8c87df2dfe0991559077abc9"
+      },
+      {
+        "file": "20261215061309_erp_profit_advertising_attribution.sql",
+        "sha256": "f42b041fc833b9a9615633935bc6c803eb658a1f6e57a49c71497ba98f415bbb"
+      },
+      {
+        "file": "20261215061229_messenger_sales_intake.sql",
+        "sha256": "bf44e831940cf024c5cd35c0128723be0a4ca52899b2b8b9ed05250b55b1710f"
+      },
+      {
+        "file": "20261215060205_erp_order_workflow_preparation.sql",
+        "sha256": "256aab048ef4813025808d4f988b08fb3ec67175940f89b977c05607c96183d5"
+      },
+      {
+        "file": "20261215060203_core_product_detail.sql",
+        "sha256": "5c77e83ada055903792b7ece899a5a97ef09bf085fb7429be57cb793cba22030"
+      },
+      {
+        "file": "20261215054241_sis_read_only_integration.sql",
+        "sha256": "b5126e442c6ad38d26d7352c610e58097cd6c2fe91524846c45ed2967b3649c6"
+      }
+    ],
+    "strategy": "Reverse file order; retain every original row, receipt, source mapping, cost snapshot and final-state/payment guard.",
+    "originalOrderLeadAndChildReadPoliciesRestored": true
+  },
+  "baselineMigrationHead": {
+    "version": "20261215073934",
+    "name": "marketing_content_tracker_scoped"
+  },
+  "preexistingMarketingTracker": {
+    "sourceFile": "20261215063954_marketing_content_tracker_scoped.sql",
+    "productionVersion": "20261215073934",
+    "restoredFromArchive": true,
+    "appliedAgain": false
+  },
+  "afterApply": {
+    "status": "PASS",
+    "tables": 133,
+    "baselineRows": 1266,
+    "currentRows": 1298,
+    "additionalRows": 32,
+    "baselineAggregateHmac": "f703d96665dcc0b83c941ae4f08fa28a56118420ca29bd99e345fd71ae6917f0",
+    "currentAggregateHmac": "c084cab1e3ee77bd287214f21ffa683a19979e0f7d2690fbe81878b6ce8e9af4",
+    "exactProjectionEqual": false,
+    "originalRowMultiplicityPreserved": true,
+    "rowsPrinted": false,
+    "keyPrinted": false
+  },
+  "marketingReadScope": {
+    "codes": [
+      "ai_assistant.use",
+      "pages.read",
+      "social_inbox.read"
+    ],
+    "salesEmployeesAssigned": 0,
+    "reportEditGrants": 0,
+    "originalPageTeamLinksPreserved": true,
+    "departmentExitRemovesOnlyAddedLinks": true,
+    "otherExplicitRolesAndPageTeamLinksUnchanged": true,
+    "departmentExitCheckTransactionRolledBack": true
+  },
+  "afterRollback": {
+    "status": "PASS",
+    "tables": 133,
+    "baselineRows": 1266,
+    "currentRows": 1293,
+    "additionalRows": 27,
+    "baselineAggregateHmac": "f703d96665dcc0b83c941ae4f08fa28a56118420ca29bd99e345fd71ae6917f0",
+    "currentAggregateHmac": "a0b23a552f58b00aa68d8bf198d16a19df920aa867ee4700adb0398bdf7ac2dd",
+    "exactProjectionEqual": false,
+    "originalRowMultiplicityPreserved": true,
+    "rowsPrinted": false,
+    "keyPrinted": false
+  },
+  "legacyAuthenticatedReads": {
+    "leads": 0,
+    "orders": 0,
+    "syntheticSessions": 0,
+    "realArchivedLiveAdminSession": true
+  },
+  "database": {
+    "major": 17,
+    "network": "none",
+    "publishedPorts": 0,
+    "realAuthDataRestored": true,
+    "syntheticAuthStubs": 0,
+    "noopProfileTriggerUsed": false
+  },
+  "originalAllApplicationAuthHistoryRowsPreserved": true,
+  "fullModuleSuitesRepeated": false,
+  "ownedFixtureCleaned": true,
+  "finishedAtUtc": "2026-12-15T07:49:55.682Z"
+}

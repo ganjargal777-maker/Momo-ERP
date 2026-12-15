@@ -1,0 +1,67 @@
+{
+  "schemaVersion": 1,
+  "status": "PASS",
+  "scope": "fresh-single-snapshot-read-only-MOMO-role-admin-backup",
+  "projectRef": "lxjkkqypiwnnrjmnpick",
+  "startedAtUtc": "2026-12-15T07:46:28.508Z",
+  "productionBusinessWrites": 0,
+  "productionSchemaChanges": 0,
+  "credentialsPrinted": false,
+  "rawRowsPrinted": false,
+  "protectedStage": "C:\\Users\\begii\\AppData\\Local\\Temp\\MomoERP-sales-direct-capture-20261215-4337d22b-a28b-4564-94ec-2b3bdcfe3c23",
+  "temporaryAccount": {
+    "status": "PASS",
+    "readOnlyRequested": true,
+    "temporaryRolesIssued": 1,
+    "ttlSeconds": 300,
+    "expiresAtUtc": "2026-12-15T07:51:30.8483703+00:00",
+    "endpointSource": "current API direct primary IPv6 endpoint",
+    "credentialsPrinted": false
+  },
+  "capture": {
+    "status": "PASS",
+    "protectedDirectory": "C:\\Users\\begii\\AppData\\Local\\MomoShop\\production-backups\\sales-postmarketing-20261215-3c55d8bc-df16-4f86-b40d-de680f28d169",
+    "capturedAtUtc": "2026-12-15T07:48:05.260Z",
+    "tables": 133,
+    "schemas": [
+      "public",
+      "momo_finance_private",
+      "momo_marketing_private",
+      "momo_bot_private",
+      "momo_core_private",
+      "momo_messaging",
+      "momo_social_private",
+      "momo_reports_private",
+      "momo_employee_private",
+      "auth",
+      "supabase_migrations"
+    ],
+    "archiveSha256": "765acdd783fc0c1bc394a58ce8b21087e154db341f5dc5b901e73cb273de5181",
+    "manifestSha256": "c13a8df4ad539a712d745c3217c8858285a4e342d7648c22d9a2bcc6227ec241",
+    "singleConsistentSnapshotVerified": true,
+    "sourceTableCountsVerified": true,
+    "allSqlDerivedOfflineFromSameArchive": true,
+    "sourceTransactionReadOnly": true,
+    "privilegeEscalationRequested": false,
+    "originalProtectedTemporaryDirectory": "C:\\Users\\begii\\AppData\\Local\\Temp\\MomoERP-sales-direct-capture-20261215-4337d22b-a28b-4564-94ec-2b3bdcfe3c23\\momo-consistent-capture-53e188c4-687f-4424-898f-a0b9853438f7",
+    "persistentOwnerOnlyCopyVerified": true
+  },
+  "temporaryCredentialFileRemoved": true,
+  "finishedAtUtc": "2026-12-15T07:48:06.580Z",
+  "edgeSourceBackups": [
+    {
+      "slug": "agent-management",
+      "version": 11,
+      "verify_jwt": true,
+      "file": "edge-before-agent-management.json",
+      "sha256": "2f842252abb87181c685d0d0cd7457cbc21c30d76371cc37f26dbf2356551ea3"
+    },
+    {
+      "slug": "messaging-storage-phase9",
+      "version": 19,
+      "verify_jwt": false,
+      "file": "edge-before-messaging-storage-phase9.json",
+      "sha256": "6f5cd313f8c3b20fc4b32e31d32dc79fac748f038627e217dfcfc80086fddc78"
+    }
+  ]
+}

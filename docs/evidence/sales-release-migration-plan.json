@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "status": "PREPARED_WAITING_POST_MARKETING_ARCHIVE_RESTORE_GATE",
+  "status": "CURRENT_ARCHIVE_RESTORE_GREEN_PRODUCTION_CAS_REQUIRED",
   "project_ref": "lxjkkqypiwnnrjmnpick",
   "pr": 6,
   "branch": "codex/erp-independent-release-20261215",
@@ -318,12 +318,21 @@
       "skip": 0
     },
     "curated_build": "PASS_SYNTHETIC_LOOPBACK_ONLY",
-    "production_restore": "WAITING_POST_MARKETING_GATE",
+    "production_restore": "PASS_CURRENT_POST_MARKETING_ARCHIVE",
     "concurrent_marketing_overlap": {
       "pass": 34,
       "fail": 0,
       "skip": 0
-    }
+    },
+    "restore_gate_receipt": "docs/evidence/erp-independent-restore-gate.json",
+    "source_latest_migration": "20261215073934",
+    "original_rows_preserved": 1266,
+    "original_tables_preserved": 133,
+    "original_schemas_preserved": 11,
+    "original_native_marketing_preserved": true,
+    "exact_rollback_rls_restored": true,
+    "legacy_authenticated_orders_leads_reads": "PASS",
+    "marketing_department_exit_cleanup": "PASS"
   },
   "production_latest_version": "20261215073934",
   "previous_snapshot": {
