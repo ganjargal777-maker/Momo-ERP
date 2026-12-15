@@ -17,7 +17,7 @@
 
     async invokeSocial(body) {
       const config = window.__NEXERP_CONFIG__;
-      if ((config?.uiMode === 'ai-social' || config?.phase9Messaging === true) && body?.action === 'send') {
+      if (config?.uiMode === 'ai-social' && config?.phase9Messaging !== true && body?.action === 'send') {
         throw Object.assign(new Error('Бодит илгээлт идэвхгүй байна.'), { code: 'send_disabled', status: 503, outcomeUnknown: false });
       }
       if (config?.phase9Messaging === true) return this.invokePhase9(body);
@@ -74,7 +74,14 @@
         case 'edit': operation = 'edit'; args = { replyId: body.reply?.id, expectedVersion: body.reply?.version, text: body.reply?.text }; unwrap = 'reply'; break;
         case 'approve': operation = 'approve'; args = { replyId: body.reply?.id, expectedVersion: body.reply?.version }; unwrap = 'reply'; break;
         case 'update': operation = 'update_context'; args = { ...body.patch, conversationId: body.id }; unwrap = 'conversation'; break;
-        case 'send': throw Object.assign(new Error('Бодит илгээлт идэвхгүй байна.'), { code: 'send_disabled', status: 503, outcomeUnknown: false });
+        case 'send': {
+          // The signed-in user's fresh server capability is the only enablement.
+          // Comments require a separate server contract and stay disabled here.
+          const capabilities=await this.invokePhase9({pageId:body.pageId,resource:channel,action:'capabilities'});
+          if(channel!=='messenger'||capabilities.data.sending!==true)throw Object.assign(new Error('Энэ Page-д гараар илгээх зөвшөөрөл идэвхгүй байна.'),{code:'send_disabled',status:403,outcomeUnknown:false});
+          if(!uuid.test(body.reply?.id||'')||!Number.isSafeInteger(body.reply?.version)||body.reply.version<1||typeof body.idempotencyKey!=='string'||!/^[A-Za-z0-9_-]{8,128}$/u.test(body.idempotencyKey))throw Object.assign(new Error('Илгээлтийн хариу, хувилбар эсвэл тогтвортой түлхүүр буруу байна.'),{code:'invalid_send_request',status:400,outcomeUnknown:false});
+          operation='queue_send';args={operationId:body.idempotencyKey,replyId:body.reply.id,expectedVersion:body.reply.version};break;
+        }
         default: throw Object.assign(new Error('Энэ үйлдэл Phase9-д зөвшөөрөгдөөгүй.'), { code: 'unsupported_action', status: 400 });
       }
       if (['suggest', 'edit', 'approve', 'update_context'].includes(operation)) {
@@ -87,7 +94,9 @@
       }
       // SDK supplies only the signed-in employee's JWT. Backend credentials,
       // subject/namespace choices and Meta tokens never originate in this UI.
-      const result = await this.client.functions.invoke('social-integration-phase9', { body: { pageId: body.pageId, operation, args } });
+      let result;
+      try{result=await this.client.functions.invoke('social-integration-phase9',{body:{pageId:body.pageId,operation,args}});}
+      catch{throw Object.assign(new Error('Сошиал холболтын үр дүн тодорхойгүй. Төлөвийг шалгана уу.'),{code:'phase9_transport_failed',outcomeUnknown:body.action==='send',operationId:args.operationId||null});}
       let envelope = result.data;
       if (result.error?.context && typeof result.error.context.clone === 'function') {
         try { envelope = await result.error.context.clone().json(); } catch { /* Generic failure below. */ }
@@ -95,16 +104,25 @@
       if (result.error || envelope?.ok !== true) {
         throw Object.assign(new Error('Сошиал үйлдлийг гүйцэтгэж чадсангүй. Эрх, холболтоо шалгана уу.'), {
           code: envelope?.error?.code || 'phase9_request_failed', status: result.error?.context?.status || 0,
-          requestId: envelope?.requestId || null, outcomeUnknown: envelope?.error?.outcomeUnknown === true
+          requestId: envelope?.requestId || null, outcomeUnknown: envelope?.error?.outcomeUnknown === true || (body.action==='send'&&!envelope?.error), operationId:args.operationId||null
         });
       }
       if (envelope.binding?.erpPageId !== body.pageId || !/^[1-9]\d{0,31}$/u.test(envelope.binding?.pageId || '')) {
-        throw Object.assign(new Error('Хариуны Page сонголт таарахгүй.'), { code: 'page_mapping_mismatch' });
+        throw Object.assign(new Error('Хариуны Page сонголт таарахгүй.'), { code: 'page_mapping_mismatch', outcomeUnknown: body.action==='send', operationId:args.operationId||null });
       }
       let data = unwrap ? envelope.data?.[unwrap] : envelope.data;
-      if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('Phase9 response бүтэц буруу байна.');
+      if (!data || typeof data !== 'object' || Array.isArray(data)) throw Object.assign(new Error('Phase9 response бүтэц буруу байна.'),{outcomeUnknown:body.action==='send',operationId:args.operationId||null});
+      const replyState=state=>({pending:'queued',retry_wait:'queued',leased:'sending',dispatching:'sending'}[state]||state);
+      if(body.action==='send'){
+        const job=data.job;
+        if(!job||job.replyId!==body.reply.id||job.version!==body.reply.version||!uuid.test(job.id||'')||!['pending','retry_wait','leased','dispatching','sent','simulated','uncertain','revoked','dead_letter'].includes(job.state))throw Object.assign(new Error('Илгээлтийн үр дүнг баталгаажуулж чадсангүй. Төлөвийг шалгана уу.'),{code:'phase9_send_result_invalid',outcomeUnknown:true,operationId:args.operationId});
+        data={...job,jobId:job.id,id:job.replyId,state:replyState(job.state),operationId:args.operationId,replayed:data.replayed===true};
+      }else if(body.action==='reply')data={...data,state:replyState(data.state)};
       const sandbox = origin === 'https://mmvmvweitrhlgqtjadaz.supabase.co';
-      if (body.action === 'capabilities') data = { ...data, sending: false, commentSending: false, reviewOnly: true, sandbox };
+      if(body.action==='capabilities'){
+        const sending=data.staffSend===true&&data.active===true&&data.restoreOnly===false&&data.autoSendEnabled===false;
+        data={...data,sending,commentSending:false,reviewOnly:!sending,sandbox};
+      }
       return { ok: true, data, meta: { ...envelope.meta, mode: envelope.meta?.mode || data.mode || (sandbox ? 'sandbox' : 'review'),
         pageId: body.pageId, externalPageId: envelope.binding.pageId, requestId: envelope.requestId,
         ...(typeof data.simulationOnly === 'boolean' ? { simulationOnly: data.simulationOnly } : {}) } };
@@ -331,8 +349,18 @@
       return { ...saved, preview: { source: generated.source, model: generated.model, needsReview: generated.needsReview === true } };
     }
 
+    canSendReply({reply,editorText,context,capabilities,capabilitiesCheckedAt,canSend,canReply,now=Date.now(),mock=false}={}) {
+      if(window.__NEXERP_CONFIG__?.uiMode==='ai-social'&&window.__NEXERP_CONFIG__?.phase9Messaging!==true)return false;
+      if(canSend!==true||canReply!==true||reply?.state!=='approved'||editorText!==reply.text||!context||context.paused||context.deleted||context.status==='done'||(reply.basisId&&reply.basisId!==context.basisId))return false;
+      if(mock)return true;
+      if(!Number.isFinite(capabilitiesCheckedAt)||now<capabilitiesCheckedAt||now-capabilitiesCheckedAt>=60000||capabilities?.sending!==true)return false;
+      if(this.resource==='comment')return capabilities.commentSending===true;
+      const stamp=typeof context.lastCustomerAt==='number'?context.lastCustomerAt:Date.parse(context.lastCustomerAt);
+      return context.replyAllowed===true&&Number.isFinite(stamp)&&stamp>now-24*3600000&&stamp<=now+5*60000;
+    }
+
     sendReply(reply) {
-      if(window.__NEXERP_CONFIG__?.uiMode==='ai-social'||window.__NEXERP_CONFIG__?.phase9Messaging===true)return Promise.reject(Object.assign(new Error('Энэ хувилбарт илгээлт идэвхгүй.'),{code:'send_disabled'}));
+      if(window.__NEXERP_CONFIG__?.uiMode==='ai-social'&&window.__NEXERP_CONFIG__?.phase9Messaging!==true)return Promise.reject(Object.assign(new Error('Энэ хувилбарт илгээлт идэвхгүй.'),{code:'send_disabled'}));
       if (!this.pageId) return Promise.reject(Object.assign(new Error('Эхлээд Page сонгоно уу.'), { code: 'page_required' }));
       if (!reply || typeof reply.id !== 'string' || !Number.isSafeInteger(reply.version) || reply.version < 1) {
         return Promise.reject(new Error('Баталсан хариуны ID/хувилбар шаардлагатай.'));

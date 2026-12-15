@@ -122,7 +122,17 @@
       if (!Array.isArray(rows) || rows.some(row => !Number.isSafeInteger(row?.quantity) || row.quantity < 0 || !UUID.test(row.product_id))) {
         throw friendly({ code: 'invalid_response' });
       }
-      return Object.fromEntries(rows.map(row => [row.product_id, row.quantity]));
+      const stock = Object.fromEntries(rows.map(row => [row.product_id, row.quantity]));
+      const unreconciled = products.filter(product => product.sis_stock_semantics === 'external_unreconciled').map(product => product.id);
+      if (unreconciled.length) {
+        let verified = new Set();
+        try {
+          const result = await this.client.from('inventory_balances').select('product_id').eq('organization_id', this.organizationId).in('product_id', unreconciled).limit(10000);
+          if (!result.error && Array.isArray(result.data) && result.data.length < 10000) verified = new Set(result.data.filter(row => unreconciled.includes(row.product_id)).map(row => row.product_id));
+        } catch { /* Missing/denied balance evidence leaves SIS stock unknown. */ }
+        for (const id of unreconciled) if (!verified.has(id)) delete stock[id];
+      }
+      return stock;
     }
     async searchProducts(search) {
       if (!this.can('products.read')) throw friendly({ code: '42501' });

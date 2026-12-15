@@ -72,7 +72,7 @@ function optionalText(value,max,label) {
   if (typeof value !== 'string' || value.length > max || CONTROLS.test(value)) fail(422,'invalid_knowledge',`${label} буруу байна.`);
   return value.trim();
 }
-const PRODUCT_FIELDS = 'id,organization_id,name,sku,barcode,image_url,category_id,category:categories(name),sale_price,discount_price,is_active,updated_at';
+const PRODUCT_FIELDS = 'id,organization_id,name,sku,barcode,image_url,category_id,category:categories(name),sale_price,discount_price,is_active,updated_at,description,sis_stock_semantics';
 const numeric = value => (typeof value === 'number' || (typeof value === 'string' && /^\d+(?:\.\d+)?$/u.test(value))) && Number.isFinite(Number(value)) && Number(value) >= 0 && Number(value) < 1e12 ? Number(value) : null;
 function productImage(value) {
   if(typeof value!=='string'||value.length>2000)return null;
@@ -80,7 +80,8 @@ function productImage(value) {
 }
 function productFact(row,stock,verifiedAt) {
   const salePrice=numeric(row.sale_price),discountPrice=numeric(row.discount_price);
-  return {id:row.id,name:row.name,sku:typeof row.sku==='string'?row.sku:null,salePrice,discountPrice,
+  const description=typeof row.description==='string'&&row.description.length<=12000&&!CONTROLS.test(row.description)?row.description.trim()||null:null;
+  return {id:row.id,name:row.name,sku:typeof row.sku==='string'?row.sku:null,description,stockSemantics:row.sis_stock_semantics==='external_unreconciled'?'external_unreconciled':null,salePrice,discountPrice,
     barcode:typeof row.barcode==='string'&&row.barcode.length<=100&&!/[\u0000-\u001f]/u.test(row.barcode)?row.barcode:null,
     imageUrl:productImage(row.image_url),categoryId:UUID.test(row.category_id??'')?row.category_id:null,
     category:typeof row.category?.name==='string'&&row.category.name.length<=200?row.category.name:null,
@@ -95,7 +96,12 @@ function factualDraft(selected,settings,input) {
     if (facts) {
       lines.push(`${facts.name||source.title}: ${facts.price===null?'Үнэ тодорхойгүй, ажилтан шалгаж хариулна.':'ERP-ийн үнэ '+money(facts.price)+'.'}`);
       lines.push(facts.stockKnown?`ERP үлдэгдэл ${facts.stock} ширхэг. Захиалах үед бэлэн эсэхийг ажилтан баталгаажуулна.`:'Үлдэгдэл тодорхойгүй, ажилтан шалгана.');
-      if (/заавар|хэрэгл|материал|хэмжээ|өнгө/iu.test(input.message)) lines.push('Хэрэглэх заавар, үзүүлэлтийн баталгаатай мэдээллийг ажилтан тодруулна.');
+      if (/заавар|хэрэгл|материал|хэмжээ|өнгө|тайлбар/iu.test(input.message)) {
+        const description=facts.description?.slice(0,700);
+        if(!description)lines.push('Хэрэглэх заавар, үзүүлэлтийн баталгаатай мэдээллийг ажилтан тодруулна.');
+        else if(input.channel==='comment'&&(new RegExp(PHONE.source,'u').test(description)||new RegExp(EMAIL.source,'iu').test(description)))lines.push('Барааны дэлгэрэнгүйг Messenger-ээр тодруулна уу.');
+        else lines.push('ERP барааны тайлбар: '+description);
+      }
     } else {
       const excerpt=source.text.slice(0,700);
       if (input.channel==='comment'&&(new RegExp(PHONE.source,'u').test(excerpt)||new RegExp(EMAIL.source,'iu').test(excerpt))) lines.push(`${source.title}-ын дэлгэрэнгүйг Messenger-ээр тодруулна уу.`);
@@ -409,10 +415,17 @@ export function createAgentManagementHandler({ createClient, env = {}, fetchImpl
           const rows=result.data.filter(row=>UUID.test(row?.id||'')&&row.organization_id===organizationId&&row.is_active===true&&typeof row.name==='string'&&row.name.trim()&&row.name.length<=500&&(!ids||ids.includes(row.id)));
           const stocks=new Map(),inventory=await caller.rpc('has_permission',{required_permission:'inventory.read'});
           if(rows.length&&!inventory?.error&&inventory?.data===true) {
+            // A synthesized COALESCE(0) is not reconciliation of a SIS external snapshot.
+            // Only an actual caller-visible balance row can establish ERP stock for it.
+            const sisIds=rows.filter(row=>row.sis_stock_semantics==='external_unreconciled').map(row=>row.id),verifiedSis=new Set();
+            if(sisIds.length){
+              const balances=await caller.from('inventory_balances').select('product_id,organization_id').eq('organization_id',organizationId).in('product_id',sisIds).limit(10000);
+              if(!balances?.error&&Array.isArray(balances?.data))for(const balance of balances.data)if(balance?.organization_id===organizationId&&sisIds.includes(balance?.product_id))verifiedSis.add(balance.product_id);
+            }
             const stock=await caller.rpc('core_product_stock',{product_ids:rows.map(row=>row.id)});
             if(!stock?.error&&Array.isArray(stock?.data)) for(const entry of stock.data) {
               const quantity=numeric(entry?.quantity);
-              if(rows.some(row=>row.id===entry?.product_id)&&quantity!==null&&Number.isSafeInteger(quantity))stocks.set(entry.product_id,quantity);
+              if(rows.some(row=>row.id===entry?.product_id&&(row.sis_stock_semantics!=='external_unreconciled'||verifiedSis.has(row.id)))&&quantity!==null&&Number.isSafeInteger(quantity))stocks.set(entry.product_id,quantity);
             }
           }
           return {available:true,products:rows.map(row=>productFact(row,stocks.get(row.id),verifiedAt))};
@@ -423,7 +436,7 @@ export function createAgentManagementHandler({ createClient, env = {}, fetchImpl
           const read=await erpProducts({ids}),facts=new Map(read.products.map(product=>[product.id,product]));
           return sources.map(source=>{
             if(!source.erpProductId)return source;
-            const current=facts.get(source.erpProductId)||{id:source.erpProductId,name:null,sku:null,price:null,salePrice:null,discountPrice:null,stock:null,stockKnown:false,updatedAt:null,available:false};
+            const current=facts.get(source.erpProductId)||{id:source.erpProductId,name:null,sku:null,description:null,stockSemantics:null,price:null,salePrice:null,discountPrice:null,stock:null,stockKnown:false,updatedAt:null,available:false};
             return {...source,title:current.name||source.title,erpFacts:current};
           });
         };
@@ -521,7 +534,15 @@ export function createAgentManagementHandler({ createClient, env = {}, fetchImpl
         for (const secret of secrets) customerMessage = customerMessage.replaceAll(secret,'[нууц утга хассан]');
         let generated,usage;
         try {
-          const sources=selected.map(s=>({id:s.id,kind:s.kind,title:s.title,text:s.text,updatedAt:s.updatedAt,...(s.erpFacts?{erpFacts:s.erpFacts}:{})}));
+          const sources=selected.map(s=>{
+            if(!s.erpFacts)return {id:s.id,kind:s.kind,title:s.title,text:s.text,updatedAt:s.updatedAt};
+            // Render's existing erpFacts contract stays fixed. Fresh description is
+            // source text; the internal full facts still participate in CAS below.
+            const {description,stockSemantics,...erpFacts}=s.erpFacts;
+            const prefix=description?'ERP-ийн одоогийн барааны тайлбар:\n'+description:'ERP-ийн барааны тайлбар тодорхойгүй. Хэрэглэх заавар, үзүүлэлтийг зохиохгүй.';
+            const content=(prefix+'\n'+s.text).slice(0,12000);
+            return {id:s.id,kind:s.kind,title:s.title,text:content,updatedAt:s.updatedAt,erpFacts};
+          });
           if(gateway) {
             const data=await gatewayRequest(gateway,organizationId,'/draft',{signal:controller.signal,body:{organizationId,pageId:body.pageId,requestId,channel:body.channel,message:customerMessage,instructions:settings.instructions,deliveryConditions:settings.deliveryConditions,sources}});
             if(data?.ok!==true||data.source!=='openai-responses'||typeof data.model!=='string'||!/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/u.test(data.model))throw new Error('invalid gateway reply');
@@ -548,7 +569,7 @@ export function createAgentManagementHandler({ createClient, env = {}, fetchImpl
         await gate();
         const usageRecorded=await recordUsage(usage);
         if (knowledgeVersion !== fingerprint(await loadRows())) fail(409,'knowledge_changed','Заавар эсвэл барааны мэдээлэл шинэчлэгдсэн байна. Хариуг дахин бэлтгэнэ үү.');
-        if(erpVersion!==JSON.stringify((await hydrateProducts(selected)).filter(source=>source.erpProductId).map(source=>source.erpFacts)))fail(409,'erp_product_changed','ERP-ийн үнэ эсвэл үлдэгдэл өөрчлөгдлөө. Хариуг дахин бэлтгэнэ үү.');
+        if(erpVersion!==JSON.stringify((await hydrateProducts(selected)).filter(source=>source.erpProductId).map(source=>source.erpFacts)))fail(409,'erp_product_changed','ERP-ийн барааны мэдээлэл өөрчлөгдлөө. Хариуг дахин бэлтгэнэ үү.');
         return {ok:true,text:generated.text.trim(),source:'openai-responses',model,matchedSources:selected.map(s => ({id:s.id,title:s.title})),needsReview:generated.needsReview,usage,usageRecorded,...(!usageRecorded?{usageWarning:'AI хариу бэлэн болсон ч хэрэглээний бүртгэлийг хадгалж чадсангүй. Тайлангийн дүн дутуу байж болно.'}:{})};
       })()]);
       return json(200,result);

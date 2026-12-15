@@ -315,3 +315,11 @@ test('order channel and Page filters are applied before paging and reject invali
  await f.service.loadOrderPage({salesChannel:'unclassified'});assert.ok(f.queries[1].filters.some(r=>r[0]==='sales_channel'&&r[1]==='is'&&r[2]===null));
  await assert.rejects(()=>f.service.loadOrderPage({salesChannel:'forged'}));await assert.rejects(()=>f.service.loadOrderPage({facebookPageId:'invalid'}));assert.equal(f.queries.length,2);
 });
+
+test('SIS stock stays unknown without an actual authorized ERP balance and verified zero stays zero',async()=>{
+ const products=[{id:PRODUCT,is_active:true,sis_stock_semantics:'external_unreconciled'}],productStock=[{product_id:PRODUCT,quantity:0}];
+ const missing=fixture({permissions:['products.read','inventory.read'],productStock});assert.deepEqual(plain(await missing.service.loadProductStock(products)),{});
+ const known=fixture({permissions:['products.read','inventory.read'],productStock,rows:{inventory_balances:[{product_id:PRODUCT}]}});assert.equal((await known.service.loadProductStock(products))[PRODUCT],0);
+ assert.equal(known.queries[0].columns,'product_id');assert.deepEqual(known.queries[0].filters,[['organization_id',ORG],['product_id','in',[PRODUCT]]]);
+ const denied=fixture({permissions:['products.read','inventory.read'],productStock,errors:{inventory_balances:{code:'42501'}}});assert.deepEqual(plain(await denied.service.loadProductStock(products)),{});
+});

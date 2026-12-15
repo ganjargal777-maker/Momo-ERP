@@ -281,7 +281,7 @@ function phase9Fixture({ origin = SANDBOX_ORIGIN, configuredOrigin = origin, ena
   return { service: new MomoSocialService({ client, profile: { organizationId: ORG, id: 'synthetic-user' } }), calls };
 }
 
-test('Phase9 adapter is explicit and review-only while absent/false keep legacy rollback', async () => {
+test('Phase9 adapter is explicit and absent/false keep legacy rollback; missing server send capability denies', async () => {
   for (const options of [{ enabled: undefined }, { enabled: false }]) {
     const fixture = phase9Fixture(options);
     // An explicitly undefined flag needs a separate blank runtime configuration.
@@ -301,7 +301,7 @@ test('Phase9 adapter is explicit and review-only while absent/false keep legacy 
       await fixture.service.invokeSocial({ pageId: PAGE_A, resource: 'messenger', action: 'list' });
       assert.equal(fixture.calls[0].name, 'social-integration-phase9');
       await assert.rejects(fixture.service.invokeSocial({ pageId: PAGE_A, resource: 'messenger', action: 'send', reply: { id: PRODUCT, version: 1 } }), { code: 'send_disabled' });
-      assert.equal(fixture.calls.length,1);
+      assert.equal(fixture.calls.length,2);assert.equal(fixture.calls[1].body.operation,'status');
     }
   }
 });
@@ -336,7 +336,7 @@ test('Phase9 draft/edit/approve preserve basis/CAS and stable operation IDs for 
   assert.notEqual(fixture.calls[6].body.args.operationId, 'cannot-override'); assert.equal(fixture.calls[6].body.args.expectedVersion, 2);
   const count = fixture.calls.length;
   for (const resource of ['messenger', 'comment']) await assert.rejects(fixture.service.invokeSocial({ ...base, resource, action: 'send', reply: { id: PRODUCT, version: 4 } }), { code: 'send_disabled' });
-  assert.equal(fixture.calls.length, count);
+  assert.equal(fixture.calls.length,count+2);assert.ok(fixture.calls.slice(count).every(call=>call.body.operation==='status'));
 });
 
 test('Phase9 exact project/configuration binding rejects foreign URLs before network and mismatched ERP Pages after response', async () => {
@@ -365,4 +365,46 @@ test('Phase9 capabilities keep real provider metadata without inventing producti
 test('Phase9 revoked-session failures preserve safe structured error details', async () => {
   const fixture = phase9Fixture({ respond: () => ({ data: null, error: { context: new Response(JSON.stringify({ ok: false, error: { code: 'session_revoked', outcomeUnknown: false }, requestId: 'synthetic-request' }), { status: 403 }) } }) });
   await assert.rejects(fixture.service.invokeSocial({ pageId: PAGE_A, action: 'list' }), error => error.code === 'session_revoked' && error.status === 403 && error.requestId === 'synthetic-request' && error.outcomeUnknown === false);
+});
+
+
+test('manual Phase9 capability uses only explicit fresh staffSend/active/restore/auto flags; comments remain disabled',async()=>{
+ const baseline={staffSend:true,active:true,restoreOnly:false,autoSendEnabled:false};
+ for(const patch of[{}, {staffSend:false},{staffSend:'true'},{active:false},{restoreOnly:true},{autoSendEnabled:true},{autoSendEnabled:undefined}]){
+  const f=phase9Fixture({origin:PRODUCTION_ORIGIN,respond:(_name,{body})=>({error:null,data:{ok:true,binding:{erpPageId:body.pageId,pageId:'390502957490832'},data:{...baseline,...patch}}})});
+  const result=await f.service.invokeSocial({pageId:PAGE_A,action:'capabilities'});assert.equal(result.data.sending,Object.keys(patch).length===0);assert.equal(result.data.commentSending,false);
+ }
+});
+
+test('manual Phase9 send persists the exact queue operation across timeout/recreated Inbox, maps queued states, never promotes pending to sent',async()=>{
+ let queueCalls=0;const f=phase9Fixture({origin:PRODUCTION_ORIGIN,respond:(_name,{body})=>{
+  if(body.operation==='queue_send'&&++queueCalls===1)return {data:null,error:{context:new Response(JSON.stringify({ok:false,error:{code:'storage_timeout',outcomeUnknown:true}}),{status:503})}};
+  const data=body.operation==='status'?{staffSend:true,active:true,restoreOnly:false,autoSendEnabled:false}:body.operation==='queue_send'?{job:{id:PAGE_B,replyId:body.args.replyId,version:body.args.expectedVersion,state:'pending'},replayed:true}:{reply:{id:body.args.replyId,version:3,state:'dispatching'}};
+  return {error:null,data:{ok:true,binding:{erpPageId:body.pageId,pageId:'390502957490832'},data}};
+ }});
+ const {MomoSocialInboxSession}=exportsFor({uiMode:'ai-social',phase9Messaging:true,url:PRODUCTION_ORIGIN}),persisted=storage();
+ const make=()=>new MomoSocialInboxSession({invoke:body=>f.service.invokeSocial(body),storage:persisted,randomUUID:()=> '33333333-3333-4333-8333-333333333333'});
+ const first=make();first.selectPage(PAGE_A);await assert.rejects(first.sendReply({id:PRODUCT,version:3,state:'approved'}),e=>e.code==='storage_timeout'&&e.outcomeUnknown===true&&e.operationId==='ui-33333333-3333-4333-8333-333333333333');
+ const second=make();second.selectPage(PAGE_A);const result=await second.sendReply({id:PRODUCT,version:3,state:'approved'});assert.equal(result.data.state,'queued');assert.equal(result.data.version,3);assert.equal(result.data.id,PRODUCT);assert.equal(result.data.jobId,PAGE_B);
+ const queued=f.calls.filter(call=>call.body.operation==='queue_send');assert.equal(queued.length,2);assert.deepEqual(queued[0].body.args,queued[1].body.args);assert.deepEqual(queued[0].body.args,{operationId:'ui-33333333-3333-4333-8333-333333333333',replyId:PRODUCT,expectedVersion:3});
+ const reply=await second.request('reply',{id:PRODUCT});assert.equal(reply.data.state,'sending');
+ second.selectPage(PAGE_A,'comment');await assert.rejects(second.sendReply({id:PRODUCT,version:3}),e=>e.code==='send_disabled'&&e.outcomeUnknown===false);assert.equal(f.calls.filter(call=>call.body.operation==='queue_send').length,2);
+});
+
+test('manual send controls require current approval/text/basis, Page permission, fresh capability and actual 24-hour window',()=>{
+ const inbox=session(async()=>{});inbox.selectPage(PAGE_A);const now=Date.parse('2026-12-15T08:00:00Z');
+ const input={reply:{id:PRODUCT,version:3,state:'approved',text:'SYNTHETIC approved reply',basisId:ORG},editorText:'SYNTHETIC approved reply',context:{basisId:ORG,status:'review',replyAllowed:true,lastCustomerAt:new Date(now-1000).toISOString()},capabilities:{sending:true,commentSending:false},capabilitiesCheckedAt:now-1000,canSend:true,canReply:true,now};
+ assert.equal(inbox.canSendReply(input),true);
+ for(const patch of[{editorText:'changed'},{canSend:false},{canReply:false},{capabilitiesCheckedAt:now-60000},{capabilities:{sending:false}},{reply:{...input.reply,state:'draft'}},{reply:{...input.reply,basisId:PAGE_B}},{context:{...input.context,paused:true}},{context:{...input.context,deleted:true}},{context:{...input.context,status:'done'}},{context:{...input.context,replyAllowed:false}},{context:{...input.context,lastCustomerAt:new Date(now-24*3600000).toISOString()}},{context:{...input.context,lastCustomerAt:undefined}}])assert.equal(inbox.canSendReply({...input,...patch}),false);
+ inbox.selectPage(PAGE_A,'comment');assert.equal(inbox.canSendReply(input),false);
+});
+
+test('queue transport and malformed acknowledged result retain unknown outcome and operation ID for status-only recovery',async()=>{
+ for(const failure of['throw','malformed']){
+  const f=phase9Fixture({origin:PRODUCTION_ORIGIN,respond:(_name,{body})=>{
+   if(body.operation==='queue_send'&&failure==='throw')throw new Error('synthetic network timeout');
+   return {error:null,data:{ok:true,binding:{erpPageId:body.pageId,pageId:'390502957490832'},data:body.operation==='status'?{staffSend:true,active:true,restoreOnly:false,autoSendEnabled:false}:{job:{id:PAGE_B,replyId:PAGE_B,version:3,state:'pending'}}}};
+  }});
+  await assert.rejects(f.service.invokeSocial({pageId:PAGE_A,resource:'messenger',action:'send',reply:{id:PRODUCT,version:3},idempotencyKey:'ui-44444444-4444-4444-8444-444444444444'}),e=>e.outcomeUnknown===true&&e.operationId==='ui-44444444-4444-4444-8444-444444444444');
+ }
 });

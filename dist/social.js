@@ -85,7 +85,7 @@
   const canSaveAiContext=()=>aiContextCurrent()&&(mockMode||(auth.can('ai_assistant.use')&&auth.can('ai_suggestions.create')));
   const canSaveAi=()=>canUseAi()&&canSaveAiContext();
   function syncAiControls(){const enabled=canUseAi()&&!aiBusy&&!aiSaveBusy;document.querySelector('#ai-form')?.querySelectorAll('input,button').forEach(element=>element.disabled=!enabled);const saveEnabled=enabled&&canSaveAi()&&Boolean(lastAiAnswer);for(const id of ['save-ai','save-ai-title']){const control=document.querySelector('#'+id);if(control)control.disabled=!saveEnabled;}}
-  let inboxItems=[],inboxCapabilities=null,nextCursor=null,activeContextId=null,threadGeneration=0,inboxLoadGeneration=0,inboxStatus='';
+  let inboxItems=[],inboxCapabilities=null,inboxCapabilitiesCheckedAt=0,nextCursor=null,activeContextId=null,threadGeneration=0,inboxLoadGeneration=0,inboxStatus='';
   const filteredInboxPageSize=100,filteredInboxMaxPages=20;
   const canManage=auth.can('social_teams.manage')&&auth.can('pages.manage');
   const pane=()=>document.querySelector('#social-pane');
@@ -156,7 +156,7 @@
     try{
       const capabilities=await inbox.request('capabilities');
       if(loadGeneration!==inboxLoadGeneration)return;
-      inboxCapabilities=capabilities.data;
+      inboxCapabilities=capabilities.data;inboxCapabilitiesCheckedAt=Date.now();
       if((window.__NEXERP_CONFIG__?.uiMode==='ai-social'||window.__NEXERP_CONFIG__?.phase9Messaging===true)&&!['localhost','127.0.0.1'].includes(location.hostname)&&inboxCapabilities.mode==='mock'){inboxItems=[];nextCursor=null;inboxStatus='Туршилтын горим · бодит Facebook чат холбогдоогүй байна.';document.querySelector('#social-mode').textContent='Бодит чат холбоогүй';drawInbox();return;}
       const exhaustive=Boolean(selectedTeamId||selectedAgentId),seenCursors=new Set(),loaded=[];let cursor=append?nextCursor:null,result=null,pages=0;
       do{
@@ -175,7 +175,7 @@
   }
   async function openConversation(summary){
     const token=++threadGeneration;activeContextId=summary.id;
-    try{const response=await inbox.request('detail',{id:summary.id});if(token!==threadGeneration)return;renderConversation(response.data,response.meta||{},token);}
+    try{const capabilities=await inbox.request('capabilities');if(token!==threadGeneration)return;inboxCapabilities=capabilities.data;inboxCapabilitiesCheckedAt=Date.now();const response=await inbox.request('detail',{id:summary.id});if(token!==threadGeneration)return;renderConversation(response.data,response.meta||{},token);}
     catch(error){if(token===threadGeneration)showError(error);}
   }
   function renderConversation(context,meta,token){
@@ -205,7 +205,7 @@
       thread.querySelector('#suggest').disabled=busy||awaitingCheck||!auth.can('social_inbox.reply_draft');
       thread.querySelector('#ai-suggest').disabled=busy||awaitingCheck||!mayDraftAi()||textarea.value!==(draft?.text||'')||Boolean(draft&&draft.state!=='draft')||context.deleted||context.paused||context.status==='done';
       thread.querySelector('#approve').disabled=busy||awaitingCheck||!auth.can('social_inbox.reply_draft')||!editable||(!dirty&&draft.state==='approved');
-      thread.querySelector('#send').disabled=window.__NEXERP_CONFIG__?.uiMode==='ai-social'||window.__NEXERP_CONFIG__?.phase9Messaging===true||busy||awaitingCheck||!auth.can('social_inbox.reply_send')||draft?.state!=='approved'||dirty||(!isMock&&(!inboxCapabilities?.sending||(selectedResource==='comment'&&!inboxCapabilities?.commentSending)))||context.paused||context.deleted||context.status==='done'||(selectedResource==='messenger'&&context.replyAllowed===false);
+      thread.querySelector('#send').disabled=busy||awaitingCheck||!inbox.canSendReply({reply:draft,editorText:textarea.value,context,capabilities:inboxCapabilities,capabilitiesCheckedAt:inboxCapabilitiesCheckedAt,canSend:aiContextCurrent()&&auth.can('social_inbox.reply_send'),canReply:pageAllows('reply'),mock:isMock});
       thread.querySelector('#knowledge').disabled=busy||!auth.can('ai_suggestions.create')||!draft||!['approved','sent'].includes(draft.state)||dirty;
       thread.querySelector('#reply-refresh').disabled=busy||!draft?.id;
       const target=targets.find(item=>item.key===thread.querySelector('#agent').value);
@@ -232,7 +232,16 @@
       aiDraftNote=(response.preview?.model?'AI ноорог':'Мэдээлэлд тулгуурласан ноорог')+' · ажилтан шалгана';
     });
     thread.querySelector('#approve').onclick=()=>run(async()=>{if(!draft)return;if(textarea.value!==draft.text){const edited=await inbox.request('edit',{reply:{id:draft.id,version:draft.version,text:textarea.value}});if(!current())return;draft=edited.data;}const approved=await inbox.request('approve',{reply:{id:draft.id,version:draft.version}});if(current())draft=approved.data;});
-    thread.querySelector('#send').onclick=()=>run(async()=>{if(!draft)return;try{const response=await inbox.sendReply(draft);if(!current())return;draft={...draft,state:response.data.state,version:response.data.version};await poll();}catch(error){if(current())awaitingCheck=true;throw error;}});
+    thread.querySelector('#send').onclick=()=>run(async()=>{
+      if(!draft||awaitingCheck)return;
+      const expected={id:draft.id,version:draft.version,text:draft.text,basisId:draft.basisId};
+      const capabilities=await inbox.request('capabilities');if(!current())return;inboxCapabilities=capabilities.data;inboxCapabilitiesCheckedAt=Date.now();
+      const latest=await inbox.request('detail',{id:context.id});if(!current())return;
+      const approved=(latest.data.replies||[]).find(reply=>reply.id===expected.id);
+      if(!approved||approved.version!==expected.version||approved.text!==expected.text||approved.basisId!==expected.basisId||latest.data.basisId!==context.basisId||!inbox.canSendReply({reply:approved,editorText:textarea.value,context:latest.data,capabilities:inboxCapabilities,capabilitiesCheckedAt:inboxCapabilitiesCheckedAt,canSend:aiContextCurrent()&&auth.can('social_inbox.reply_send'),canReply:pageAllows('reply'),mock:isMock}))throw Object.assign(new Error('Илгээх эрх, баталсан хариу эсвэл 24 цагийн цонх өөрчлөгдсөн байна. Харилцааг дахин нээнэ үү.'),{code:'send_precondition_changed',outcomeUnknown:false});
+      try{const response=await inbox.sendReply(approved);if(!current())return;draft={...approved,state:response.data.state,version:response.data.version};await poll();}
+      catch(error){if(current())awaitingCheck=error.outcomeUnknown!==false;throw error;}
+    });
     thread.querySelector('#reply-refresh').onclick=()=>run(poll);
     thread.querySelector('#knowledge').onclick=()=>run(async()=>{await service.addKnowledge({pageId:selectedPageId,title:'Шалгасан хариу · '+context.id,answer:draft.text,sourceReplyId:draft.id});});
     thread.querySelector('#history-more').onclick=()=>run(async()=>{if(historyComplete)return;const response=await inbox.request('history',{id:context.id,filters:{after:historyAfter,limit:100}});if(!current())return;response.data.items.forEach(message=>messages.set(message.id,message));historyAfter=response.data.nextAfter;historyComplete=historyAfter===null;thread.querySelector('#history-more').hidden=historyComplete;renderMessages();});
@@ -257,7 +266,7 @@
     thread.querySelector('#claim').onclick=()=>run(async()=>{await service.updateConversation(assignment,'claim');await reload(false);if(current())await openConversation(context);});
     thread.querySelector('#resolve').onclick=()=>run(async()=>{await service.updateConversation(assignment,'resolve');await reload(false);if(current())await openConversation(context);});
     thread.querySelector('#close-context').onclick=()=>run(async()=>{await inbox.request('update',{id:context.id,patch:{expectedVersion:context.version,status:'done'}});if(current())await openConversation(context);});
-    renderMessages();controls();
+    renderMessages();controls();setTimeout(()=>{if(current())controls();},60000);
   }
 
   // Existing Page/team management and grounded assistant code is retained below.

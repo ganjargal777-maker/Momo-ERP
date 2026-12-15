@@ -23,7 +23,7 @@ const complete=text=>Response.json({status:'completed',output:[{type:'message',r
 function fixture(options={}) {
   const state={revoked:false,writes:[],rows:options.empty?[]:[managed(SETTINGS,'momo-agent:settings:v1',{...settings,...options.settings}),managed(SOURCE,'momo-agent:source:v1',{...source,...options.source})]};
   state.productsRead=options.productsRead!==false;state.inventoryRead=options.inventoryRead!==false;
-  state.products=[{id:PRODUCT,organization_id:ORG,name:'Синтетик ERP аяга',sku:'SYN-CUP',sale_price:12000,discount_price:10000,is_active:true,updated_at:'2026-12-15T01:00:00Z'}];state.stock=options.stock??7;
+  state.products=[{id:PRODUCT,organization_id:ORG,name:'Синтетик ERP аяга',sku:'SYN-CUP',sale_price:12000,discount_price:10000,is_active:true,updated_at:'2026-12-15T01:00:00Z'}];state.stock=options.stock??7;state.balances=options.balances??[];
   const calls=[],queries=[],clients=[],rpc=[];
   const env={SUPABASE_URL:'http://127.0.0.1:54321',SUPABASE_ANON_KEY:'synthetic-public-key',SUPABASE_SERVICE_ROLE_KEY:'synthetic-service-role-never-used',
     OPENAI_API_KEY:KEY,AGENT_AI_MODEL:'synthetic-test-model',AGENT_META_PAGE_ID:'12345',AGENT_META_PAGE_TOKEN:META,AGENT_ALLOWED_ORIGINS:'http://localhost:4173',...options.env};
@@ -47,6 +47,7 @@ function fixture(options={}) {
         const resolve=async()=>{
           if(table==='profiles') {profiles++;return {data:{organization_id:options.changedTenant&&profiles>1?OTHER:ORG,status:options.inactive||state.revoked?'disabled':'active'},error:options.sessionRevoked?{code:'42501',message:'private-session-not-live'}:null};}
           if(table==='facebook_pages') return {data:{id:PAGE,organization_id:options.foreignPage?OTHER:ORG,is_active:options.disabledPage!==true,external_page_id:'12345'},error:null};
+          if(table==='inventory_balances')return options.balancesDenied?{error:{code:'42501'}}:{data:structuredClone(state.balances.filter(row=>query.filters.every(([name,value])=>Array.isArray(value)?value.includes(row[name]):row[name]===value)))};
           if(table==='products')return {data:structuredClone(state.products.filter(row=>query.filters.every(([name,value])=>Array.isArray(value)?value.includes(row[name]):row[name]===value)))};
           if(table==='social_knowledge_entries') {
             if(options.knowledgeDenied)return {error:{code:'42501',message:JWT}};
@@ -310,4 +311,30 @@ test('missing or invalid Render configuration keeps factual drafts working witho
   const g=fixture({env:{AGENT_AI_GATEWAY_URL:'https://user:secret@synthetic-agent.onrender.com/internal/ai',AGENT_AI_GATEWAY_TOKEN:GATEWAY_TOKEN}});
   const unavailable=await g.read(await g.submit({action:'preview',pageId:PAGE,channel:'messenger',message:'Аяга хэд вэ?',sourceId:SOURCE}));assert.equal(unavailable.body.source,'verified-data-draft');assert.equal(g.calls.length,0);
   const viewer=fixture({readOnly:true,env:{AGENT_AI_GATEWAY_URL:GATEWAY,AGENT_AI_GATEWAY_TOKEN:GATEWAY_TOKEN},fetch:gatewayFetch});assert.equal((await viewer.submit({action:'preview',pageId:PAGE,channel:'messenger',message:'Аяга хэд вэ?',sourceId:SOURCE})).status,403);assert.equal(viewer.calls.length,0);
+});
+
+
+test('SIS external stock stays unknown until a real caller-visible ERP balance exists, including verified zero',async()=>{
+ const f=fixture({stock:0});f.state.products[0].sis_stock_semantics='external_unreconciled';
+ let r=await f.read(await f.submit({action:'catalog',pageId:PAGE,query:'аяга'}));assert.equal(r.status,200);assert.equal(r.body.products[0].stock,null);assert.equal(r.body.products[0].stockKnown,false);
+ f.state.balances=[{organization_id:OTHER,product_id:PRODUCT}];r=await f.read(await f.submit({action:'catalog',pageId:PAGE}));assert.equal(r.body.products[0].stockKnown,false);
+ f.state.balances=[{organization_id:ORG,product_id:PRODUCT}];r=await f.read(await f.submit({action:'catalog',pageId:PAGE}));assert.equal(r.body.products[0].stock,0);assert.equal(r.body.products[0].stockKnown,true);
+ const q=f.queries.filter(q=>q.table==='inventory_balances');assert.ok(q.every(q=>q.columns==='product_id,organization_id'&&!q.columns.includes('quantity')));
+ const denied=fixture({balancesDenied:true,balances:[{organization_id:ORG,product_id:PRODUCT}]});denied.state.products[0].sis_stock_semantics='external_unreconciled';r=await denied.read(await denied.submit({action:'catalog',pageId:PAGE}));assert.equal(r.body.products[0].stockKnown,false);
+});
+
+test('fresh ERP description reaches linked draft with the unchanged Render fact keys; missing description stays unknown',async()=>{
+ let sent;const f=fixture({env:{AGENT_AI_GATEWAY_URL:GATEWAY,AGENT_AI_GATEWAY_TOKEN:GATEWAY_TOKEN},fetch:async(url,init)=>{
+  if(String(url).endsWith('/status'))return gatewayFetch(url,init);sent=JSON.parse(init.body);return gatewayFetch(url,init);
+ }});
+ f.state.rows[1]=managed(SOURCE,'momo-agent:source:v1',{...source,erpProductId:PRODUCT});f.state.products[0].description='SYNTHETIC current ERP material description';f.state.products[0].sis_stock_semantics='external_unreconciled';
+ let r=await f.read(await f.submit({action:'preview',pageId:PAGE,channel:'messenger',message:'Материал тайлбар?',sourceId:SOURCE}));assert.equal(r.status,200);assert.match(sent.sources[0].text,/current ERP material description/);assert.equal(sent.sources[0].erpFacts.stockKnown,false);
+ assert.deepEqual(Object.keys(sent.sources[0].erpFacts).sort(),['id','name','sku','salePrice','discountPrice','price','stock','stockKnown','updatedAt','available','barcode','imageUrl','category','categoryId','verifiedAt'].sort());assert.ok(!JSON.stringify(sent).includes('cost_price'));
+ f.state.products[0].description=null;r=await f.read(await f.submit({action:'preview',pageId:PAGE,channel:'messenger',message:'Материал тайлбар?',sourceId:SOURCE}));assert.equal(r.status,200);assert.match(sent.sources[0].text,/тайлбар тодорхойгүй/);assert.doesNotMatch(sent.sources[0].text,/current ERP material description/);
+});
+
+test('ERP description change during draft rejects stale response even when timestamp stays unchanged',async()=>{
+ const f=fixture({fetch:async(url,init,state)=>{state.products[0].description='SYNTHETIC changed description';return complete('old material');}});
+ f.state.rows[1]=managed(SOURCE,'momo-agent:source:v1',{...source,erpProductId:PRODUCT});f.state.products[0].description='SYNTHETIC original description';
+ const r=await f.read(await f.submit({action:'preview',pageId:PAGE,channel:'messenger',message:'Материал?',sourceId:SOURCE}));assert.equal(r.status,409);assert.equal(r.body.error.code,'erp_product_changed');
 });
