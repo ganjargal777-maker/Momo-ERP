@@ -1,7 +1,7 @@
 {
-  "checkedAtUtc": "2026-12-15T06:48:33.964Z",
+  "checkedAtUtc": "2026-12-15T06:50:04.172Z",
   "scope": "approved-employee-invitations-and-future-manager-head-presets",
-  "status": "BACKEND_DEPLOYED_UI_RELEASE_PENDING",
+  "status": "PRODUCTION_CONFIGURED_AND_DEPLOYED",
   "productionProjectRef": "lxjkkqypiwnnrjmnpick",
   "approvedCurrentConfiguration": {
     "people": 3,
@@ -44,7 +44,8 @@
     "hostedNamedDelegationChecks": "PASS",
     "hostedRawPrivateAccess": "DENY",
     "productionRealInvite": "SKIPPED_no_live_recipient_or_delegate_session",
-    "fullSuite": "SKIPPED_no_justification_to_repeat_unrelated_tests"
+    "fullSuite": "SKIPPED_no_justification_to_repeat_unrelated_tests",
+    "unresolvedFailures": 0
   },
   "production": {
     "migration": {
@@ -58,7 +59,20 @@
     "preservedOriginalFunctionOwnerAndAcl": true,
     "privateHelperRawExecutionDenied": true,
     "securityAdvisorErrors": 0,
-    "edgeRedeployed": false
+    "edgeRedeployed": false,
+    "vercel": {
+      "status": "PASS",
+      "codeCommit": "fd45a36f6c036e2ddf20c423a5d9625552afe695",
+      "deployment": "https://vercel.com/momoshop1/momo-erp/6gf41THAVDj2yKvMCC8SEb8o39iU",
+      "url": "https://erp.momoshop.mn/#settings"
+    },
+    "browser": {
+      "status": "PASS",
+      "adminSessionRestoredAfterReload": true,
+      "invitationButtonVisible": true,
+      "approvedDelegationHistoryRecordsVisible": 3,
+      "localizedHistoryActions": true
+    }
   },
   "rollback": {
     "file": "supabase/rollback/20261215064038_manager_head_invitation_defaults.sql",
@@ -74,5 +88,6 @@
     "messengerMetaRenderTouched": false,
     "newPaidResources": 0,
     "credentialsPrinted": false
-  }
+  },
+  "blockers": []
 }
