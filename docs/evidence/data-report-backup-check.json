@@ -1,0 +1,119 @@
+{
+  "checkedAtUtc": "2026-12-14T06:53:08.949Z",
+  "status": "PASS_EXISTING_BACKUP_AVAILABLE_FRONTEND_ONLY_RELEASE",
+  "scope": "Read-only existing backup integrity/current catalog check; release uses existing RLS reads and frontend changes only",
+  "projectRef": "lxjkkqypiwnnrjmnpick",
+  "priorProof": "unified-report-access-backup-preflight-20261214.json",
+  "priorFullRestoreStatus": "PASS",
+  "capturedAtUtc": "2026-12-14T05:16:56.546Z",
+  "backup": {
+    "sourceTablesVerified": 104,
+    "schemas": 9,
+    "canonicalArchiveSha256": "6aa42f84bb1817f2d7e66471797e2789599c14ce613d2e741ee7578433488d68",
+    "manifestSha256": "66feedb51ddd9f0d7ecdfb3b8d57bf07f54f65110f7e67f022524285d6cd5e30",
+    "manifestHashVerified": true,
+    "archiveAndSixSqlProjectionHashesVerified": true,
+    "rollbackArtifactSha256": "756a60798836cc45c864e90b91d4a5d94c57cadb6d8d912a2c5dbe8c6310ae7e",
+    "rollbackArtifactHashVerified": true,
+    "ownerOnlyAclVerified": true,
+    "fullDatabaseBackup": false,
+    "providerConfigurationIncluded": false,
+    "storageObjectsIncluded": false,
+    "globalRoleDefinitionsIncluded": false
+  },
+  "currentProduction": {
+    "latestMigration": {
+      "version": "20261214052506",
+      "name": "unified_periodic_report_access"
+    },
+    "catalog": {
+      "schemas": [
+        {
+          "schema": "auth",
+          "tables": 27
+        },
+        {
+          "schema": "momo_bot_private",
+          "tables": 1
+        },
+        {
+          "schema": "momo_core_private",
+          "tables": 1
+        },
+        {
+          "schema": "momo_employee_private",
+          "tables": 7
+        },
+        {
+          "schema": "momo_messaging",
+          "tables": 27
+        },
+        {
+          "schema": "momo_reports_private",
+          "tables": 2
+        },
+        {
+          "schema": "momo_social_private",
+          "tables": 0
+        },
+        {
+          "schema": "public",
+          "tables": 38
+        },
+        {
+          "schema": "supabase_migrations",
+          "tables": 1
+        }
+      ],
+      "table_count": 104,
+      "schema_count": 9,
+      "table_column_schema_md5": "6fe75f1267972149f9f0258fa8e4cae9"
+    },
+    "reportRpcs": {
+      "publicWrappersSecurityInvoker": true,
+      "anonExecute": false,
+      "authenticatedExecute": true
+    },
+    "legacyPermissionDefinitionMd5": {
+      "publicHasPermission": "b3574f01b9c2bcc10e362424f08b63f9",
+      "reportActorPermission": "0a72f82cc9ac5d3c8f88cedb14ca0f2a",
+      "unchanged": true
+    }
+  },
+  "deploymentConditions": [
+    "Publish only curated MOMO report frontend assets and existing-RLS client reads; do not change database roles, RLS, schema, keys, providers or other projects.",
+    "Use focused date/calculation/error fallback verification and one browser smoke; no full restore/full-suite rerun is required for this frontend-only change.",
+    "Rollback only this change's frontend files from the verified prior source commit, preserving unrelated newer main changes."
+  ],
+  "results": {
+    "backupIntegrity": "PASS",
+    "currentCatalogCompatibility": "PASS",
+    "newRpcLocalBehavior": "NOT_APPLICABLE_FRONTEND_ONLY",
+    "newRpcRollbackRehearsal": "NOT_APPLICABLE_FRONTEND_ONLY"
+  },
+  "productionWrites": 0,
+  "providerRequests": 0,
+  "fullRestoreRepeated": false,
+  "rawRowsPrinted": false,
+  "credentialsPrinted": false,
+  "intentionallyUntouched": [
+    "AutoBoost",
+    "SAGE",
+    "all non-MOMO projects",
+    "Meta/Messenger providers",
+    "Render/Vercel configuration",
+    "all production business rows"
+  ],
+  "releaseDecision": {
+    "frontendOnly": true,
+    "newRpc": false,
+    "databaseDdl": false,
+    "databaseOrProviderConfigurationChanged": false,
+    "frontendRollbackCommit": "92f2b97ed2aa9d1aaf67b3cedd5b4a34b03ee30d",
+    "priorProductionStaticFileVerification": {
+      "status": "PASS",
+      "publicFilesVerified": 28,
+      "reference": "two-module-production-http.json"
+    }
+  }
+}

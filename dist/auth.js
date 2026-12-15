@@ -14,8 +14,19 @@
   const shell = document.querySelector('.app-shell');
   const config = window.__NEXERP_CONFIG__ || {};
   const urlParams = new URLSearchParams(location.search);
+  const fragmentParams = new URLSearchParams(location.hash.slice(1));
+  const callbackParams = [urlParams, fragmentParams];
+  const callbackError = callbackParams.some(params => params.has('error') &&
+    (params.has('error_code') || params.has('error_description')));
+  const recoveryLink = urlParams.get('reset') === '1' ||
+    callbackParams.some(params => params.get('type') === 'recovery');
+  const newCallback = callbackError || callbackParams.some(params =>
+    params.has('access_token') || params.has('refresh_token') || params.has('code'));
+  const recoveryTabStorageKey = 'momoerp.recovery-tab';
+  const invalidRecovery = 'Нууц үг сэргээх холбоос хүчингүй эсвэл хугацаа дууссан байна. Шинэ холбоос авна уу.';
   let setupRequested = urlParams.get('setup') === '1';
-  let recoveryRequested = urlParams.get('reset') === '1' || new URLSearchParams(location.hash.slice(1)).get('type') === 'recovery';
+  let recoveryRequested = recoveryLink;
+  let recoveryTab, recoveryUserId;
   let appLoaded = false, reloadRequested = false, generation = 0, currentUserId = null;
   let signInPending = false, resetPending = false, setupPending = false;
 
@@ -54,6 +65,25 @@
       ? 'Шинэ нууц үгээ оруулж хадгална уу.'
       : 'Өөрийн байнгын нууц үгийг үүсгэнэ үү.';
   };
+  const saveRecoveryState = pending => {
+    if (!recoveryTab) return;
+    recoveryTab.pending = pending;
+    window.sessionStorage.setItem(recoveryTabStorageKey, JSON.stringify(recoveryTab));
+  };
+  const rejectRecovery = () => {
+    recoveryRequested = false; recoveryUserId = null;
+    saveRecoveryState(false);
+    history.replaceState({}, document.title, '/');
+    forgetAuthorization({ reload: false });
+    showError(invalidRecovery);
+  };
+  const acceptRecovery = session => {
+    if (!recoveryTab || !session?.user?.id) { rejectRecovery(); return; }
+    recoveryRequested = true; recoveryUserId = session.user.id;
+    generation++; delete window.nexerpAuth;
+    saveRecoveryState(true);
+    showPasswordSetup(true);
+  };
   const loadApp = () => {
     if (appLoaded) return;
     appLoaded = true;
@@ -78,20 +108,45 @@
     form.querySelector('button[type="submit"]').disabled = true; showLogin(); return;
   }
 
+  let storedRecovery;
+  try { storedRecovery = JSON.parse(window.sessionStorage?.getItem(recoveryTabStorageKey) || 'null'); }
+  catch { /* Ordinary login stays available if tab storage cannot be read. */ }
+
   let client;
   try {
+    if (/^momoerp-recovery-[a-f\d-]{36}$/u.test(storedRecovery?.key || '') && typeof storedRecovery.pending === 'boolean') {
+      recoveryTab = storedRecovery;
+    }
+    if (recoveryLink || callbackError) {
+      // A recovery callback must never load or replace the normal ERP session.
+      if (!recoveryTab?.pending || newCallback) {
+        recoveryTab = { key: `momoerp-recovery-${window.crypto.randomUUID()}`, pending: true };
+        saveRecoveryState(true);
+      }
+    }
+    recoveryRequested = recoveryLink || recoveryTab?.pending === true;
+    const auth = { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true };
+    // A unique storage key also isolates the SDK's cross-tab auth broadcasts.
+    if (recoveryTab) Object.assign(auth, { storage: window.sessionStorage, storageKey: recoveryTab.key });
     client = window.supabase.createClient(config.url, config.publishableKey, {
-      auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
+      auth
     });
   } catch {
     showError('Supabase холболтын тохиргоо буруу байна. Администраторт хандана уу.');
     form.querySelector('button[type="submit"]').disabled = true; showLogin(); return;
   }
+  if (callbackError) {
+    const invalidInvite = setupRequested && !recoveryLink;
+    setupRequested = false;
+    rejectRecovery();
+    if (invalidInvite) showError('Урилгын холбоос хүчингүй эсвэл хугацаа дууссан байна.');
+  }
 
   const authorize = async (session) => {
     if (reloadRequested) return;
     if (!session?.user?.id) { forgetAuthorization(); return; }
-    if (recoveryRequested || setupRequested) { showPasswordSetup(recoveryRequested); return; }
+    if (recoveryRequested) return;
+    if (setupRequested) { showPasswordSetup(false); return; }
     if (currentUserId && currentUserId !== session.user.id && appLoaded) { forgetAuthorization(); return; }
     const attempt = ++generation;
     const current = () => !reloadRequested && generation === attempt && !recoveryRequested && !setupRequested;
@@ -107,7 +162,7 @@
       showError('Таны ERP хэрэглэгчийн эрх идэвхжээгүй байна. Администраторт хандана уу.'); return;
     }
     const { data: assignments, error: roleError } = await client.from('user_roles')
-      .select('roles(name,role_permissions(permission_code))').eq('user_id', session.user.id);
+      .select('roles(name,is_active,role_permissions(permission_code))').eq('user_id', session.user.id);
     if (!current()) return;
     if (roleError || !Array.isArray(assignments)) {
       forgetAuthorization({ reload: false });
@@ -115,6 +170,7 @@
       reloadPrivateApp();
       showError('Таны ERP хандах эрх тохируулагдаагүй байна. Администраторт хандана уу.'); return;
     }
+    const enabledAssignments = assignments.filter(assignment => assignment.roles?.is_active === true);
     const { data: organization, error: organizationError } = await client.from('organizations').select('name').eq('id', profile.organization_id).maybeSingle();
     if (!current()) return;
     if (organizationError || !organization) {
@@ -127,6 +183,24 @@
       const proof = await client.rpc('is_settings_owner');
       settingsOwner = !proof.error && proof.data === true;
     } catch { /* owner controls fail closed */ }
+    if (!current()) return;
+    // Scoped Settings access is a server proof separate from owner identity and
+    // global users.manage. It never adds a database permission to the session.
+    let settingsAccess=settingsOwner,settingsGlobalAdmin=settingsOwner,settingsManagementLevel=settingsOwner?4:0,settingsCapabilities=null;
+    const settingsCodes={'settings.read':'can_view_settings','users.read':'can_view_users','users.invite':'can_invite','users.assign_role':'can_assign_roles','roles.create':'can_create_roles','roles.update':'can_edit_roles','roles.delete':'can_delete_roles','settings.system_manage':'can_manage_system'};
+    try {
+      const proof=await client.rpc('settings_access_context'),value=proof.data;
+      if(!proof.error&&value&&value.actor_id===session.user.id&&value.organization_id===profile.organization_id&&
+        ['can_manage','is_global_admin'].every(key=>typeof value[key]==='boolean')&&
+        Number.isInteger(value.management_level)&&value.management_level>=0&&value.management_level<=4&&
+        (!value.is_global_admin||value.management_level>=3)&&
+        (typeof value.can_view_settings==='boolean'?Object.values(settingsCodes).every(key=>typeof value[key]==='boolean'):value.can_manage===(value.management_level>0))){
+        if(typeof value.can_view_settings==='boolean')settingsCapabilities=Object.fromEntries(Object.values(settingsCodes).map(key=>[key,value[key]]));
+        settingsAccess=(settingsCapabilities?value.can_view_settings:value.can_manage)===true&&enabledAssignments.length>0;
+        settingsGlobalAdmin=settingsAccess&&value.is_global_admin===true;
+        settingsManagementLevel=settingsAccess?value.management_level:0;
+      }
+    } catch { /* optional before hierarchy rollout; configured owner remains compatible */ }
     if (!current()) return;
     // Scoped periodic reports use assignment proof, separate from the legacy
     // organization-wide reports.view permission used by analytics and exports.
@@ -142,22 +216,31 @@
       }
     } catch { /* periodic reports fail closed without blocking other modules */ }
     if (!current()) return;
+    // Disabled roles stay assigned for reversible administration, but never
+    // contribute capabilities to the private UI. Database checks repeat this.
     const authenticatedProfile = {
       id: session.user.id, organizationId: profile.organization_id,
       organizationName: organization?.name || 'Momo ERP', firstName: profile.first_name?.trim() || '',
       lastName: profile.last_name?.trim() || '', email: profile.email || session.user.email || '',
-      roleName: assignments[0]?.roles?.name || 'Ажилтан'
+      roleName: enabledAssignments[0]?.roles?.name || (assignments.length ? 'Идэвхгүй эрх' : 'Ажилтан')
     };
-    const permissions = [...new Set(assignments.flatMap(assignment =>
+    const permissions = [...new Set(enabledAssignments.flatMap(assignment =>
       (assignment.roles?.role_permissions || []).map(permission => permission.permission_code)
     ))].filter(permission => typeof permission === 'string' && !permission.startsWith('periodic_reports.') &&
-      (settingsOwner || !['users.manage', 'settings.manage', 'reports.manage'].includes(permission)));
+      ((!['users.manage','settings.manage'].includes(permission)||settingsGlobalAdmin) &&
+        (permission!=='reports.manage'||settingsOwner))&&(!Object.hasOwn(settingsCodes,permission)||settingsCapabilities&&settingsAccess&&settingsCapabilities[settingsCodes[permission]]));
+    if(settingsCapabilities&&settingsAccess)permissions.push(...Object.entries(settingsCodes).filter(([code,key])=>settingsCapabilities[key]&&!permissions.includes(code)).map(([code])=>code));
     permissions.push(...reportCapabilities);
-    const employeeAccess = !assignments.some(assignment => assignment.roles?.name === 'Meta App Reviewer');
+    const employeeAccess = (!assignments.length || enabledAssignments.length > 0) &&
+      !assignments.some(assignment => assignment.roles?.name === 'Meta App Reviewer');
     const previousAuthorization = window.nexerpAuth;
     if (appLoaded && previousAuthorization && (
       previousAuthorization.profile.organizationId !== authenticatedProfile.organizationId ||
       previousAuthorization.settingsOwner !== settingsOwner ||
+      previousAuthorization.settingsAccess !== settingsAccess ||
+      previousAuthorization.settingsGlobalAdmin !== settingsGlobalAdmin ||
+      previousAuthorization.settingsManagementLevel !== settingsManagementLevel ||
+      JSON.stringify(previousAuthorization.settingsCapabilities??null)!==JSON.stringify(settingsCapabilities) ||
       previousAuthorization.employeeAccess !== employeeAccess ||
       [...previousAuthorization.permissions].sort().join('\n') !== [...permissions].sort().join('\n')
     )) { forgetAuthorization(); return; }
@@ -170,7 +253,13 @@
       employeeAccess,
       permissions,
       settingsOwner,
+      settingsAccess,settingsGlobalAdmin,settingsManagementLevel,settingsCapabilities,
       can: permission => permissions.includes(permission),
+      refreshAuthorization: async () => {
+        const { data, error: sessionError } = await client.auth.getSession();
+        if (sessionError || !data?.session) { forgetAuthorization(); return; }
+        await authorize(data.session);
+      },
       invokeAuthenticated: async (functionName, body) => {
         if (!/^[a-z][a-z0-9-]{0,63}$/u.test(functionName ?? '')) throw new Error('Серверийн үйлдлийн нэр буруу.');
         const { data: sessionData, error: sessionError } = await client.auth.getSession();
@@ -259,15 +348,23 @@
 
   setupForm.addEventListener('submit', async event => {
     event.preventDefault(); if (setupPending) return;
+    if (!setupRequested && !recoveryRequested) return;
     setupError.hidden = true; const values = new FormData(setupForm);
     const password = values.get('password');
     if (typeof password !== 'string' || password.length < 8) return showError('Нууц үг 8-аас доошгүй тэмдэгт байна.', setupError);
     if (password !== values.get('confirmPassword')) return showError('Нууц үгүүд хоорондоо таарахгүй байна.', setupError);
     setupPending = true; setBusy(true, setupForm, 'Нууц үг хадгалах');
     try {
+      if (recoveryRequested) {
+        const { data, error: sessionError } = await client.auth.getSession();
+        if (sessionError || !recoveryUserId || data?.session?.user?.id !== recoveryUserId) {
+          showError(invalidRecovery, setupError); return;
+        }
+      }
       const { error: updateError } = await client.auth.updateUser({ password });
       if (updateError) return showError('Нууц үг хадгалж чадсангүй. Холбоосын хугацаа болон нууц үгийн шаардлагыг шалгана уу.', setupError);
-      setupRequested = false; recoveryRequested = false;
+      saveRecoveryState(false);
+      setupRequested = false; recoveryRequested = false; recoveryUserId = null;
       history.replaceState({}, document.title, '/');
       const { data, error: sessionError } = await client.auth.getSession();
       if (!sessionError && data?.session) await authorize(data.session); else forgetAuthorization();
@@ -284,8 +381,10 @@
   });
   client.auth.onAuthStateChange((event, session) => {
     if (event === 'PASSWORD_RECOVERY' && session) {
-      generation++; recoveryRequested = true; delete window.nexerpAuth; showPasswordSetup(true);
-    } else if (event === 'SIGNED_OUT') forgetAuthorization();
+      acceptRecovery(session);
+    } else if (event === 'SIGNED_OUT') {
+      if (recoveryRequested) rejectRecovery(); else forgetAuthorization();
+    }
     else if (session && (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED')) {
       // The callback stays synchronous; do not await Supabase calls in it.
       const eventGeneration = generation;
@@ -295,13 +394,15 @@
   const bootstrapGeneration = generation;
   client.auth.getSession().then(({ data, error: sessionError }) => {
     if (bootstrapGeneration !== generation) return;
-    if (setupRequested || recoveryRequested) {
-      if (!sessionError && data?.session) showPasswordSetup(recoveryRequested);
+    if (callbackError) return;
+    if (recoveryRequested) {
+      if (!sessionError && data?.session) acceptRecovery(data.session);
+      else rejectRecovery();
+    } else if (setupRequested) {
+      if (!sessionError && data?.session) showPasswordSetup(false);
       else {
         showLogin();
-        showError(recoveryRequested
-          ? 'Нууц үг сэргээх холбоос хүчингүй эсвэл хугацаа дууссан байна.'
-          : 'Урилгын холбоос хүчингүй эсвэл хугацаа дууссан байна.');
+        showError('Урилгын холбоос хүчингүй эсвэл хугацаа дууссан байна.');
       }
     } else if (!sessionError && data?.session) authorize(data.session); else showLogin();
   }).catch(() => {

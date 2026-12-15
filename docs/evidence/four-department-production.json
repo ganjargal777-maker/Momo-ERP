@@ -1,0 +1,272 @@
+{
+  "schemaVersion": 1,
+  "status": "PASS",
+  "checkedAtUtc": "2026-12-14T07:19:34.920Z",
+  "scope": "MOMO ERP four department reports and integrated management; AI independent",
+  "releaseCommit": "2503197dc2bec0e26ccc8fc52a054854684006fd",
+  "featureCommit": "0465db7",
+  "url": "https://erp.momoshop.mn/#reports",
+  "git": {
+    "featureBranchPushed": true,
+    "mainFastForwardPushed": true,
+    "unrelatedMainChangesPreserved": true,
+    "userAgEntsFileLeftUnstaged": true
+  },
+  "database": {
+    "status": "PASS",
+    "projectRef": "lxjkkqypiwnnrjmnpick",
+    "migrationName": "department_data_reports",
+    "sourceMigration": "20261214065833_department_data_reports.sql",
+    "sourceSha256": "5996d5185e549c18a97288a3dc5170fbbbd86e7b069e4ad1a26423b46b5b8d8c",
+    "before": {
+      "checked_at": "2026-12-14T07:16:56.193248+00:00",
+      "constraints": [
+        {
+          "name": "report_departments_active_canonical",
+          "definition": "CHECK (((NOT active) OR (template_key = ANY (ARRAY['management'::text, 'marketing'::text]))))"
+        },
+        {
+          "name": "report_departments_created_by_fkey",
+          "definition": "FOREIGN KEY (created_by) REFERENCES profiles(id) ON DELETE RESTRICT"
+        },
+        {
+          "name": "report_departments_name_check",
+          "definition": "CHECK (((length(TRIM(BOTH FROM name)) >= 1) AND (length(TRIM(BOTH FROM name)) <= 120)))"
+        },
+        {
+          "name": "report_departments_organization_id_fkey",
+          "definition": "FOREIGN KEY (organization_id) REFERENCES organizations(id) ON DELETE RESTRICT"
+        },
+        {
+          "name": "report_departments_organization_id_id_key",
+          "definition": "UNIQUE (organization_id, id)"
+        },
+        {
+          "name": "report_departments_organization_id_name_key",
+          "definition": "UNIQUE (organization_id, name)"
+        },
+        {
+          "name": "report_departments_pkey",
+          "definition": "PRIMARY KEY (id)"
+        },
+        {
+          "name": "report_departments_template_key_check",
+          "definition": "CHECK ((template_key = ANY (ARRAY['management'::text, 'marketing'::text, 'online_sales'::text, 'retail'::text, 'finance'::text, 'purchasing'::text])))"
+        }
+      ],
+      "departments": [
+        {
+          "id": "eacf0ce5-cdc1-4258-b482-222781b60446",
+          "type": "management",
+          "active": true
+        },
+        {
+          "id": "0d4dc32d-6c03-4096-8cbc-df3ab0b9b3fa",
+          "type": "marketing",
+          "active": true
+        }
+      ],
+      "report_count": 8,
+      "assignment_count": 11,
+      "latest_migration": "20261214052506",
+      "has_permission_md5": "b3574f01b9c2bcc10e362424f08b63f9",
+      "new_summary_absent": true,
+      "report_fingerprint": "d2bc57e139a525fda20401060e31ad1b",
+      "assignment_fingerprint": "c82109a08a8d587fecf5a744cc496551",
+      "role_grant_fingerprint": "83a917512773660b6116bd8ae451eb78"
+    },
+    "after": {
+      "routines": [
+        {
+          "name": "report_data_summary",
+          "anon_execute": false,
+          "security_definer": false,
+          "service_role_execute": false,
+          "authenticated_execute": true
+        },
+        {
+          "name": "report_set_department_access",
+          "anon_execute": false,
+          "security_definer": false,
+          "service_role_execute": false,
+          "authenticated_execute": true
+        }
+      ],
+      "checked_at": "2026-12-14T07:17:58.383003+00:00",
+      "departments": [
+        {
+          "id": "e80baedd-be8d-46b4-9d28-46b05f006b66",
+          "type": "finance",
+          "active": true
+        },
+        {
+          "id": "eacf0ce5-cdc1-4258-b482-222781b60446",
+          "type": "management",
+          "active": true
+        },
+        {
+          "id": "0d4dc32d-6c03-4096-8cbc-df3ab0b9b3fa",
+          "type": "marketing",
+          "active": true
+        },
+        {
+          "id": "b520b3b8-9726-4e90-abeb-7e8f86bb5fb1",
+          "type": "online_sales",
+          "active": true
+        },
+        {
+          "id": "8dbd9eaa-b719-4cc3-8c0f-80a216d9bbce",
+          "type": "retail",
+          "active": true
+        }
+      ],
+      "report_count": 8,
+      "assignment_count": 11,
+      "latest_migration": {
+        "name": "department_data_reports",
+        "version": "20261214071726"
+      },
+      "has_permission_md5": "b3574f01b9c2bcc10e362424f08b63f9",
+      "report_fingerprint": "d2bc57e139a525fda20401060e31ad1b",
+      "assignment_fingerprint": "c82109a08a8d587fecf5a744cc496551",
+      "role_grant_fingerprint": "83a917512773660b6116bd8ae451eb78"
+    },
+    "compare": {
+      "originalReportsRetained": true,
+      "originalAssignmentsRetained": true,
+      "globalRoleGrantsRetained": true,
+      "legacyPermissionFunctionUnchanged": true,
+      "originalDepartmentIdsRetained": true,
+      "activeTypes": [
+        "finance",
+        "management",
+        "marketing",
+        "online_sales",
+        "retail"
+      ],
+      "newMetadataRows": 3,
+      "publicRpcsAuthenticatedOnly": true
+    }
+  },
+  "deployment": {
+    "provider": "Vercel",
+    "status": "success",
+    "url": "https://vercel.com/momoshop1/momo-erp/7rWsoVbTa4qinb6iKgzUQUqPex61"
+  },
+  "staticAcceptance": {
+    "status": "PASS",
+    "finishedAtUtc": "2026-12-14T07:18:53.013Z",
+    "filesVerified": 38,
+    "gitBlobsMatched": 37,
+    "runtimePublicMomoBindingVerified": true,
+    "legacyCatalogHttpStatus": 404,
+    "productionWrites": 0,
+    "evidence": "two-module-production-http.json"
+  },
+  "focusedChecks": [
+    {
+      "name": "model/service/statistics",
+      "status": "PASS",
+      "tests": 36
+    },
+    {
+      "name": "report access UI",
+      "status": "PASS",
+      "tests": 10
+    },
+    {
+      "name": "department data PostgreSQL local",
+      "status": "PASS",
+      "tests": 6
+    },
+    {
+      "name": "real browser exports and auth cancellation",
+      "status": "PASS",
+      "tests": 1
+    },
+    {
+      "name": "isolated local Auth/PostgREST/PG15 browser flow",
+      "status": "PASS",
+      "checks": 5,
+      "evidence": "four-department-reports-browser.json"
+    },
+    {
+      "name": "verified backup and focused forward-safe rollback",
+      "status": "PASS",
+      "phases": 7,
+      "evidence": "four-department-release-gate.json"
+    },
+    {
+      "name": "merged build with current public runtime",
+      "status": "PASS",
+      "publicFiles": 37,
+      "uniqueFiles": 37
+    }
+  ],
+  "resolvedFailures": [
+    {
+      "name": "old two-type RPC test fixture",
+      "resolution": "updated fixture to five department scopes; 10/10 focused UI checks passed"
+    },
+    {
+      "name": "shell build without deployment public environment",
+      "resolution": "reused validated public MOMO runtime; merged curated build passed"
+    }
+  ],
+  "skipped": [
+    "repeated full hundreds-of-tests suite",
+    "repeated complete Auth backup restore",
+    "synthetic test users or business writes in production",
+    "live AI provider calls"
+  ],
+  "securityAdvisorReview": {
+    "checkedAtUtc": "2026-12-14T07:18:53.049Z",
+    "notices": [
+      {
+        "name": "rls_enabled_no_policy",
+        "level": "INFO",
+        "count": 37,
+        "remediation": "https://supabase.com/docs/guides/database/database-linter?lint=0008_rls_enabled_no_policy",
+        "newReportFindings": 0
+      },
+      {
+        "name": "authenticated_security_definer_function_executable",
+        "level": "WARN",
+        "count": 14,
+        "remediation": "https://supabase.com/docs/guides/database/database-linter?lint=0029_authenticated_security_definer_function_executable",
+        "newReportFindings": 0
+      },
+      {
+        "name": "auth_leaked_password_protection",
+        "level": "WARN",
+        "count": 1,
+        "remediation": "https://supabase.com/docs/guides/auth/password-security#password-strength-and-leaked-password-protection",
+        "newReportFindings": 0
+      }
+    ],
+    "newReportFindings": 0,
+    "existingNoticesNotChanged": true
+  },
+  "limitations": [
+    "Production verification covered schema, RPC ACLs, row retention and exact deployed static files; authenticated browser behavior was exercised only in an isolated local stack.",
+    "Retail POS/channel evidence is not present in ERP; automatic retail metrics remain unavailable and saved manual report data is usable.",
+    "Advertising spend, content and views without a recorded source remain unavailable; no invented zero or external provider calls.",
+    "AI conclusions are deferred until a separately authorized provider setup; all core report features run without AI.",
+    "Partial source periods remain visibly partial; saved weekly/monthly/quarterly reports are not prorated into fabricated daily values."
+  ],
+  "paidProviderRequests": 0,
+  "externalEmails": 0,
+  "intentionallyUntouched": [
+    "AutoBoost",
+    "SAGE",
+    "all non-MOMO projects",
+    "OpenAI projects and API keys",
+    "Render/Meta/provider configuration",
+    "production business report rows, existing assignments and global role grants"
+  ],
+  "backupAndRollback": {
+    "evidence": "four-department-release-gate.json",
+    "archiveSha256": "6aa42f84bb1817f2d7e66471797e2789599c14ce613d2e741ee7578433488d68",
+    "rollbackPreservesNewDepartmentIdsReportsAssignments": true
+  }
+}

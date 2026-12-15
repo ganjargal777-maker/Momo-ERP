@@ -1,0 +1,64 @@
+{
+  "schemaVersion": 1,
+  "status": "PASS",
+  "scope": "fresh-single-snapshot-read-only-MOMO-role-admin-backup",
+  "projectRef": "lxjkkqypiwnnrjmnpick",
+  "startedAtUtc": "2026-12-14T08:18:50.738Z",
+  "productionBusinessWrites": 0,
+  "productionSchemaChanges": 0,
+  "credentialsPrinted": false,
+  "rawRowsPrinted": false,
+  "resolvedPreparationAttempts": [
+    {
+      "status": "FAIL",
+      "stage": "session_pooler_guard",
+      "temporaryRolesIssued": 0,
+      "resolution": "Current API advertises the primary transaction endpoint; require the same previously verified host and use its already proven session port 5432."
+    },
+    {
+      "status": "FAIL",
+      "stage": "source_snapshot",
+      "sqlstate": "42501",
+      "temporaryReadOnlyRolesIssued": 1,
+      "temporaryCredentialFileRemoved": true,
+      "resolution": "Explicitly assume only supabase_read_only_user before the read-only snapshot and pg_dump; never assume postgres."
+    }
+  ],
+  "totalTemporaryReadOnlyLoginIssuancesIncludingResolvedAttempt": 2,
+  "protectedStage": "C:\\Users\\begii\\AppData\\Local\\Temp\\MomoERP-role-admin-20261214-ad5e61fb-1c63-41ee-9187-dfd01910e1d6",
+  "temporaryAccount": {
+    "status": "PASS",
+    "readOnlyRequested": true,
+    "temporaryRolesIssued": 1,
+    "ttlSeconds": 300,
+    "expiresAtUtc": "2026-12-14T08:23:51.9795117+00:00",
+    "endpointSource": "current API primary host and previously verified session port",
+    "credentialsPrinted": false
+  },
+  "capture": {
+    "status": "PASS",
+    "protectedDirectory": "C:\\Users\\begii\\AppData\\Local\\Temp\\MomoERP-role-admin-20261214-ad5e61fb-1c63-41ee-9187-dfd01910e1d6\\momo-consistent-capture-860d3ea7-2611-4398-92d5-33ab81d0a24d",
+    "capturedAtUtc": "2026-12-14T08:19:59.735Z",
+    "tables": 104,
+    "schemas": [
+      "public",
+      "momo_bot_private",
+      "momo_core_private",
+      "momo_messaging",
+      "momo_social_private",
+      "momo_reports_private",
+      "momo_employee_private",
+      "auth",
+      "supabase_migrations"
+    ],
+    "archiveSha256": "de35b18c2151cfec8dfb967bfd5ff8d80b88375c1838e51a0d600d468ccbce7e",
+    "manifestSha256": "b24bf251fa267cee27fd6870737dec6c57cb91e039bcb7b62de25c2f0b39f3df",
+    "singleConsistentSnapshotVerified": true,
+    "sourceTableCountsVerified": true,
+    "allSqlDerivedOfflineFromSameArchive": true,
+    "sourceTransactionReadOnly": true,
+    "privilegeEscalationRequested": false
+  },
+  "temporaryCredentialFileRemoved": true,
+  "finishedAtUtc": "2026-12-14T08:20:00.343Z"
+}

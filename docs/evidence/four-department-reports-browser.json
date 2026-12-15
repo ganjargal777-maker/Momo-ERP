@@ -1,0 +1,46 @@
+{
+  "status": "PASS",
+  "checkedAtUtc": "2026-12-14T07:08:08.965Z",
+  "scope": "one-isolated-local-Auth-PostgREST-PG15-Chromium-flow",
+  "checks": [
+    {
+      "name": "all four department menus, independent templates and manual KPI/plans save without AI",
+      "status": "PASS"
+    },
+    {
+      "name": "day, week, month and arbitrary ranges produce real ERP calculations and source-labelled charts",
+      "status": "PASS"
+    },
+    {
+      "name": "management dashboard combines all four departments and downloads real Excel PDF PPT files",
+      "status": "PASS"
+    },
+    {
+      "name": "per-department View permission exposes only its report and denies finance/management data",
+      "status": "PASS"
+    },
+    {
+      "name": "mobile reports fit and graphs, saved plans and access matrix remain usable",
+      "status": "PASS"
+    }
+  ],
+  "productionWrites": 0,
+  "paidProviderRequests": 0,
+  "externalEmails": 0,
+  "downloads": [
+    {
+      "format": "xlsx",
+      "bytes": 105764
+    },
+    {
+      "format": "pdf",
+      "bytes": 57376
+    },
+    {
+      "format": "pptx",
+      "bytes": 991620
+    }
+  ],
+  "aiCalls": 0,
+  "ownedStackCleaned": true
+}

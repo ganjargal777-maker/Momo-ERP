@@ -1,0 +1,134 @@
+{
+  "schemaVersion": 1,
+  "status": "PASS",
+  "scope": "reuse-verified-backup-and-one-focused-product-order-DB-run",
+  "projectRef": "lxjkkqypiwnnrjmnpick",
+  "checkedAtUtc": "2026-12-14T10:26:49.377Z",
+  "productionWrites": 0,
+  "providerRequests": 0,
+  "newBackupCapture": false,
+  "fullAuthRestoreRepeated": false,
+  "fullSuiteRepeated": false,
+  "rawRowsPrinted": false,
+  "credentialsPrinted": false,
+  "checks": [
+    {
+      "name": "reused-consistent-backup-physical-hashes-and-owner-ACL",
+      "status": "PASS"
+    },
+    {
+      "name": "canonical-role-hierarchy-reviewed-source-and-real-data-proof",
+      "status": "PASS"
+    },
+    {
+      "name": "prior-deployed-report-hierarchy-source-and-rollback-proof",
+      "status": "PASS"
+    },
+    {
+      "name": "focused-product-order-authorization-data-validation-and-forward-safe-rollback",
+      "status": "PASS"
+    }
+  ],
+  "reviewedMigration": {
+    "file": "20261214101602_product_order_reports.sql",
+    "sha256": "a4c42c977cfb77722a00e10d010b3c032b1a922397dbc37218f7fee402e0dd48",
+    "rollbackSha256": "01f7bb870b75855802997700dbd685997ab5d7b5a8b8daeee2b9ce24bc6d1996"
+  },
+  "backup": {
+    "evidence": "role-admin-backup.json",
+    "captureAtUtc": "2026-12-14T08:19:57.094Z",
+    "archiveSha256": "de35b18c2151cfec8dfb967bfd5ff8d80b88375c1838e51a0d600d468ccbce7e",
+    "manifestSha256": "b24bf251fa267cee27fd6870737dec6c57cb91e039bcb7b62de25c2f0b39f3df",
+    "tables": 104,
+    "schemas": 9,
+    "filesVerified": 7,
+    "ownerOnlyAclVerified": true,
+    "physicalHashesVerified": true,
+    "newTemporaryAccounts": 0
+  },
+  "existingProof": {
+    "schemaGate": "role-admin-restore-gate.json",
+    "realDataProof": "role-admin-data-retention.json",
+    "realDataOriginalRowsRetained": 1071,
+    "canonicalTables": 104,
+    "hierarchyMigrations": [
+      {
+        "file": "20261214081057_role_administration_actions.sql",
+        "sha256": "1e6abe207da9f162f07f50cf84749cbd5a8e7db95526bf03d9e6e5de28d2faea",
+        "checkoutSha256": "38a2d1a372dac50dee3d592446e2753b1951ac034aa74087707de62c8ebd07c4",
+        "normalizedLfSha256": "0a1cd8b5e1030bb4e25a67d70e992d23ad2880d49b995fb69d3128083e2d1471",
+        "normalizedLineEndingsOnly": true
+      },
+      {
+        "file": "20261214081728_department_permission_delegation.sql",
+        "sha256": "ea3301debfe56776e9bfcd863fea589100da9e9a7dad7a431b633fa2da343c95",
+        "checkoutSha256": "39b37bcb50fb39a7abdc0f7982922cde8fc8e693e139e60e866bc1e8afc1c733",
+        "normalizedLfSha256": "cfb3e1da9e6c48b5017f5cb75947e89d4b91e300ecdb39657d16a0469f2aef1f",
+        "normalizedLineEndingsOnly": true
+      }
+    ],
+    "currentReviewedHierarchySchemaPreviouslyVerified": true
+  },
+  "priorReportHierarchy": {
+    "evidence": "report-hierarchy-release-gate.json",
+    "databaseEvidence": "report-hierarchy-db.json",
+    "migration": {
+      "file": "supabase/migrations/20261214091958_report_hierarchy_delegation.sql",
+      "reviewedSha256": "df2e0bfd6762832c175d7a64e04b6fd1e5a62adb0de6dea078d290a0c2e35457",
+      "checkoutSha256": "df2e0bfd6762832c175d7a64e04b6fd1e5a62adb0de6dea078d290a0c2e35457",
+      "normalizedLfSha256": "df2e0bfd6762832c175d7a64e04b6fd1e5a62adb0de6dea078d290a0c2e35457",
+      "normalizedLineEndingsOnly": false
+    },
+    "rollback": {
+      "file": "supabase/rollback/20261214091958_report_hierarchy_delegation.sql",
+      "reviewedSha256": "cf5c90849eac1d010afae19c9c67ee44d2d3665107411248a54af6bc7aeadc73",
+      "checkoutSha256": "cf5c90849eac1d010afae19c9c67ee44d2d3665107411248a54af6bc7aeadc73",
+      "normalizedLfSha256": "cf5c90849eac1d010afae19c9c67ee44d2d3665107411248a54af6bc7aeadc73",
+      "normalizedLineEndingsOnly": false
+    },
+    "exactPredecessorAndRowsPreviouslyVerified": true
+  },
+  "focusedDatabaseProof": {
+    "evidence": "product-order-report-db.json",
+    "checks": [
+      {
+        "name": "transaction rollback and install retain every original report assignment role grant and function ACL",
+        "status": "PASS"
+      },
+      {
+        "name": "new six-scope and old five-scope CAS coexist without altering hidden purchasing rights",
+        "status": "PASS"
+      },
+      {
+        "name": "actual product stock delivered item sales category and branch aggregates exclude demos other tenants and PII",
+        "status": "PASS"
+      },
+      {
+        "name": "structured purchasing manual tables validate totals URLs enums dates and save into management fifth component",
+        "status": "PASS"
+      },
+      {
+        "name": "forward-safe code rollback preserves new report and assignments then reapply reuses department ID",
+        "status": "PASS"
+      }
+    ],
+    "rollback": {
+      "exactPredecessorDefinitionsAndAclsRestored": true,
+      "newAssignmentsPreserved": true,
+      "savedReportsPreserved": true,
+      "auditPreserved": true,
+      "reapplyPreservesRows": true
+    },
+    "originalReports": 5,
+    "originalAssignments": 1,
+    "currentReviewedMigrationMatched": true,
+    "productionWrites": 0,
+    "ownedFixtureCleaned": true
+  },
+  "limitations": [
+    "The reused backup is point-in-time. Later business edits are preserved by additive installation and are never restored from this old snapshot.",
+    "The new migration and rollback are verified only by an isolated synthetic DB proof; live migration, ACL/fingerprints and deployment are checked separately.",
+    "A new backup, complete Auth restore and broad test suite were intentionally not repeated."
+  ],
+  "finishedAtUtc": "2026-12-14T10:26:54.330Z"
+}

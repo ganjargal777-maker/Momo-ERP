@@ -37,3 +37,22 @@ test('backend errors are safe and a different actor context fails closed',async(
   const missing=fixture(async()=>({error:{code:'PGRST202',message:'provider secret'}}));await assert.rejects(missing.service.context(),e=>e.code==='PGRST202'&&!e.message.includes('secret'));
   const wrong=fixture(async()=>({data:{actor:{id:other},capabilities:[],members:[],roles:[]}}));await assert.rejects(wrong.service.context(),e=>e.code==='invalid_response');
 });
+
+test('task progress and Monday week contracts reject fabricated server fields and invalid values',()=>{
+ const {model}=fixture();
+ assert.deepEqual(plain(model.validate('task',{title:'Synthetic',progress_percent:'45'})),{title:'Synthetic',progress_percent:45});
+ for(const progress_percent of[-1,101,1.5,null,'1e2','-1'])assert.throws(()=>model.validate('task',{title:'Synthetic',progress_percent}));
+ assert.throws(()=>model.validate('task',{title:'Synthetic',completed_at:'2026-12-14T00:00:00Z'}));
+ assert.deepEqual(plain(model.taskWeekRange('2026-12-14')),{week_start:'2026-12-14',week_end:'2026-12-20'});assert.throws(()=>model.taskWeekRange('2026-12-15'));
+ assert.equal(model.taskProgress({status:'review'}),null);assert.equal(model.taskProgress({status:'done'}),100);
+ assert.equal(model.taskState({status:'in_progress',due_date:'2026-12-13'},'2026-12-14'),'overdue');
+ assert.equal(model.taskState({status:'done',due_date:'2026-12-13'},'2026-12-14'),'done');
+});
+test('weekly tasks use one authenticated RPC and bounded, validated server envelope',async()=>{
+ const summary={total:0,done:0,in_progress:0,overdue:0,average_progress:null,known_progress:0,completed_in_period:0,unknown_completion_date:0,truncated:false};
+ const response={week_start:'2026-12-14',week_end:'2026-12-20',scope_label:'Өөрийн ажил',previous:[],current:[],next:[],previous_summary:summary,summary,next_summary:summary};
+ const f=fixture(async()=>({data:response}));assert.deepEqual(await f.service.taskWeek({week_start:'2026-12-14'}),response);
+ assert.deepEqual(plain(f.calls),[{name:'employee_task_week',args:{week_start:'2026-12-14'}}]);
+ await assert.rejects(()=>f.service.taskWeek({week_start:'2026-12-14',department:'SYNTHETIC other'}));await assert.rejects(()=>f.service.taskWeek({week_start:'2026-12-15'}));assert.equal(f.calls.length,1);
+ const bad=fixture(async()=>({data:{...response,week_start:'2026-12-07'}}));await assert.rejects(()=>bad.service.taskWeek({week_start:'2026-12-14'}),e=>e.code==='invalid_response');
+});

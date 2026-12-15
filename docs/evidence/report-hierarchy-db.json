@@ -1,0 +1,53 @@
+{
+  "status": "PASS",
+  "checkedAtUtc": "2026-12-14T09:24:50.918Z",
+  "scope": "one isolated synthetic PostgreSQL17 fixture",
+  "migrationSha256": "df2e0bfd6762832c175d7a64e04b6fd1e5a62adb0de6dea078d290a0c2e35457",
+  "rollbackSha256": "cf5c90849eac1d010afae19c9c67ee44d2d3665107411248a54af6bc7aeadc73",
+  "migration": {
+    "name": "20261214091958_report_hierarchy_delegation.sql",
+    "sha256": "df2e0bfd6762832c175d7a64e04b6fd1e5a62adb0de6dea078d290a0c2e35457"
+  },
+  "rollback": {
+    "name": "20261214091958_report_hierarchy_delegation.sql",
+    "sha256": "cf5c90849eac1d010afae19c9c67ee44d2d3665107411248a54af6bc7aeadc73",
+    "exactPredecessorDefinitionsAndAclsRestored": true,
+    "newAssignmentsPreserved": true,
+    "savedReportsPreserved": true,
+    "auditPreserved": true,
+    "reapplyPreservesRows": true
+  },
+  "checks": [
+    {
+      "name": "transactional migration and installation preserve all reports, assignments, grants and previous function ACLs",
+      "status": "PASS"
+    },
+    {
+      "name": "trusted Director delegates without Owner settings privilege; unconfigured Manager cannot delegate",
+      "status": "PASS"
+    },
+    {
+      "name": "Manager grants own Head; Head grants listed employee; hidden Finance rights survive masked CAS",
+      "status": "PASS"
+    },
+    {
+      "name": "self peer upward unrelated department unlisted staff tenant and overgrant requests are denied",
+      "status": "PASS"
+    },
+    {
+      "name": "revoked configuration disabled hierarchy role and expired or anonymous sessions fail closed",
+      "status": "PASS"
+    },
+    {
+      "name": "forward code rollback restores exact predecessor definitions and keeps new grants and every saved report",
+      "status": "PASS"
+    }
+  ],
+  "originalReports": 5,
+  "originalAssignments": 3,
+  "originalRoleGrantRows": 574,
+  "productionWrites": 0,
+  "providerRequests": 0,
+  "rawDataPrinted": false,
+  "ownedFixtureCleaned": true
+}

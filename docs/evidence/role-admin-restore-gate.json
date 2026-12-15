@@ -1,0 +1,192 @@
+{
+  "schemaVersion": 1,
+  "status": "PASS",
+  "scope": "final-canonical-schema-code-and-exact-forward-safe-rollback-reuses-completed-real-data-proof",
+  "projectRef": "lxjkkqypiwnnrjmnpick",
+  "startedAtUtc": "2026-12-14T08:43:17.412Z",
+  "productionWrites": 0,
+  "providerRequests": 0,
+  "rawRowsPrinted": false,
+  "credentialsPrinted": false,
+  "checks": [
+    {
+      "name": "canonical-schema-only-104-table-metadata-no-real-Auth-business-data",
+      "status": "PASS",
+      "tables": 104
+    },
+    {
+      "name": "two-reviewed-migrations-transaction-rollback-retains-original-rows-and-save-function",
+      "status": "PASS"
+    },
+    {
+      "name": "two-final-migrations-schema-fixture-only-15-catalogue-and-two-local-ledger-additions",
+      "status": "PASS"
+    },
+    {
+      "name": "authenticated-only-invoker-RPC-and-core-initialization",
+      "status": "PASS"
+    },
+    {
+      "name": "single-forward-safe-code-rollback-exact-source-and-ACLs",
+      "status": "PASS"
+    }
+  ],
+  "existingRealDataProof": {
+    "evidence": "role-admin-data-retention.json",
+    "sourceTables": 104,
+    "originalRowsRetained": 1071,
+    "fullAuthBusinessDataRestoreRepeated": false,
+    "executedEarlierRevisions": [
+      {
+        "file": "20261214081057_role_administration_actions.sql",
+        "sha256": "8f1c42b8a71299e1f0de887326c304a01731bbe01346778faf96d81d29473645"
+      },
+      {
+        "file": "20261214081728_department_permission_delegation.sql",
+        "sha256": "3a34fd6d0e01a637998e2ecfe62ffdbda0599274b973cd78b98e71b1e61647fc"
+      }
+    ]
+  },
+  "currentFixture": {
+    "schemaOnly": true,
+    "authDataRestored": false,
+    "businessDataRestored": false
+  },
+  "protectedStage": "C:\\Users\\begii\\AppData\\Local\\Temp\\MomoERP-role-admin-20261214-c3f95cc8-3c18-411e-b455-cc752fb637b8",
+  "backup": {
+    "capturedAtUtc": "2026-12-14T08:19:57.094Z",
+    "archiveSha256": "de35b18c2151cfec8dfb967bfd5ff8d80b88375c1838e51a0d600d468ccbce7e",
+    "manifestSha256": "b24bf251fa267cee27fd6870737dec6c57cb91e039bcb7b62de25c2f0b39f3df",
+    "tables": 104,
+    "schemas": 9,
+    "ownerOnlyAclVerified": true
+  },
+  "migrations": [
+    {
+      "file": "20261214081057_role_administration_actions.sql",
+      "sha256": "1e6abe207da9f162f07f50cf84749cbd5a8e7db95526bf03d9e6e5de28d2faea"
+    },
+    {
+      "file": "20261214081728_department_permission_delegation.sql",
+      "sha256": "ea3301debfe56776e9bfcd863fea589100da9e9a7dad7a431b633fa2da343c95"
+    }
+  ],
+  "rollback": {
+    "files": [
+      {
+        "file": "supabase/rollback/20261214081728_department_permission_delegation.sql",
+        "sha256": "fbdc781db194830f7f6c7241bd0db8c90a7e28f5fdac7bbe007986af62f98690"
+      },
+      {
+        "file": "supabase/rollback/20261214081057_role_administration_actions.sql",
+        "sha256": "f1f14095631ee4ddaaa9890e423874bdebd1ff903d5ea871acdc9fab864777ae"
+      }
+    ],
+    "strategy": "Revoke scoped APIs then role actions; retain disabled-role enforcement, core/owner guards, role links and all data.",
+    "originalSaveFunctionMd5": "027960510750d58b26e739e5c75c6f2c",
+    "restoredSaveFunctionMd5": "027960510750d58b26e739e5c75c6f2c",
+    "activeRoleFinanceEnforcementRetained": true
+  },
+  "transactionRollback": {
+    "status": "PASS",
+    "tables": 104,
+    "baselineRows": 0,
+    "currentRows": 0,
+    "additionalRows": 0,
+    "baselineAggregateHmac": "23f0e412f7b66986fbbca75d0b568b1087566c752cbfb1c2f01f127d2c84a3f5",
+    "currentAggregateHmac": "23f0e412f7b66986fbbca75d0b568b1087566c752cbfb1c2f01f127d2c84a3f5",
+    "exactProjectionEqual": true,
+    "originalRowMultiplicityPreserved": true,
+    "rowsPrinted": false,
+    "keyPrinted": false
+  },
+  "afterApply": {
+    "status": "PASS",
+    "tables": 104,
+    "baselineRows": 0,
+    "currentRows": 17,
+    "additionalRows": 17,
+    "baselineAggregateHmac": "23f0e412f7b66986fbbca75d0b568b1087566c752cbfb1c2f01f127d2c84a3f5",
+    "currentAggregateHmac": "a0be2d331bde6f56601e1cd15457499f9a65706f23d073cd885e2f938a3170d6",
+    "exactProjectionEqual": false,
+    "originalRowMultiplicityPreserved": true,
+    "rowsPrinted": false,
+    "keyPrinted": false
+  },
+  "scopedAuthorization": {
+    "publicRpcs": [
+      {
+        "name": "settings_access_context",
+        "invoker": true,
+        "anon": false,
+        "authenticated": true,
+        "service_role": false
+      },
+      {
+        "name": "settings_role_history",
+        "invoker": true,
+        "anon": false,
+        "authenticated": true,
+        "service_role": false
+      },
+      {
+        "name": "settings_save_delegation",
+        "invoker": true,
+        "anon": false,
+        "authenticated": true,
+        "service_role": false
+      }
+    ],
+    "privatePolicyTables": [
+      {
+        "name": "delegation_configs",
+        "rls": true,
+        "anon": false,
+        "authenticated": false,
+        "service_role": false
+      },
+      {
+        "name": "role_action_baselines",
+        "rls": true,
+        "anon": false,
+        "authenticated": false,
+        "service_role": false
+      },
+      {
+        "name": "role_admin_baselines",
+        "rls": true,
+        "anon": false,
+        "authenticated": false,
+        "service_role": false
+      }
+    ],
+    "preconfiguredDelegationRows": 0,
+    "default": "fail-closed-until-authorized-configuration"
+  },
+  "afterRollback": {
+    "status": "PASS",
+    "tables": 104,
+    "baselineRows": 0,
+    "currentRows": 17,
+    "additionalRows": 17,
+    "baselineAggregateHmac": "23f0e412f7b66986fbbca75d0b568b1087566c752cbfb1c2f01f127d2c84a3f5",
+    "currentAggregateHmac": "a0be2d331bde6f56601e1cd15457499f9a65706f23d073cd885e2f938a3170d6",
+    "exactProjectionEqual": false,
+    "originalRowMultiplicityPreserved": true,
+    "rowsPrinted": false,
+    "keyPrinted": false
+  },
+  "database": {
+    "major": 17,
+    "network": "none",
+    "publishedPorts": 0,
+    "authTableSchemas": 27,
+    "realAuthDataRestored": false,
+    "syntheticAuthStubs": 0,
+    "noopProfileTriggerUsed": false
+  },
+  "exactOriginalSaveFunctionRestored": true,
+  "fullSuiteRepeated": false,
+  "ownedFixtureCleaned": true,
+  "finishedAtUtc": "2026-12-14T08:44:02.479Z"
+}

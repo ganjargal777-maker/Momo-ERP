@@ -1,0 +1,182 @@
+{
+  "schemaVersion": 1,
+  "status": "PASS",
+  "checkedAtUtc": "2026-12-14T11:45:32.126Z",
+  "scope": "Five-department report operations: XLSX report-draft import, exact previous-week comparison, reference-style combined meeting PPT",
+  "projectRef": "lxjkkqypiwnnrjmnpick",
+  "url": "https://erp.momoshop.mn/#reports",
+  "featureCommit": "dcd2c55594e2f1429e21aafe7d4a73e78de1f8d2",
+  "releaseCommit": "44fe7839891cb72f7d447aa247da01d2ce25caec",
+  "preservedUpstreamCommits": [
+    "5eabeed830c9e0286b4208f4cab9536263cfd9f9",
+    "ad469d8"
+  ],
+  "migration": {
+    "sourceFile": "20261214112425_product_order_import_capacity.sql",
+    "sourceSha256": "aa47f33e832a681cf8ff5d368984c8c2ece524587eb77dee93ac42425d6a5617",
+    "productionVersion": "20261214114108",
+    "rollbackSha256": "481650e2a114b71ac6b5881988c58832fe9581299a455a63482843f0953f69f1"
+  },
+  "database": {
+    "status": "PASS",
+    "before": {
+      "checked_at": "2026-12-14T11:36:50.22343+00:00",
+      "report_count": 12,
+      "assignment_count": 18,
+      "latest_migration": "20261214113057",
+      "stock_fingerprint": "d751713988987e9331980363e24189ce",
+      "has_permission_md5": "b3574f01b9c2bcc10e362424f08b63f9",
+      "report_fingerprint": "7fad6c303953017e499242853e05f3af",
+      "finance_fingerprint": "d751713988987e9331980363e24189ce",
+      "product_fingerprint": "d751713988987e9331980363e24189ce",
+      "user_role_fingerprint": "ac54f47469becfd16300a515de26be9d",
+      "assignment_fingerprint": "1a796de6b5e26d124aee7aeed64f9608",
+      "order_item_fingerprint": "d751713988987e9331980363e24189ce",
+      "role_grant_fingerprint": "00646046fb5cf512362c8ae62bfd16e4",
+      "departments_fingerprint": "f019a54f6266e1f7cb0eef53140a8112",
+      "delegation_config_fingerprint": "d751713988987e9331980363e24189ce"
+    },
+    "after": {
+      "checked_at": "2026-12-14T11:41:36.621139+00:00",
+      "report_count": 12,
+      "assignment_count": 18,
+      "latest_migration": {
+        "name": "product_order_import_capacity",
+        "version": "20261214114108"
+      },
+      "private_functions": [
+        {
+          "name": "source_report_rows",
+          "config": [
+            "search_path=\"\""
+          ],
+          "anon_execute": false,
+          "service_role_execute": false,
+          "authenticated_execute": false
+        },
+        {
+          "name": "validate_data",
+          "config": [
+            "search_path=\"\""
+          ],
+          "anon_execute": false,
+          "service_role_execute": false,
+          "authenticated_execute": false
+        },
+        {
+          "name": "validate_product_order",
+          "config": [
+            "search_path=\"\""
+          ],
+          "anon_execute": false,
+          "service_role_execute": false,
+          "authenticated_execute": false
+        }
+      ],
+      "stock_fingerprint": "d751713988987e9331980363e24189ce",
+      "has_permission_md5": "b3574f01b9c2bcc10e362424f08b63f9",
+      "report_fingerprint": "7fad6c303953017e499242853e05f3af",
+      "rollback_baselines": 3,
+      "finance_fingerprint": "d751713988987e9331980363e24189ce",
+      "product_fingerprint": "d751713988987e9331980363e24189ce",
+      "user_role_fingerprint": "ac54f47469becfd16300a515de26be9d",
+      "assignment_fingerprint": "1a796de6b5e26d124aee7aeed64f9608",
+      "order_item_fingerprint": "d751713988987e9331980363e24189ce",
+      "role_grant_fingerprint": "00646046fb5cf512362c8ae62bfd16e4",
+      "departments_fingerprint": "f019a54f6266e1f7cb0eef53140a8112",
+      "baseline_authenticated_select": false,
+      "delegation_config_fingerprint": "d751713988987e9331980363e24189ce"
+    },
+    "retained": {
+      "report_fingerprint": true,
+      "assignment_fingerprint": true,
+      "departments_fingerprint": true,
+      "role_grant_fingerprint": true,
+      "user_role_fingerprint": true,
+      "delegation_config_fingerprint": true,
+      "product_fingerprint": true,
+      "stock_fingerprint": true,
+      "order_item_fingerprint": true,
+      "finance_fingerprint": true,
+      "has_permission_md5": true,
+      "privateAclUnchanged": true,
+      "baselinePrivate": true
+    }
+  },
+  "deployment": {
+    "provider": "Vercel",
+    "status": "success",
+    "url": "https://vercel.com/momoshop1/momo-erp/BiywusF6VFQxRh2cEtPdihpZ953i",
+    "featureBranchPushed": true,
+    "mainPushed": true,
+    "mainAdvancedAndMergedWithoutConflict": true
+  },
+  "staticAcceptance": {
+    "status": "PASS",
+    "files": 42,
+    "comparedGitBlobs": 41,
+    "finishedAtUtc": "2026-12-14T11:42:49.739Z",
+    "productionWrites": 0,
+    "evidence": "report-operations-production-http.json"
+  },
+  "localChecks": {
+    "status": "PASS",
+    "evidence": "report-operations-local-checks.json",
+    "xlsxBrowserFlows": 1,
+    "meetingPptBrowserFlows": 1,
+    "weeklyAndServiceTests": 2,
+    "databaseChecks": 6,
+    "backupGateChecks": 3
+  },
+  "existingFeaturesReused": [
+    "weekly archival and blank current draft rollover",
+    "Save/version CAS and scoped row authorization",
+    "department work plans, responsible person, due date, status and note",
+    "five operational report sections",
+    "per-department Excel/PDF/PPT exports"
+  ],
+  "userWorkflow": {
+    "import": "Тайлан → Бүтээгдэхүүн болон захиалга → одоогийн засах эрхтэй тайлан → Excel импорт → Урьдчилан шалгах → Ноорогт оруулах → Хадгалах",
+    "meeting": "Тайлан → хугацаа сонгох → Хурлын нэгдсэн PPT · 5 алба",
+    "archive": "Долоо хоног → Архив; Одоогийн → Шинэчлэх"
+  },
+  "limitations": [
+    "XLSX import fills the selected report draft and requires explicit Apply and Save. It does not provision global ERP products, stock, sales orders or ledger entries.",
+    "No real source workbook was chosen by the user or imported in production during deployment.",
+    "Only .xlsx is supported; convert legacy .xls first. Limits:10MiB file/50MiB total inflated ZIP,2000rows per table,2MiB report JSON.",
+    "Monetary import fields use MNT; explicit CNY/USD source values are rejected until converted using a confirmed rate.",
+    "Comparison uses exact prior saved weekly reports and only fills missing previous values; absent/ambiguous sources remain missing, existing entered values remain unchanged.",
+    "PPT uses native editable reference dimensions, order, fonts and colors. Font binaries are not embedded; a viewer can substitute missing fonts. No PowerPoint renderer was available, so visual application rendering is not claimed.",
+    "Full detailed report tables are paginated in meeting PPT; large imported lists can produce many slides.",
+    "Production acceptance verified schema, data retention, private ACL and exact public files; authenticated import/Save/comparison/export positive flows were tested in isolated local environments.",
+    "Forward code rollback preserves imported rows; restored old capacity/schema rules can prevent editing newer large imports until the compatible version is reapplied."
+  ],
+  "productionMutations": [
+    "private validator and sanitized report-source function definitions",
+    "three private predecessor definitions in product_import_baselines",
+    "migration ledger entry"
+  ],
+  "originalReportRowsPreserved": 12,
+  "originalReportAssignmentsPreserved": 18,
+  "globalErpBusinessWrites": 0,
+  "syntheticProductionWrites": 0,
+  "paidProviderRequests": 0,
+  "newPaidServices": 0,
+  "skipped": [
+    "full repeated test suite",
+    "new full backup/Auth restore",
+    "production synthetic accounts/data",
+    "real business workbook rows in tests",
+    "AI API calls"
+  ],
+  "intentionallyUntouched": [
+    "existing report and assignment rows",
+    "department metadata and hierarchy grants",
+    "ERP products, stock, order items and finance business rows",
+    "AutoBoost",
+    "SAGE",
+    "Messenger Bot",
+    "OpenAI projects/API keys/provider configuration",
+    "user AGENTS.md modifications"
+  ]
+}

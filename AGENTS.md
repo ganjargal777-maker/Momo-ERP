@@ -51,3 +51,7 @@ These project instructions record the owner's working preferences, accepted on
 
 These instructions do not convert missing answers into permission, authorize
 destructive operations, or relax security/production gates.
+
+## Working First, Improve Later — owner instruction 2026-12-14
+
+Release ready functions without waiting for every module. Isolate broken areas and keep working modules usable. Fix real-use blockers before optional refactoring, repeated audits or documentation. Keep necessary data-retention, financial, privacy, authorization, backup and rollback checks. Avoid repeated permission questions within the authorized task. Never count plans, test volume or code size as delivered functionality. New projects must carry this rule in AGENTS.md.

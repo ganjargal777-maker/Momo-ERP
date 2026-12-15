@@ -1,7 +1,7 @@
 /* Internal Social input contract. Server validation and authorization are authoritative. */
 (function(global) {
   'use strict';
-  const fields=Object.freeze({post:['title','body'],task:['title','description','assignee_id','due_date','status'],event:['title','description','starts_at','ends_at','location'],leave:['user_id','starts_on','ends_on','reason','status'],schedule:['user_id','work_date','starts_at','ends_at','note'],payroll:['user_id','period','base_amount','additions','deductions','status']});
+  const fields=Object.freeze({post:['title','body'],task:['title','description','assignee_id','due_date','status','progress_percent'],event:['title','description','starts_at','ends_at','location'],leave:['user_id','starts_on','ends_on','reason','status'],schedule:['user_id','work_date','starts_at','ends_at','note'],payroll:['user_id','period','base_amount','additions','deductions','status']});
   const uuid=value=>{if(typeof value!=='string'||! /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu.test(value))throw new Error('Ажилтан эсвэл бүртгэлийн дугаар буруу.');return value;};
   const date=value=>{if(typeof value!=='string'||!/^\d{4}-\d{2}-\d{2}$/u.test(value)||!Number.isFinite(Date.parse(value+'T00:00:00Z'))||new Date(value+'T00:00:00Z').toISOString().slice(0,10)!==value)throw new Error('Огноо буруу байна.');return value;};
   function cents(value) {
@@ -23,6 +23,7 @@
       if(key==='id'){value.id=uuid(item);continue;}
       if(key==='version'){if(!Number.isSafeInteger(item)||item<1)throw new Error('Хувилбар буруу. Жагсаалтаа шинэчилнэ үү.');value.version=item;continue;}
       if(['assignee_id','user_id'].includes(key)){value[key]=uuid(item);continue;}
+      if(key==='progress_percent'){if(item===''||item===undefined)continue;const n=typeof item==='number'?item:typeof item==='string'&&/^\d{1,3}$/u.test(item)?Number(item):NaN;if(!Number.isSafeInteger(n)||n<0||n>100)throw new Error('Гүйцэтгэлийн хувь 0–100 хооронд бүхэл тоо байна.');value[key]=n;continue;}
       if(['base_amount','additions','deductions'].includes(key)){value[key]=cents(item)/100;continue;}
       if(key==='due_date'&&(item===''||item===null)){value[key]=null;continue;}
       if(['due_date','starts_on','ends_on','work_date'].includes(key)){value[key]=date(item);continue;}
@@ -78,5 +79,8 @@
     if(!Number.isSafeInteger(pageSize)||pageSize<1||pageSize>200)throw new Error('Жагсаалтын хэмжээ буруу байна.');
     return {from_date:from,to_date:to,cursor:validateAttendanceCursor(raw.cursor),page_size:pageSize};
   }
-  global.MomoEmployeeSocialModel=Object.freeze({fields,uuid,validate,calculatePayroll,validateClockRequest,attendanceTimestamp,validateAttendanceCursor,validateAttendanceOptions});
+  function taskProgress(row) {if(row?.status==='done')return 100;return Number.isSafeInteger(row?.progress_percent)&&row.progress_percent>=0&&row.progress_percent<=100?row.progress_percent:row?.status==='planned'?0:null;}
+  function taskWeekRange(value) {const first=date(value);const stamp=new Date(first+'T12:00:00Z');if(stamp.getUTCDay()!==1)throw new Error('Долоо хоногийн Даваа гарагийг сонгоно уу.');stamp.setUTCDate(stamp.getUTCDate()+6);return {week_start:first,week_end:stamp.toISOString().slice(0,10)};}
+  function taskState(row,today) {date(today);return row?.status!=='done'&&typeof row?.due_date==='string'&&row.due_date<today?'overdue':row?.status??'planned';}
+  global.MomoEmployeeSocialModel=Object.freeze({fields,uuid,validate,calculatePayroll,taskProgress,taskWeekRange,taskState,validateClockRequest,attendanceTimestamp,validateAttendanceCursor,validateAttendanceOptions});
 })(window);

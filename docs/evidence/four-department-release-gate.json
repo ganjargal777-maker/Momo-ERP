@@ -1,0 +1,187 @@
+{
+  "schemaVersion": 1,
+  "checkedAtUtc": "2026-12-14T07:06:50.493Z",
+  "status": "PASS",
+  "scope": "Existing verified backup plus focused isolated PG17 restored-application migration, original-row retention and forward-safe code rollback; no repeated full Auth restore",
+  "projectRef": "lxjkkqypiwnnrjmnpick",
+  "reviewedMigration": {
+    "name": "20261214065833_department_data_reports.sql",
+    "sha256": "5996d5185e549c18a97288a3dc5170fbbbd86e7b069e4ad1a26423b46b5b8d8c",
+    "expectedNewDepartmentTypes": [
+      "online_sales",
+      "retail",
+      "finance"
+    ],
+    "expectedNewDepartmentRows": 3,
+    "replacedPrivateFunctions": [
+      "ensure_department(uuid,uuid,text)",
+      "create_department(jsonb)",
+      "access_capabilities()"
+    ],
+    "newRoutines": 6,
+    "existingPublicTwoTypeSetterPreserved": true
+  },
+  "backup": {
+    "priorFullProof": "unified-report-access-backup-preflight-20261214.json",
+    "physicalCheck": "data-report-backup-check.json",
+    "sourceTablesVerified": 104,
+    "schemas": 9,
+    "capturedAtUtc": "2026-12-14T05:16:56.546Z",
+    "archiveSha256": "6aa42f84bb1817f2d7e66471797e2789599c14ce613d2e741ee7578433488d68",
+    "manifestSha256": "66feedb51ddd9f0d7ecdfb3b8d57bf07f54f65110f7e67f022524285d6cd5e30",
+    "archiveAndSixSqlProjectionHashesVerified": true,
+    "ownerOnlyAclVerified": true,
+    "fullAuthRestoreRepeated": false,
+    "fullSuiteRepeated": false
+  },
+  "localBaseline": {
+    "major": 17,
+    "network": "none",
+    "publishedPorts": 0,
+    "restoredApplicationTables": 76,
+    "authFixture": "narrow references and current session/JWT shapes; full real Auth proof was already verified separately",
+    "historyTablesVerified": 1,
+    "deployedReportAccessMigrationApplied": "20261211155116_unified_periodic_report_access.sql",
+    "deployedReportAccessMigrationSha256": "2e8db4db9927ca2747c9dee124fe93665be631876079c891ec6a3c9d017a17bb",
+    "baselineMatchesCurrentApplicationShape": true
+  },
+  "checks": [
+    {
+      "name": "restored-current-application-baseline",
+      "status": "PASS"
+    },
+    {
+      "name": "transaction-rollback-exact-metadata-and-rows",
+      "status": "PASS"
+    },
+    {
+      "name": "only-three-new-departments-plus-one-local-history-row",
+      "status": "PASS"
+    },
+    {
+      "name": "all-original-application-rows-preserved",
+      "status": "PASS"
+    },
+    {
+      "name": "forward-safe-code-rollback-restores-original-metadata",
+      "status": "PASS"
+    },
+    {
+      "name": "new-user-report-and-assignment-survive-rollback",
+      "status": "PASS"
+    },
+    {
+      "name": "reapply-reuses-new-department-IDs-and-keeps-userdata",
+      "status": "PASS"
+    }
+  ],
+  "rowRetention": {
+    "algorithm": "Private per-run HMAC-SHA256 row multiset; original columns/types/order and multiplicity; no row/key printed",
+    "tablesVerified": 77,
+    "applicationTables": 76,
+    "historyTables": 1,
+    "transactionRollback": {
+      "status": "PASS",
+      "tables": 77,
+      "baselineRows": 759,
+      "currentRows": 759,
+      "additionalRows": 0,
+      "baselineAggregateHmac": "4a972e0154ccb63e70267c0f410601e0341ec0361a8b0cf3464095d106ce8553",
+      "currentAggregateHmac": "4a972e0154ccb63e70267c0f410601e0341ec0361a8b0cf3464095d106ce8553",
+      "exactProjectionEqual": true,
+      "originalRowMultiplicityPreserved": true,
+      "rowsPrinted": false,
+      "keyPrinted": false
+    },
+    "afterApply": {
+      "status": "PASS",
+      "tables": 77,
+      "baselineRows": 759,
+      "currentRows": 763,
+      "additionalRows": 4,
+      "baselineAggregateHmac": "4a972e0154ccb63e70267c0f410601e0341ec0361a8b0cf3464095d106ce8553",
+      "currentAggregateHmac": "7f0d894c7abb6356f74a85459b447adf8f7de6b668e532afda66bd679b299ab2",
+      "exactProjectionEqual": false,
+      "originalRowMultiplicityPreserved": true,
+      "rowsPrinted": false,
+      "keyPrinted": false
+    },
+    "afterCodeRollback": {
+      "status": "PASS",
+      "tables": 77,
+      "baselineRows": 759,
+      "currentRows": 765,
+      "additionalRows": 6,
+      "baselineAggregateHmac": "4a972e0154ccb63e70267c0f410601e0341ec0361a8b0cf3464095d106ce8553",
+      "currentAggregateHmac": "195259c353d1378c991a945fdf25fafbbe14a84ef42a0ebbe2f3efb1e353b8a3",
+      "exactProjectionEqual": false,
+      "originalRowMultiplicityPreserved": true,
+      "rowsPrinted": false,
+      "keyPrinted": false
+    },
+    "afterReapply": {
+      "status": "PASS",
+      "tables": 77,
+      "baselineRows": 759,
+      "currentRows": 765,
+      "additionalRows": 6,
+      "baselineAggregateHmac": "4a972e0154ccb63e70267c0f410601e0341ec0361a8b0cf3464095d106ce8553",
+      "currentAggregateHmac": "05e962a9c5f5370ed5d5ffd74b567b39005a28afff32dc961e4c49cb3fe7232d",
+      "exactProjectionEqual": false,
+      "originalRowMultiplicityPreserved": true,
+      "rowsPrinted": false,
+      "keyPrinted": false
+    },
+    "originalMarketingReportAssignmentAndRoleRowsPreserved": true,
+    "newUserReportAndAssignmentPreservedAcrossRollbackAndReapply": true,
+    "newDepartmentIdsStableAfterReapply": true
+  },
+  "postDeploymentCodeRollback": {
+    "status": "PASS_LOCAL_ONLY",
+    "protectedArtifactPath": "C:\\Users\\begii\\AppData\\Local\\Temp\\MomoERP-four-department-gate-7d2ed6bfcebf4c6d9ee3cdd3be1d8441\\four-department-code-rollback.sql",
+    "sha256": "826022371a545205d06d325b8d8e4ab0fe66d44c8579db2b8c9acf932b3403ff",
+    "strategy": "Restore three prior function definitions and original canonical constraint; drop only six new routines; retire new active types without deleting department, report or assignment rows.",
+    "newDepartmentsDeleted": 0,
+    "newUserDataDeleted": 0,
+    "ledgerRowsDeleted": 0,
+    "previousFunctions": [
+      {
+        "signature": "momo_reports_private.access_capabilities()",
+        "definitionSha256": "1b1959c06905ea317d58938877b2c2fa50f5c7cfaf3c0aec1b4fd2ab68228d64",
+        "aclSha256": "ebf563aa26ae406a763685e6c83571f6b470cac4ae71d464cac92a382419fb2f"
+      },
+      {
+        "signature": "momo_reports_private.create_department(jsonb)",
+        "definitionSha256": "a2ac41230e94733ac4286e3c33f2170a77bd6e87c809f7f4fb18f96585ef4271",
+        "aclSha256": "ebf563aa26ae406a763685e6c83571f6b470cac4ae71d464cac92a382419fb2f"
+      },
+      {
+        "signature": "momo_reports_private.ensure_department(uuid,uuid,text)",
+        "definitionSha256": "757f298f00b4dee46639b4339793564c9ac62d8349b398006cb6a09fc69451f4",
+        "aclSha256": "6fbab4ff2b61df21883fd84ffecf4104e67b1e689cd6deed7f8aca99b64ea0a2"
+      }
+    ],
+    "priorConstraintSha256": "28e9bd7633fd39c19ea6acd07a7cf8dfd61c2c766aba066095c4ab93cb8d7292",
+    "reapplicationMatchesFinalMetadata": true
+  },
+  "ownedFixtureCleaned": true,
+  "productionWrites": 0,
+  "providerRequests": 0,
+  "rawRowsPrinted": false,
+  "credentialsPrinted": false,
+  "intentionallyUntouched": [
+    "AutoBoost",
+    "SAGE",
+    "all non-MOMO projects",
+    "Meta/Messenger providers",
+    "Render/Vercel settings",
+    "all production business rows"
+  ],
+  "limitations": [
+    "This focused run used narrow local Auth references/session/JWT fixture shapes; prior full 104-table real Auth proof is reused, not rerun or represented as new hosted Auth validation.",
+    "The snapshot is point-in-time; later normal production user changes are not asserted absent.",
+    "Global role definitions, storage objects and provider configuration remain outside the scoped backup and are not changed by the reviewed migration.",
+    "Before using the protected rollback artifact, pause report writes and confirm target/migration; rollback retires new active types, preserves every department/report/assignment row and leaves the migration ledger intact.",
+    "Function/data-access/date behavior is covered by the backend focused tests separately; this file does not claim hosted end-to-end acceptance."
+  ]
+}

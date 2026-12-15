@@ -1,0 +1,52 @@
+{
+  "schemaVersion": 1,
+  "status": "PASS",
+  "checkedAtUtc": "2026-12-14T13:01:47.900Z",
+  "projectRef": "lxjkkqypiwnnrjmnpick",
+  "migration": {
+    "sha256": "fb31e46941782878a2f294647c7d09774af2040a2c6fa03bb074a72879fcccfb",
+    "version": "20261214130046"
+  },
+  "scope": "Existing task progress/weekly summary; no duplicate task store",
+  "sourceBackup": {
+    "path": "C:/Users/begii/AppData/Local/Temp/momo-overnight-task-before-20261214.json",
+    "sha256": "39cb0407d86e7374a474d2d2a4fb83f7d61ef2d4d479cbc22f64051ff73ac1e2",
+    "functions": 5,
+    "credentialsOrTaskRowsIncluded": false
+  },
+  "validation": {
+    "isolatedPostgres": "PASS 7; scope/real progress/live sessions/non-task retention/exact rollback",
+    "clientService": "PASS 6",
+    "taskBrowser": "PASS 1",
+    "existingPortalBrowser": "PASS 11",
+    "reportTaskPanel": "PASS 2",
+    "reportAccessUi": "PASS 11",
+    "reportModel": "PASS 12",
+    "fullSuiteRepeated": false
+  },
+  "production": {
+    "recordsUnchanged": true,
+    "recordCount": 0,
+    "roleRowsUnchanged": true,
+    "employeeAssignmentsUnchanged": true,
+    "privateBaselineRls": true,
+    "privateApiPrivileges": false,
+    "anonymousWeekApiDenied": true,
+    "sourceHashMatches": true
+  },
+  "semantics": {
+    "timezone": "Asia/Ulaanbaatar",
+    "unfinishedOverdueCarryover": true,
+    "historicalCompletionDatesInvented": false,
+    "currentStateAndActualPeriodCompletionSeparate": true,
+    "oldUnknownCompletionDisclosed": true,
+    "hierarchyScope": "Held task permission plus Director/org, Manager/departments, Head/explicit delegated team, Employee/own clamp",
+    "dailyAdminSocialGrantsUnchanged": true
+  },
+  "rollback": {
+    "sha256": "dc17e100ccf2f88c18d1c1c13606b212f7f43b276ccf2c602ed7cd8098f55908",
+    "allTaskJsonProgressTimestampAndAuditRowsPreserved": true
+  },
+  "unrelatedServicesTouched": false,
+  "frontendRollout": "Root publishes and verifies after this checkpoint"
+}

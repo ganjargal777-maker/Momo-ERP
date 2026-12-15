@@ -1,0 +1,57 @@
+{
+  "schemaVersion": 1,
+  "status": "PASS",
+  "checkedAtUtc": "2026-12-14T10:28:25.419Z",
+  "productionWrites": 0,
+  "providerRequests": 0,
+  "checks": [
+    {
+      "name": "focused structured report UI/model flow",
+      "command": "node --test test/product-order-report-ui.test.mjs",
+      "status": "PASS",
+      "tests": 1,
+      "scope": "local VM with synthetic scoped RPC responses"
+    },
+    {
+      "name": "actual XLSX/PDF/PPT files, source tables and fifth management component",
+      "command": "node --test test/report-export.test.mjs",
+      "status": "PASS",
+      "tests": 1,
+      "scope": "local real Chromium; magic headers, ZIP XML, Cyrillic fonts, literal cells, native tables and charts"
+    },
+    {
+      "name": "PostgreSQL17 data/RBAC/CAS/rollback",
+      "command": "node --test test/product-order-reports-db.local.test.mjs",
+      "status": "PASS",
+      "tests": 6,
+      "evidence": "product-order-report-db.json"
+    },
+    {
+      "name": "physical verified backup and focused rollback gate",
+      "status": "PASS",
+      "checks": 4,
+      "evidence": "product-order-release-gate.json"
+    },
+    {
+      "name": "curated deployment build",
+      "status": "PASS",
+      "files": 38,
+      "evidence": "product-order-build.json"
+    }
+  ],
+  "resolvedFailures": [
+    "SQL fixture/parser/array append and variable name ambiguity fixed before final focused DB PASS.",
+    "Future month-end stock weekly anchor now stops at current Ulaanbaatar date; affected DB flow rerun and exact migration hash refreshed.",
+    "Chromium sandbox profile launch failed; same isolated local browser test succeeded under authorized normal host launch.",
+    "Export fixture initially read only overview worksheet; corrected to validate structured purchase values in their actual worksheet.",
+    "PowerPoint library automatic table pagination failed; bounded explicit four-row pages and full detail continuation fixed it."
+  ],
+  "skipped": [
+    "repeated whole test suite",
+    "fresh full backup/Auth restore",
+    "production synthetic users or business rows",
+    "AI/provider calls"
+  ],
+  "reviewedMigrationSha256": "a4c42c977cfb77722a00e10d010b3c032b1a922397dbc37218f7fee402e0dd48",
+  "rollbackSha256": "01f7bb870b75855802997700dbd685997ab5d7b5a8b8daeee2b9ce24bc6d1996"
+}

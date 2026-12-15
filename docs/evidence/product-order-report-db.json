@@ -1,0 +1,42 @@
+{
+  "status": "PASS",
+  "checkedAtUtc": "2026-12-14T10:26:26.905Z",
+  "scope": "one isolated synthetic PostgreSQL17 fixture",
+  "migrationSha256": "a4c42c977cfb77722a00e10d010b3c032b1a922397dbc37218f7fee402e0dd48",
+  "rollbackSha256": "01f7bb870b75855802997700dbd685997ab5d7b5a8b8daeee2b9ce24bc6d1996",
+  "checks": [
+    {
+      "name": "transaction rollback and install retain every original report assignment role grant and function ACL",
+      "status": "PASS"
+    },
+    {
+      "name": "new six-scope and old five-scope CAS coexist without altering hidden purchasing rights",
+      "status": "PASS"
+    },
+    {
+      "name": "actual product stock delivered item sales category and branch aggregates exclude demos other tenants and PII",
+      "status": "PASS"
+    },
+    {
+      "name": "structured purchasing manual tables validate totals URLs enums dates and save into management fifth component",
+      "status": "PASS"
+    },
+    {
+      "name": "forward-safe code rollback preserves new report and assignments then reapply reuses department ID",
+      "status": "PASS"
+    }
+  ],
+  "rollback": {
+    "exactPredecessorDefinitionsAndAclsRestored": true,
+    "newAssignmentsPreserved": true,
+    "savedReportsPreserved": true,
+    "auditPreserved": true,
+    "reapplyPreservesRows": true
+  },
+  "originalReports": 5,
+  "originalAssignments": 1,
+  "productionWrites": 0,
+  "providerRequests": 0,
+  "rawDataPrinted": false,
+  "ownedFixtureCleaned": true
+}

@@ -1,0 +1,176 @@
+{
+  "schemaVersion": 1,
+  "status": "PASS",
+  "scope": "Narrow granular Settings authorization source/local release gate; hosted apply and post-acceptance are root steps",
+  "projectRef": "lxjkkqypiwnnrjmnpick",
+  "checkedAtUtc": "2026-12-14T12:22:00.1202483Z",
+  "sourceBackup": {
+    "path": "C:/Users/begii/AppData/Local/Temp/momo-settings-granular-before-20261214.json",
+    "sha256": "e115b13c4310e1a10d4c032ec4d46d87b8e15eff0aebec917393d33fc9f64c23",
+    "signatures": 41,
+    "capturedAtUtc": "2026-12-14T12:12:43.021Z",
+    "physicalHashVerified": true,
+    "ownerOnlyAclVerified": true,
+    "credentialsIncluded": false,
+    "customerRowsIncluded": false,
+    "exactPreApplyDefinitionsComparedByRoot": true
+  },
+  "reusedBroadSafetyProof": {
+    "backupEvidence": "role-admin-backup.json",
+    "restoreEvidence": "role-admin-data-retention.json",
+    "exactCodeRollbackEvidence": "role-admin-restore-gate.json",
+    "capturedAtUtc": "2026-12-14T08:19:59.735Z",
+    "tables": 104,
+    "schemas": 9,
+    "originalRowsPreviouslyRetained": 1071,
+    "archiveSha256": "de35b18c2151cfec8dfb967bfd5ff8d80b88375c1838e51a0d600d468ccbce7e",
+    "manifestSha256": "b24bf251fa267cee27fd6870737dec6c57cb91e039bcb7b62de25c2f0b39f3df",
+    "physicalFilesVerified": 7,
+    "ownerOnlyAclVerified": true,
+    "fullRealDataRestoreRepeated": false,
+    "note": "Historical consistent backup is retained; current exact function/ACL/permission metadata capture covers this additive code change."
+  },
+  "sourcePins": [
+    {
+      "file": "supabase/migrations/20261214121159_granular_settings_permissions.sql",
+      "sha256": "180ea67d211278815157c6fcbfec3b40055e9a2b4d21aaac8b4048a703614d03"
+    },
+    {
+      "file": "supabase/rollback/20261214121159_granular_settings_permissions.sql",
+      "sha256": "f81684605e7601b51f1255547d65c85c066d5f54c217400aeb702b5db8b7205f"
+    },
+    {
+      "file": "test/granular-settings-permissions-db.local.test.mjs",
+      "sha256": "a1313da6a61b0a25b9f31064ab84a4143f12adeb917a76af5a101e30a43a3335"
+    }
+  ],
+  "independentSourceReview": {
+    "status": "PASS",
+    "exactPriorDefinitionsAndAclsStored": 13,
+    "menusDoNotImplyDirectoryOrMutation": true,
+    "perActionServerAndUiGatesAligned": true,
+    "managerHeadScopeHierarchyAndDelegationCeilingsRetained": true,
+    "directorCannotManageCoreAdminOrSystemPrivilegedRoles": true,
+    "selfEscalationAndLastAdminGuardsRetained": true,
+    "currentAdminDirectorAssignmentOverrideRetained": true,
+    "adminDirectorAssignmentFunctionMd5": "60e8be5e93a62d4d888bddc18add5284",
+    "newPrivateTablesHaveRlsAndNoApiTablePrivileges": true,
+    "newPublicSystemRpcIsInvokerAndAuthenticatedOnly": true,
+    "systemManagementLimitedToAuditedOrganizationDisplayName": true,
+    "secretAndIntegrationAuthorityNotGranted": true,
+    "invitationServicePostcheckBindsLiveSessionAndInviteCapability": true,
+    "rollbackRestoresExactCodeAndPreservesSubsequentStaffAssignmentsAndAudit": true,
+    "resolvedReviewFindings": [
+      "Invite-only history tab hidden to align with server gate.",
+      "Scoped action-only users retain safe department labels without directory IDs.",
+      "Director3 may not edit core Admin4 or Admin-granted system-management roles."
+    ]
+  },
+  "focusedLocalValidation": {
+    "status": "PASS",
+    "database": {
+      "command": "MOMO_LOCAL_DOCKER_BIN=<installed Docker>; node --test test/granular-settings-permissions-db.local.test.mjs",
+      "skipped": 0,
+      "elapsedMilliseconds": 11561,
+      "fail": 0,
+      "pass": 10,
+      "syntheticOnly": true,
+      "reportedBy": "settings_granular_sql",
+      "checks": [
+        "Original protected Settings checkbox 42501 reproduced.",
+        "Transactional install retains roles, assignment links and all original grants.",
+        "Admin separately saves each safe Settings capability; fresh connections reread persisted permissions.",
+        "Menu-only and users-read-only grants deny mutations.",
+        "Independent create, update, delete, invitation, assignment and role-transfer gates.",
+        "Manager and Head are limited by tenant, department, explicit team, hierarchy and delegation ceilings.",
+        "Revoked permissions and expired sessions deny immediately.",
+        "Director-to-coreAdmin/system-privileged edits and last Admin removal deny.",
+        "Name-only system setting is audited and rejects slug/secrets fields.",
+        "Exact rollback preserves live-use grants, assignments and audit."
+      ]
+    },
+    "frontend": {
+      "finalAuthAndNavigationChecks": 2,
+      "status": "PASS",
+      "targetedBaseTests": 109,
+      "note": "Existing targeted tests reused; no full application suite rerun by this gate.",
+      "failures": 0,
+      "additionalSparseDirectoryActionTest": 1,
+      "reportedBy": "root and settings_granular_ui"
+    },
+    "build": {
+      "command": "npm run build",
+      "syntheticOnly": true,
+      "reportedBy": "root",
+      "status": "PASS"
+    },
+    "diffWhitespace": {
+      "status": "PASS",
+      "command": "git diff --check"
+    }
+  },
+  "productionPreApplyReadback": {
+    "status": "PASS",
+    "reportedBy": "root",
+    "exactFunctionMd5Matches": 41,
+    "roles": 8,
+    "assignments": 14,
+    "permissionGrants": 216,
+    "roleFingerprintUnchanged": true,
+    "assignmentFingerprintUnchanged": true,
+    "permissionGrantFingerprintUnchanged": true,
+    "newCatalogCodesBeforeApply": 0
+  },
+  "expectedMigrationChanges": [
+    "Add seven missing safe capability catalogue codes; preserve existing users.read.",
+    "Materialize compatibility action grants only for existing active hierarchy roles without changing their hierarchy or assignments.",
+    "Change thirteen reviewed function definitions; add restricted helpers, exact private baselines and name-only invoker RPC.",
+    "Notify PostgREST schema cache; do not touch provider, Meta, Render or authentication secrets."
+  ],
+  "stillRequired": [
+    "Root applies only the pinned reviewed migration to the exact confirmed production project.",
+    "Root validates hosted function source/ACL, unchanged protected guards and original role/link/grant data with only documented additive compatibility grants.",
+    "Root publishes the reviewed commit and validates deployed Settings controls in the authenticated browser."
+  ],
+  "productionMutationsPerformedByThisGate": 0,
+  "productionEmployeeAssignmentsChangedByThisGate": false,
+  "credentialsPrinted": false,
+  "rawBusinessRowsPrinted": false,
+  "fullSuiteRepeated": false,
+  "retainedScopeFollowUp": {
+    "status": "PASS",
+    "checkedAtUtc": "2026-12-14T12:29:03.2325809Z",
+    "scope": "Read-only independent review of minimal retained-scope checkbox-save fix",
+    "rootCause": "Disabled non-grantable permissions were forcibly rendered as organization scope, mutating the submit state even when only Settings checkbox changed.",
+    "fix": "Existing checked non-grantable own/department/organization scope remains the sole disabled option and exact submit value.",
+    "test": {
+      "networkAborted": true,
+      "name": "Admin role edits preserve original checked non-grantable scopes while adding Settings menu access",
+      "assertions": [
+        "Original selected protected codes remain disabled and retain department/own values.",
+        "Adding settings.read submits unchanged prior scopes with organization for the new Settings menu capability.",
+        "Saved fixture role reopens with exact persisted scopes and Settings checkbox selected."
+      ],
+      "fail": 0,
+      "skipped": 0,
+      "status": "PASS",
+      "pass": 1,
+      "syntheticBrowserOnly": true,
+      "reportedBy": "settings_granular_ui"
+    },
+    "sourcePins": [
+      {
+        "file": "dist/settings-permissions.js",
+        "sha256": "5c5dcee24b96fe54fe390a8f51cae5237a3ebd0ebf7328cde50974568261a853"
+      },
+      {
+        "file": "test/settings-permissions-ui.test.mjs",
+        "sha256": "9d790d2693ae27a5eea1e80e8ff3eee82036f101631777fc6e376cbfa41d14af"
+      }
+    ],
+    "sqlChanged": false,
+    "productionRoleChangesPerformedByReview": false,
+    "fullSuiteRerun": false,
+    "diffCheck": "PASS"
+  }
+}

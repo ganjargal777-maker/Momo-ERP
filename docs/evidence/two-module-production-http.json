@@ -2,22 +2,22 @@
   "schemaVersion": 1,
   "scope": "READ_ONLY_PRODUCTION_STATIC_FRONTEND",
   "origin": "https://erp.momoshop.mn",
-  "expectedCommit": "e4f8401c64e1f8b7fa51b7620a8826b914ef882b",
-  "reviewedTreeCommit": "e4f8401c64e1f8b7fa51b7620a8826b914ef882b",
-  "startedAt": "2026-12-14T05:26:40.266Z",
+  "expectedCommit": "2503197dc2bec0e26ccc8fc52a054854684006fd",
+  "reviewedTreeCommit": "2503197dc2bec0e26ccc8fc52a054854684006fd",
+  "startedAt": "2026-12-14T07:18:36.458Z",
   "status": "PASS",
   "checks": [
     {
       "name": "explicit_reviewed_source_available",
       "status": "PASS",
-      "commit": "e4f8401c64e1f8b7fa51b7620a8826b914ef882b",
-      "tree": "ccb6bba55257b741329dd62f957528dc802cf948"
+      "commit": "2503197dc2bec0e26ccc8fc52a054854684006fd",
+      "tree": "bc2d284489a463829e8f39b333c044ab575aba8f"
     },
     {
       "name": "all_curated_static_files_match_merged_release",
       "status": "PASS",
-      "files": 28,
-      "comparedGitBlobs": 27
+      "files": 38,
+      "comparedGitBlobs": 37
     },
     {
       "name": "runtime_public_fields_project_and_review_adapter",
@@ -56,8 +56,8 @@
     {
       "file": "index.html",
       "status": "PASS",
-      "bytes": 34868,
-      "sha256": "1335a19f873f42abe3c1e69f0f91df29c9638613e141104b238bd618e8a795c7",
+      "bytes": 35413,
+      "sha256": "7b743f236df8a7685b738c90ce6a9033c7e283ab21b4939c577301d9c0bc5bac",
       "verification": "exact_git_blob"
     },
     {
@@ -77,8 +77,8 @@
     {
       "file": "app.js",
       "status": "PASS",
-      "bytes": 50232,
-      "sha256": "d7ee934b503aed2ee32fb648985dedc5b52f5547a42ba87049687bd31d23bb12",
+      "bytes": 50850,
+      "sha256": "06633562e580495a910a155272099322f34479be93c3689be1e249f4e0fe919d",
       "verification": "exact_git_blob"
     },
     {
@@ -91,8 +91,8 @@
     {
       "file": "navigation-policy.js",
       "status": "PASS",
-      "bytes": 1487,
-      "sha256": "a459eaf5b290f72c6ecc87a3d83023940a84bc817e4c2927323b4013b11463d6",
+      "bytes": 1592,
+      "sha256": "722cca551982634b28179cbeef05cdc23475ba83597827263e6cc12c31142ba4",
       "verification": "exact_git_blob"
     },
     {
@@ -119,8 +119,8 @@
     {
       "file": "social-service.js",
       "status": "PASS",
-      "bytes": 20454,
-      "sha256": "54e08b179da3f1934f607b6eda47b8120e36c0a00ce7693e6d0b0c686238078f",
+      "bytes": 20530,
+      "sha256": "7b9efb0388617222e9c4a257274a9f2c165c055dd7dfcd5f2822efb9bf74fb23",
       "verification": "exact_git_blob"
     },
     {
@@ -131,31 +131,101 @@
       "verification": "exact_git_blob"
     },
     {
+      "file": "agent-service.js",
+      "status": "PASS",
+      "bytes": 9345,
+      "sha256": "6d653a3d46fab79aae10b12fefaee7b4a168f93bb96457a71227da7d1917b658",
+      "verification": "exact_git_blob"
+    },
+    {
+      "file": "agent-ui.js",
+      "status": "PASS",
+      "bytes": 32079,
+      "sha256": "ecb9826f44e1e16bfd45d068d7ab15c93263de69bda11c34b6720a705756c77b",
+      "verification": "exact_git_blob"
+    },
+    {
+      "file": "agent.css",
+      "status": "PASS",
+      "bytes": 7458,
+      "sha256": "081fa28fe3c0b1d37d5a6dd13ece465128aa78f6b7cf007c31d576bad42cf3aa",
+      "verification": "exact_git_blob"
+    },
+    {
       "file": "report-model.js",
       "status": "PASS",
-      "bytes": 14887,
-      "sha256": "f5b819089c595ea746a74f2775d2b0e4f7102fddc84b9c97730253ba4e4f5a99",
+      "bytes": 15070,
+      "sha256": "e268d764269085d727173f9c9fa576fa4f47ea5eda84e137df3dd9d69fa91bb4",
       "verification": "exact_git_blob"
     },
     {
       "file": "report-service.js",
       "status": "PASS",
-      "bytes": 6991,
-      "sha256": "93d4df7a542d26ec7cebdd1f84d51a0b55d23a3569f6f38b798422899aa1127b",
+      "bytes": 10495,
+      "sha256": "12454a91487de69363f4f454588d6d220a82934196ace891648ba11951ff5db4",
       "verification": "exact_git_blob"
     },
     {
       "file": "report-ui.js",
       "status": "PASS",
-      "bytes": 47692,
-      "sha256": "c6ba7ab203546a0d43a17797eac8bc3a57d86a68bb84e888c6e32dd0ba65764e",
+      "bytes": 46651,
+      "sha256": "c9c888bf8434023e6b97c1d1ab9a4e35357f1a5976c6e41a26bf89eb5a695ceb",
+      "verification": "exact_git_blob"
+    },
+    {
+      "file": "report-statistics-model.js",
+      "status": "PASS",
+      "bytes": 8469,
+      "sha256": "e31ca8a1c81a7ffe20875755d39b5c22eba063723040feb3574d117a73b7ca51",
+      "verification": "exact_git_blob"
+    },
+    {
+      "file": "report-statistics.js",
+      "status": "PASS",
+      "bytes": 21223,
+      "sha256": "b89947188ca451598dd167389c293d1e31cf5f99a94d93d72c82fe0d74021a9a",
+      "verification": "exact_git_blob"
+    },
+    {
+      "file": "report-export.js",
+      "status": "PASS",
+      "bytes": 26479,
+      "sha256": "b1257472b67a3a787d4147167044e76f51d37573037d480f76f5dfd4f85ecc98",
+      "verification": "exact_git_blob"
+    },
+    {
+      "file": "report-export-xlsx.min.js",
+      "status": "PASS",
+      "bytes": 949061,
+      "sha256": "0b3bfc4f8046ad42f9cace4274fe6610ce2033c4be544b5db8d9eb9e5c25be8d",
+      "verification": "exact_git_blob"
+    },
+    {
+      "file": "report-export-pdf.min.js",
+      "status": "PASS",
+      "bytes": 897511,
+      "sha256": "0c8ad7fced197e5ec00646cbcdde083f41b82900f9d4ed0e49bfd908086cc48f",
+      "verification": "exact_git_blob"
+    },
+    {
+      "file": "report-export-pdf-fonts.js",
+      "status": "PASS",
+      "bytes": 859443,
+      "sha256": "21141e0d3bdc681569561b63972c0aadda0f393eeeca4e0b22a163f8587552e9",
+      "verification": "exact_git_blob"
+    },
+    {
+      "file": "report-export-pptx.min.js",
+      "status": "PASS",
+      "bytes": 462254,
+      "sha256": "fef38593b4ec24e9b4e52e24a35d6f8fba0bc9e3d9bdbb7852fed702e089e807",
       "verification": "exact_git_blob"
     },
     {
       "file": "reports.css",
       "status": "PASS",
-      "bytes": 20084,
-      "sha256": "8bfdbbd0c10806f64669336e168bd549374c3c735d7e8a0cef282a7c229f4bed",
+      "bytes": 25514,
+      "sha256": "881292364929dfa2433dfd00005e8a8594e6e2b8425da5901db95d0d191cf760",
       "verification": "exact_git_blob"
     },
     {
@@ -189,8 +259,8 @@
     {
       "file": "settings-permissions.js",
       "status": "PASS",
-      "bytes": 36376,
-      "sha256": "999bc784a3948e1d104f9fd8102d40acbdc6f57a0bbad406dc89b14ad3b26b38",
+      "bytes": 36390,
+      "sha256": "355b32f3b7f7fe32e8bf6a56c37a8fb1016d1bf944e5735399cd3fdf24d2cb4f",
       "verification": "exact_git_blob"
     },
     {
@@ -250,7 +320,7 @@
       "verification": "exact_git_blob"
     }
   ],
-  "networkRequests": 29,
+  "networkRequests": 39,
   "productionWrites": 0,
   "databaseRequests": 0,
   "authSessionWrites": 0,
@@ -260,5 +330,5 @@
     "Policy and no-send checks execute only the downloaded, Git-hash-verified code in an isolated local VM.",
     "Browser E2E and server-side JWT/RLS acceptance are separate evidence, not claimed by this script."
   ],
-  "finishedAt": "2026-12-14T05:26:53.507Z"
+  "finishedAt": "2026-12-14T07:18:53.013Z"
 }

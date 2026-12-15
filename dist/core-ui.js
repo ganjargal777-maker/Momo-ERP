@@ -27,6 +27,7 @@
     const option = (value, label, selected = false) => `<option value="${h(value)}"${selected ? ' selected' : ''}>${h(label)}</option>`;
     const empty = (columns, key) => `<tr><td colspan="${columns}">${state?.errors[key] ? 'Мэдээллийг уншиж чадсангүй. Дахин ачаална уу.' : 'Бүртгэл алга.'}</td></tr>`;
     const can = code => service.can(code);
+    const canAction = (module, action) => can(`${module}.${action}`) || can(`${module}.manage`);
     const busy = async (form, action) => {
       if (form.dataset.pending === 'true') return;
       form.dataset.pending = 'true'; const submit = form.querySelector('[type="submit"]');
@@ -91,7 +92,7 @@
         const statuses = Object.keys(format.orderLabels).filter(status => {
           if (terminal && status !== item.status) return false;
           if (status === 'cancelled') return can('orders.cancel');
-          return can('orders.update') && (status === item.status || !['in_transit', 'delivered'].includes(status) || can('deliveries.manage'));
+          return can('orders.update') && (status === item.status || !['in_transit', 'delivered'].includes(status) || canAction('deliveries', 'update'));
         });
         if (!statuses.length) { showToast('Энэ эцсийн төлөвийг засах эрх байхгүй.', 'error'); return; }
         openAction(`${item.order_number} — төлөв`, `<label class="full">Төлөв<select name="status">${statuses.map(status => option(status, format.orderLabels[status], status === item.status)).join('')}</select></label><label class="full">Тэмдэглэл<textarea name="note">${h(item.note)}</textarea></label>`, data => {
@@ -174,7 +175,7 @@
       const pages = Math.max(1, Math.ceil(result.total / productPageSize));
       if (page > pages) return renderProducts(pages);
       catalogRows = result.rows.map(item => displayProduct(item, result.productStock, item.category?.name));
-      grid.innerHTML = catalogRows.map(item => `<article class="product-card"><div class="product-body"><h3>${h(item.name)}</h3><p>${h(item.sku)}</p><div class="product-meta">${h(item.category)}</div><div class="product-price"><strong>${h(money(item.price))}</strong><span>${item.stock === null ? 'Үлдэгдэл харах эрхгүй/боломжгүй' : h(item.stock) + ' ш'}</span></div>${can('products.manage') ? `<button class="btn secondary" data-edit-product="${h(item.id)}">Засах</button><button class="btn secondary" data-archive-product="${h(item.id)}">Идэвхгүй болгох</button>` : ''}</div></article>`).join('') || '<p class="empty-products">Бараа олдсонгүй.</p>';
+      grid.innerHTML = catalogRows.map(item => `<article class="product-card"><div class="product-body"><h3>${h(item.name)}</h3><p>${h(item.sku)}</p><div class="product-meta">${h(item.category)}</div><div class="product-price"><strong>${h(money(item.price))}</strong><span>${item.stock === null ? 'Үлдэгдэл харах эрхгүй/боломжгүй' : h(item.stock) + ' ш'}</span></div>${canAction('products', 'update') ? `<button class="btn secondary" data-edit-product="${h(item.id)}">Засах</button><button class="btn secondary" data-archive-product="${h(item.id)}">Идэвхгүй болгох</button>` : ''}</div></article>`).join('') || '<p class="empty-products">Бараа олдсонгүй.</p>';
       set('#catalog-count', `${result.total} бараа`); set('#product-page', `${productPage} / ${pages}`);
       q('#product-prev').disabled = productPage === 1; q('#product-next').disabled = productPage === pages;
       document.querySelectorAll('[data-edit-product]').forEach(button => { button.onclick = () => openProductModal(button.dataset.editProduct); });
@@ -332,7 +333,7 @@
     q('#lead-search').oninput = renderLeads; q('#lead-page-filter').onchange = renderLeads;
     renderDelivery = function () {
       const list = state?.deliveries ?? [];
-      q('#delivery-table').innerHTML = list.map(item => { const order = orders.find(order => order.id === item.order_id); return `<tr><td>${h(order?.displayId ?? item.order_id)}</td><td>${h(order?.customer ?? 'Захиалгыг харах эрхгүй')}</td><td>${h(order?.address ?? '—')}</td><td>${h(users.find(user => user.id === item.courier_id)?.firstName ?? item.courier_id ?? 'Хуваарилаагүй')}</td><td>${h(labelDate(item.delivered_at ?? item.assigned_at))}</td><td>${h(deliveryLabels[item.status])}${can('deliveries.manage') ? `<button class="btn secondary" data-core-delivery="${h(item.order_id)}">Засах</button>` : ''}</td></tr>`; }).join('') || empty(6, 'deliveries');
+      q('#delivery-table').innerHTML = list.map(item => { const order = orders.find(order => order.id === item.order_id); return `<tr><td>${h(order?.displayId ?? item.order_id)}</td><td>${h(order?.customer ?? 'Захиалгыг харах эрхгүй')}</td><td>${h(order?.address ?? '—')}</td><td>${h(users.find(user => user.id === item.courier_id)?.firstName ?? item.courier_id ?? 'Хуваарилаагүй')}</td><td>${h(labelDate(item.delivered_at ?? item.assigned_at))}</td><td>${h(deliveryLabels[item.status])}${canAction('deliveries', 'update') ? `<button class="btn secondary" data-core-delivery="${h(item.order_id)}">Засах</button>` : ''}</td></tr>`; }).join('') || empty(6, 'deliveries');
       q('#courier-list').innerHTML = `<p>${list.filter(item => ['assigned', 'in_transit'].includes(item.status)).length} идэвхтэй хүргэлт бүртгэлтэй.</p>`;
       document.querySelectorAll('[data-core-delivery]').forEach(button => { button.onclick = () => {
         const item = list.find(delivery => delivery.order_id === button.dataset.coreDelivery);
@@ -354,7 +355,7 @@
       leads.forEach(item => { if (!customers.has(item.phone)) customers.set(item.phone, { name: item.customer, phone: item.phone, orders: 0, deliveredSales: 0 }); });
       q('#customers-table').innerHTML = [...customers.values()].map(item => `<tr><td>${h(item.name)}</td><td>${h(item.phone)}</td><td>${h(item.orders)}</td><td>${h(money(item.deliveredSales))}</td></tr>`).join('') || empty(4, 'orders');
       set('#customer-count', `${customers.size} харилцагч · зөвшөөрөгдсөн жагсаалтын хүрээнд`);
-      q('#warehouse-list').innerHTML = state.warehouses.map(item => `<div class="inventory-item"><strong>${h(item.name)}</strong><span>${item.is_active ? 'Идэвхтэй' : 'Идэвхгүй'}</span>${can('inventory.manage') ? `<button data-core-warehouse="${h(item.id)}">Засах</button>` : ''}</div>`).join('') || '<p>Агуулах бүртгэгдээгүй эсвэл унших боломжгүй.</p>';
+      q('#warehouse-list').innerHTML = state.warehouses.map(item => `<div class="inventory-item"><strong>${h(item.name)}</strong><span>${item.is_active ? 'Идэвхтэй' : 'Идэвхгүй'}</span>${canAction('inventory', 'update') ? `<button data-core-warehouse="${h(item.id)}">Засах</button>` : ''}</div>`).join('') || '<p>Агуулах бүртгэгдээгүй эсвэл унших боломжгүй.</p>';
       document.querySelectorAll('[data-core-warehouse]').forEach(button => { button.onclick = () => editWarehouse(state.warehouses.find(item => item.id === button.dataset.coreWarehouse)); });
     }
     const activeExports = new Set();
@@ -420,9 +421,12 @@
       bindProductPicker(input, q('#movement-product-results'), '#selected-movement-product', input.form.elements.product_id);
     };
     q('#core-add-finance').onclick = () => openAction('Мөнгөн урсгал бүртгэх', `<label>Төрөл<select name="entry_type">${option('income', 'Орлого')}${option('expense', 'Зарлага')}</select></label><label>Дүн<input name="amount" type="number" min="0.01" step="0.01" required></label><label class="full">Захиалга (шаардлагагүй)<select name="order_id">${option('', 'Захиалгатай холбохгүй')}${orders.map(item => option(item.id, `${item.displayId} · ${item.customer}`)).join('')}</select></label><label class="full">Тайлбар<textarea name="description" required maxlength="1000"></textarea></label>`, (data, requestId) => service.recordFinance({ request_id: requestId, entry_type: data.get('entry_type'), amount: data.get('amount'), order_id: data.get('order_id'), description: data.get('description') }));
-    q('#core-add-warehouse').hidden = !can('inventory.manage'); q('#core-adjust-inventory').hidden = !can('inventory.manage'); q('#core-add-finance').hidden = !can('finance.manage'); q('#add-product').hidden = !can('products.manage'); q('#open-lead').hidden = !can('leads.create');
+    q('#core-add-warehouse').hidden = !canAction('inventory', 'create'); q('#core-adjust-inventory').hidden = !canAction('inventory', 'update'); q('#core-add-finance').hidden = !canAction('finance', 'create'); q('#add-product').hidden = !canAction('products', 'create'); q('#open-lead').hidden = !can('leads.create');
     // User/role management remains backed by its existing RPCs. Escape stored
     // profile/role labels before HTML interpolation, including option labels.
+    // The unified editor owns role actions, archive guards and confirmations.
+    // Keep this compatibility fallback only for older bundles without it.
+    if (!window.MomoSettingsPermissions) {
     refreshRoleOptions = function () {
       q('#new-user-role').innerHTML = option('', 'Хандах эрх сонгох') + roles.map(role => option(role.id, role.name)).join('');
       q('#user-role-filter').innerHTML = option('', 'Бүх хандах эрх') + roles.map(role => option(role.name, role.name)).join('');
@@ -446,6 +450,7 @@
       window.MomoSettingsPermissions?.decorateUserRows();
     };
     refreshRoleOptions(); renderSettings();
+    }
     async function refresh() {
       if (loading) return;
       loading = true; set('#core-data-status', 'Supabase мэдээллийг уншиж байна…'); q('#core-refresh').disabled = true;

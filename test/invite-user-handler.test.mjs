@@ -48,8 +48,9 @@ function fixture(options = {}) {
         },
       },
       rpc: async (name, payload) => {
-        if (name === 'has_permission') { assert.equal(payload.required_permission, 'users.manage'); return { data: options.denied !== true, error: options.permissionError ? { message: secret } : null }; }
-        assert.equal(privileged, true); assert.equal(name, 'provision_invited_user'); provisions.push(payload);
+        if (name === 'settings_access_context') return { data: {actor_id:options.accessWrongUser?'foreign':'actor',organization_id:options.organization??'tenant',can_invite:options.denied!==true}, error:options.permissionError?{message:secret}:null };
+        if (name === 'authorize_employee_invitation') return { data: {authorized:!options.foreignRole&&!options.missingRole,actor_id:options.proofWrongUser?'foreign':'actor',organization_id:options.proofWrongOrg?'foreign':(options.organization??'tenant'),session_id:options.badSessionProof?'invalid':'00000000-0000-4000-8000-000000000099'},error:options.roleError?{code:'42501',message:secret}:null };
+        assert.equal(privileged, true); assert.equal(name, 'provision_delegated_invited_user'); provisions.push(payload);
         if (options.provisionThrow) throw new Error(secret + ' ' + jwt);
         if (Object.hasOwn(options, 'provisionResult')) return options.provisionResult;
         return { data: null, error: options.provisionError ? { code: 'P0001', message: secret } : null,
@@ -57,7 +58,7 @@ function fixture(options = {}) {
       },
     };
   };
-  const env = { SUPABASE_URL: 'http://localhost', SUPABASE_ANON_KEY: 'synthetic-public',
+  const env = { SUPABASE_URL: options.projectUrl ?? 'http://localhost', SUPABASE_ANON_KEY: 'synthetic-public',
     SUPABASE_SERVICE_ROLE_KEY: secret, ERP_INVITE_REDIRECT_URL: options.callback === undefined ? localSetup : options.callback };
   if (options.defaultCallback) delete env.ERP_INVITE_REDIRECT_URL;
   const handler = createInviteHandler({ createClient, env: name => env[name], logger: event => logs.push(event),
@@ -116,7 +117,7 @@ test('missing/bad/anonymous sessions, inactive profiles and missing permissions 
   }
 });
 test('role stays same-organization and lookup failures cannot bypass preconditions', async () => {
-  for (const [options, expected] of [[{ foreignRole: true }, 400], [{ missingRole: true }, 400], [{ roleError: true }, 500], [{ duplicateError: true }, 500]]) {
+  for (const [options, expected] of [[{ foreignRole: true }, 403], [{ missingRole: true }, 403], [{ roleError: true }, 403], [{ badSessionProof:true },403], [{ duplicateError: true }, 500]]) {
     const f = fixture(options), response = await f.submit(); assert.equal(response.status, expected); await f.safe(response); assert.deepEqual(f.invites, []);
   }
 });
@@ -224,4 +225,22 @@ test('Edge entrypoint pins SDK and delegates to the tested factory without loggi
   const source = await readFile(new URL('../supabase/functions/invite-user/index.ts', import.meta.url), 'utf8');
   assert.match(source, /npm:@supabase\/supabase-js@2\.112\.3/u); assert.match(source, /createInviteHandler/u);
   assert.ok(!source.includes('inviteError')); assert.ok(!source.includes('roleError'));
+});
+
+
+test('delegated invitation binds both authorization proofs to current actor/org before any admin client or email',async()=>{
+ for(const options of [{accessWrongUser:true},{proofWrongUser:true},{proofWrongOrg:true},{badSessionProof:true}]){const f=fixture(options),r=await f.submit();assert.equal(r.status,403);await f.safe(r);assert.deepEqual(f.invites,[]);assert.deepEqual(f.provisions,[]);assert.ok(f.clients.every(c=>!c.privileged));}
+});
+
+
+test('hosted sandbox invite uses its exact trusted callback and ignores body/Origin destination overrides',async()=>{
+ const callback='https://momo-erp-social-sandbox.onrender.com/?setup=1',origin='https://momo-erp-social-sandbox.onrender.com',projectUrl='https://mmvmvweitrhlgqtjadaz.supabase.co';
+ const f=fixture({callback,projectUrl});const preflight=await f.submit(undefined,{origin,method:'OPTIONS'});assert.equal(preflight.status,200);assert.equal(preflight.headers.get('access-control-allow-origin'),origin);
+ const response=await f.submit({...input,redirectTo:'https://erp.momoshop.mn/?setup=1',projectUrl:'https://lxjkkqypiwnnrjmnpick.supabase.co',SUPABASE_URL:'https://lxjkkqypiwnnrjmnpick.supabase.co'},{origin});assert.equal(response.status,200);await f.safe(response);assert.equal(f.invites[0].options.redirectTo,callback);
+});
+test('cross-project or missing sandbox callback is denied before SDK clients or invitation',async()=>{
+ const sandbox='https://mmvmvweitrhlgqtjadaz.supabase.co',callback='https://momo-erp-social-sandbox.onrender.com/?setup=1';
+ for(const options of [{projectUrl:sandbox,defaultCallback:true},{projectUrl:sandbox,callback:'https://erp.momoshop.mn/?setup=1'},{projectUrl:'https://lxjkkqypiwnnrjmnpick.supabase.co',callback},{projectUrl:'https://unknown.supabase.co',callback},{projectUrl:sandbox+'/',callback}]){
+  const f=fixture(options),response=await f.submit();assert.equal(response.status,500);assert.equal((await f.safe(response)).code,'invalid_invitation_callback');assert.deepEqual(f.clients,[]);assert.deepEqual(f.invites,[]);
+ }
 });

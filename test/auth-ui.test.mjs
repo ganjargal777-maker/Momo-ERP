@@ -2,9 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
+import { randomUUID } from 'node:crypto';
 
 const source = readFileSync(new URL('../dist/auth.js', import.meta.url), 'utf8');
 const SESSION = { user: { id: 'fixture-user', email: 'fixture@example.invalid' }, access_token: 'fixture.jwt.not-a-real-token' };
+const REVIEWER = { user: { id: 'fixture-reviewer', email: 'reviewer@example.invalid' }, access_token: 'reviewer.fixture.token' };
 const flush = async () => { await new Promise(done => setImmediate(done)); await new Promise(done => setTimeout(done, 2)); };
 const plain = value => JSON.parse(JSON.stringify(value));
 function deferred() { let resolve, reject; const promise = new Promise((yes, no) => { resolve = yes; reject = no; }); return { promise, resolve, reject }; }
@@ -37,15 +39,17 @@ function fixture(options = {}) {
   const resultFor = async table => {
     calls.queries.push(table);
     if (table === 'profiles') return options.profileResult ?? { data: { organization_id: 'fixture-org', first_name: 'Synthetic', last_name: 'Person', email: SESSION.user.email, status: options.inactive ? 'inactive' : 'active' } };
-    if (table === 'user_roles') return options.roleError?{error:{code:'42501'}}:{ data: options.noRoles ? [] : [{ roles: { name: options.roleName??'Synthetic role', role_permissions: (options.permissions ?? ['orders.read']).map(permission_code => ({permission_code})) } }] };
+    if (table === 'user_roles') return options.roleError?{error:{code:'42501'}}:{ data: options.assignments ?? (options.noRoles ? [] : [{ roles: { name: options.roleName??'Synthetic role', is_active: options.roleActive ?? true, role_permissions: (options.permissions ?? ['orders.read']).map(permission_code => ({permission_code})) } }]) };
     if (table === 'organizations') return { data: { name: 'Synthetic organization' } };
     throw new Error('Unexpected fixture query.');
   };
-  const session = () => options.session === undefined ? null : options.session;
+  const session = () => calls.create[0]?.[2]?.auth?.storageKey && options.recoverySession !== undefined
+    ? options.recoverySession : options.session ?? null;
   const client = {
     async rpc(name) {
       calls.rpc.push(name);
       if (name === 'is_settings_owner') return options.ownerProof ? options.ownerProof() : { data: options.settingsOwner === true };
+      if (name === 'settings_access_context') return options.settingsProof ? options.settingsProof() : {data:{actor_id:SESSION.user.id,organization_id:'fixture-org',can_manage:options.settingsOwner===true,is_global_admin:options.settingsOwner===true,management_level:options.settingsOwner?4:0}};
       if (name === 'report_access_capabilities') return options.reportProof ? options.reportProof() : { data: options.reportCapabilities ?? {can_view:false,can_edit:false,can_manage:false} };
       throw new Error('Unexpected fixture RPC.');
     },
@@ -63,7 +67,9 @@ function fixture(options = {}) {
     },
   };
   const location = { origin: 'https://synthetic-erp.example.invalid', pathname: '/', search: options.search ?? '', hash: options.hash ?? '', reload() { calls.reload++; } };
+  const storage = options.storage ?? new Map();
   const window = { __NEXERP_CONFIG__: options.config ?? { url: 'https://synthetic-supabase.example.invalid', publishableKey: 'sb_publishable_fixture_only_12345678' },
+    crypto: { randomUUID }, sessionStorage: { getItem: key => storage.get(key) ?? null, setItem: (key, value) => storage.set(key, value) },
     supabase: { createClient(...args) { calls.create.push(args); return client; } } };
   const sandbox = { document, window, location, history: { replaceState(...args) { calls.history.push(args); } },
     URL, URLSearchParams, atob, AbortSignal, setTimeout, clearTimeout, confirm: () => true,
@@ -71,7 +77,7 @@ function fixture(options = {}) {
     fetch: async (...args) => { calls.fetch.push(args); return options.fetch ? options.fetch(...args) : new Response(JSON.stringify({ ok: true }), { headers: { 'Content-Type': 'application/json' } }); },
   };
   runInNewContext(source, sandbox);
-  return { window, document, calls, options, client, node: selector => document.querySelector(selector),
+  return { window, document, calls, options, client, storage, node: selector => document.querySelector(selector),
     emitAuth: (event, data = SESSION) => authCallback?.(event, data) };
 }
 
@@ -92,8 +98,67 @@ test('protected settings and report administration require server owner proof ev
     assert.equal(f.window.nexerpAuth.settingsOwner, settingsOwner);
     assert.equal(f.window.nexerpAuth.can('reports.edit'), true);
     for (const code of ['users.manage', 'settings.manage', 'reports.manage']) assert.equal(f.window.nexerpAuth.can(code), settingsOwner);
-    assert.deepEqual(f.calls.rpc, ['is_settings_owner', 'report_access_capabilities']);
+    assert.deepEqual(f.calls.rpc, ['is_settings_owner', 'settings_access_context', 'report_access_capabilities']);
   }
+});
+
+test('disabled roles retain assignments without exposing their UI permissions', async () => {
+  const f=fixture({session:SESSION,roleActive:false,permissions:['orders.read','settings.manage'],settingsOwner:true});await flush();
+  assert.equal(f.node('#auth-gate').hidden,true);
+  assert.equal(f.window.nexerpAuth.can('orders.read'),false);
+  assert.equal(f.window.nexerpAuth.can('settings.manage'),false);
+  assert.equal(f.window.nexerpAuth.employeeAccess,false);
+  assert.equal(f.window.nexerpAuth.profile.roleName,'Идэвхгүй эрх');
+});
+
+test('mixed role assignments expose only enabled grants and keep reviewer isolation', async () => {
+  const assignments=[{roles:{name:'Disabled',is_active:false,role_permissions:[{permission_code:'finance.manage'}]}},
+    {roles:{name:'Employee',is_active:true,role_permissions:[{permission_code:'orders.read'}]}}];
+  const f=fixture({session:SESSION,assignments});await flush();
+  assert.equal(f.window.nexerpAuth.can('orders.read'),true);
+  assert.equal(f.window.nexerpAuth.can('finance.manage'),false);
+  assert.equal(f.window.nexerpAuth.profile.roleName,'Employee');
+  const reviewer=fixture({session:SESSION,assignments:[...assignments,{roles:{name:'Meta App Reviewer',is_active:false,role_permissions:[]}}]});await flush();
+  assert.equal(reviewer.window.nexerpAuth.employeeAccess,false);
+});
+
+test('explicit authorization refresh invalidates a live UI after role disable', async () => {
+  const f=fixture({session:SESSION});await flush();
+  const previous=f.window.nexerpAuth;f.options.roleActive=false;
+  await previous.refreshAuthorization();
+  assert.equal(f.window.nexerpAuth,undefined);
+  assert.equal(f.calls.reload,1);
+});
+
+const settingsProof=(level,extra={})=>({actor_id:SESSION.user.id,organization_id:'fixture-org',can_manage:level>0,is_global_admin:level>=3,management_level:level,...extra});
+test('scoped Settings proof enables head navigation without global management grants', async()=>{
+  const f=fixture({session:SESSION,permissions:['orders.read','users.manage','settings.manage'],settingsProof:async()=>({data:settingsProof(1)})});await flush();
+  assert.equal(f.window.nexerpAuth.settingsAccess,true);
+  assert.equal(f.window.nexerpAuth.settingsManagementLevel,1);
+  assert.equal(f.window.nexerpAuth.settingsGlobalAdmin,false);
+  assert.equal(f.window.nexerpAuth.settingsOwner,false);
+  assert.equal(f.window.nexerpAuth.can('users.manage'),false);
+  assert.equal(f.window.nexerpAuth.can('settings.manage'),false);
+});
+test('Director Settings proof permits explicit global management without fabricating owner identity',async()=>{
+  const f=fixture({session:SESSION,permissions:['users.manage','settings.manage','reports.manage'],settingsProof:async()=>({data:settingsProof(3)})});await flush();
+  assert.equal(f.window.nexerpAuth.settingsGlobalAdmin,true);
+  assert.equal(f.window.nexerpAuth.settingsOwner,false);
+  assert.equal(f.window.nexerpAuth.can('users.manage'),true);
+  assert.equal(f.window.nexerpAuth.can('settings.manage'),true);
+  assert.equal(f.window.nexerpAuth.can('reports.manage'),false);
+});
+test('mismatched and malformed scoped Settings proofs cannot expose administration',async()=>{
+  for(const proof of [settingsProof(2,{actor_id:'another-user'}),settingsProof(2,{organization_id:'another-org'}),settingsProof(1,{is_global_admin:true}),settingsProof(0,{can_manage:true})]){
+    const f=fixture({session:SESSION,settingsProof:async()=>({data:proof})});await flush();
+    assert.equal(f.window.nexerpAuth.settingsAccess,false);
+    assert.equal(f.window.nexerpAuth.settingsGlobalAdmin,false);
+  }
+});
+test('scoped Settings revocation clears previously loaded private administration state',async()=>{
+  let active=true;const f=fixture({session:SESSION,settingsProof:async()=>({data:settingsProof(active?2:0)})});await flush();
+  const previous=f.window.nexerpAuth;active=false;await previous.refreshAuthorization();
+  assert.equal(f.window.nexerpAuth,undefined);assert.equal(f.calls.reload,1);
 });
 
 test('owner proof errors fail closed without blocking ordinary authenticated access', async () => {
@@ -199,11 +264,14 @@ test('reset/update network failures recover their form without printing provider
   assert.ok(!f.node('#setup-error').textContent.includes('private-'));
 });
 
-test('recovery event cancels a pending ordinary authorization before any app is shown', async () => {
+test('a recovery event in a normal tab cancels pending authorization and cannot update the shared session', async () => {
   const wait = deferred(), f = fixture({ session: SESSION, profileResult: wait.promise });
   await flush(); f.emitAuth('PASSWORD_RECOVERY');
   wait.resolve({ data: { organization_id: 'fixture-org', status: 'active' } }); await flush();
-  assert.equal(f.node('#setup-password-form').hidden, false);
+  assert.equal(f.node('#setup-password-form').hidden, true);
+  await f.node('#setup-password-form').emit('submit');
+  assert.equal(f.calls.update.length, 0);
+  assert.equal(f.calls.signOut.length, 0);
   assert.equal(f.window.nexerpAuth, undefined);
   assert.equal(f.document.body.children.length, 0);
   assert.equal(f.document.body.className, 'auth-pending');
@@ -225,6 +293,58 @@ test('expired recovery link shows login and a bounded error without loading app'
   assert.equal(f.node('#login-form').hidden, false);
   assert.ok(f.node('#auth-error').textContent.includes('хүчингүй'));
   assert.equal(f.document.body.children.length, 0);
+});
+
+test('an expired dashboard recovery callback without a reset marker cannot load an existing Admin', async () => {
+  const f = fixture({ session: SESSION, recoverySession: null,
+    hash: '#error=access_denied&error_code=otp_expired&error_description=expired' });
+  await flush();
+  assert.match(f.calls.create[0][2].auth.storageKey, /^momoerp-recovery-/u);
+  assert.ok(f.node('#auth-error').textContent.includes('хугацаа дууссан'));
+  assert.equal(f.calls.history[0][2], '/');
+  assert.equal(f.calls.queries.length, 0);
+  assert.equal(f.calls.signOut.length, 0);
+  assert.equal(f.window.nexerpAuth, undefined);
+});
+
+test('an explicit reset URL with no callback session cannot change the shared user password', async () => {
+  const f = fixture({ session: SESSION, recoverySession: null, search: '?reset=1' });
+  await flush();
+  await f.node('#setup-password-form').emit('submit');
+  assert.equal(f.calls.update.length, 0);
+  assert.equal(f.calls.queries.length, 0);
+  assert.equal(f.node('#setup-password-form').hidden, true);
+});
+
+test('a valid recovery event keeps the reviewer isolated through reload and password confirmation', async () => {
+  const f = fixture({ session: SESSION, recoverySession: REVIEWER, roleName: 'Meta App Reviewer',
+    hash: '#access_token=fixture&refresh_token=fixture&type=recovery' });
+  f.emitAuth('PASSWORD_RECOVERY', REVIEWER);
+  await flush();
+  assert.equal(f.node('#setup-password-form').hidden, false);
+  assert.equal(f.calls.queries.length, 0);
+  const storageKey = f.calls.create[0][2].auth.storageKey;
+  const resumed = fixture({ session: SESSION, recoverySession: REVIEWER, roleName: 'Meta App Reviewer', storage: f.storage });
+  await flush();
+  assert.equal(resumed.calls.create[0][2].auth.storageKey, storageKey);
+  assert.equal(resumed.node('#setup-password-form').hidden, false);
+  resumed.options.recoverySession = SESSION;
+  await resumed.node('#setup-password-form').emit('submit');
+  assert.equal(resumed.calls.update.length, 0);
+  resumed.options.recoverySession = REVIEWER;
+  await resumed.node('#setup-password-form').emit('submit');
+  assert.equal(resumed.calls.update.length, 1);
+  assert.equal(resumed.window.nexerpAuth.profile.id, REVIEWER.user.id);
+  assert.equal(resumed.window.nexerpAuth.employeeAccess, false);
+
+  const reopened = fixture({ session: SESSION, recoverySession: REVIEWER, roleName: 'Meta App Reviewer', storage: f.storage });
+  await flush();
+  assert.equal(reopened.window.nexerpAuth.profile.id, REVIEWER.user.id);
+  assert.equal(reopened.node('#setup-password-form').hidden, true);
+  const admin = fixture({ session: SESSION });
+  await flush();
+  assert.equal(admin.window.nexerpAuth.profile.id, SESSION.user.id);
+  assert.equal(admin.calls.create[0][2].auth.storageKey, undefined);
 });
 
 test('SIGNED_OUT clears authorization and reloads private app state', async () => {
@@ -307,4 +427,21 @@ test('authenticated function transport retains structured safe errors and does n
   await assert.rejects(f.window.nexerpAuth.invokeAuthenticated('invite-user', {}), /Synthetic denied \(ID: fixture-request-1\)/);
   assert.equal(f.calls.fetch[0][1].redirect, 'error');
   assert.equal(f.calls.fetch[0][1].headers.Authorization, `Bearer ${SESSION.access_token}`);
+});
+
+const granularSettingsProof=(extra={})=>settingsProof(0,{can_manage:false,can_view_settings:true,can_view_users:false,can_invite:false,can_assign_roles:false,can_create_roles:false,can_edit_roles:false,can_delete_roles:false,can_manage_system:false,...extra});
+test('Settings menu and each operation follow server capabilities independently',async()=>{
+ const codes={'settings.read':'can_view_settings','users.read':'can_view_users','users.invite':'can_invite','users.assign_role':'can_assign_roles','roles.create':'can_create_roles','roles.update':'can_edit_roles','roles.delete':'can_delete_roles','settings.system_manage':'can_manage_system'};
+ for(const [code,key]of Object.entries(codes)){
+  const f=fixture({session:SESSION,permissions:Object.keys(codes),settingsProof:async()=>({data:granularSettingsProof({[key]:true})})});await flush();
+  assert.equal(f.window.nexerpAuth.settingsAccess,true);assert.equal(f.window.nexerpAuth.can('settings.read'),true);
+  for(const [other,field]of Object.entries(codes))if(other!=='settings.read')assert.equal(f.window.nexerpAuth.can(other),field===key,other+' must be independent');
+  assert.equal(f.window.nexerpAuth.can('settings.manage'),false);assert.equal(f.window.nexerpAuth.can('users.manage'),false);
+ }
+ const raw=fixture({session:SESSION,permissions:['settings.read','users.invite'],settingsProof:async()=>({error:{code:'42501'}})});await flush();assert.equal(raw.window.nexerpAuth.can('settings.read'),false);assert.equal(raw.window.nexerpAuth.can('users.invite'),false);
+ const malformed=fixture({session:SESSION,permissions:['settings.read'],settingsProof:async()=>({data:granularSettingsProof({can_invite:'true'})})});await flush();assert.equal(malformed.window.nexerpAuth.settingsAccess,false);
+});
+test('revoking only one Settings action invalidates the loaded authorization identity',async()=>{
+ let editable=true;const f=fixture({session:SESSION,permissions:['settings.read','roles.update'],settingsProof:async()=>({data:granularSettingsProof({can_edit_roles:editable})})});await flush();
+ const previous=f.window.nexerpAuth;assert.equal(previous.can('roles.update'),true);editable=false;await previous.refreshAuthorization();assert.equal(f.window.nexerpAuth,undefined);assert.equal(f.calls.reload,1);
 });

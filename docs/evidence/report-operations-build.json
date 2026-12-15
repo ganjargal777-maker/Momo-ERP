@@ -1,0 +1,12 @@
+{
+  "status": "PASS",
+  "checkedAtUtc": "2026-12-14T11:34:49.119Z",
+  "publicFiles": 41,
+  "uniqueFiles": 41,
+  "legacyCatalogPublished": false,
+  "publicRuntime": {
+    "supabaseOrigin": "https://lxjkkqypiwnnrjmnpick.supabase.co",
+    "uiMode": "ai-social",
+    "phase9Review": true
+  }
+}

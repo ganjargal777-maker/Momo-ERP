@@ -1,0 +1,75 @@
+{
+  "schemaVersion": 1,
+  "status": "PASS",
+  "projectRef": "lxjkkqypiwnnrjmnpick",
+  "checkedAtUtc": "2026-12-14T19:30:01.8758852+08:00",
+  "scope": "Only trusted core Admin4 override of retained last-Director assignment guard",
+  "currentFunctionBackup": {
+    "artifactSha256": "bb94609a9d11df5676889ec91496d2b2390ce869c3fe5f1c5fd4a7b8412fc770",
+    "path": "C:/Users/begii/AppData/Local/Temp/momo-admin-director-function-before-20261214.json",
+    "signature": "momo_employee_private.role_admin_base_settings_assign_role(uuid,uuid)",
+    "businessRowsIncluded": false,
+    "definitionMd5": "c847b1c405fc972dcc60ed5192eda973",
+    "credentialsIncluded": false,
+    "status": "PASS"
+  },
+  "priorBroadSafetyProof": {
+    "manifestPhysicalHashMatches": true,
+    "evidence": [
+      "role-admin-backup.json",
+      "role-admin-data-retention.json",
+      "role-admin-restore-gate.json"
+    ],
+    "tables": 104,
+    "originalRowsRetained": 1071,
+    "capturedAtUtc": "2026-12-14T08:19:59.735Z",
+    "note": "Historical broad restore proof reused; current exact one-function source backup is independently verified.",
+    "status": "PASS"
+  },
+  "source": {
+    "migration": "supabase/migrations/20261214112506_admin_director_assignment_override.sql",
+    "test": "test/admin-director-assignment-db.local.test.mjs",
+    "rollbackSha256": "b0c1f303e86717c9295409bb4e2d606597338b1a7abaaafee337376ddfd87618",
+    "migrationSha256": "54e593db8408d343c60c5d1765848131c981387e708cbdc4c4d76f8613f2f643",
+    "rollback": "supabase/rollback/20261214112506_admin_director_assignment_override.sql",
+    "testSha256": "59f521483dc4c673b3a5b956613748e48e57cabe5e6f765b4a4f1704ced5dd85"
+  },
+  "focusedLocalValidation": {
+    "scope": "Synthetic PostgreSQL integration only; no production employee mutation",
+    "beforeFix": "42501 Cannot remove last director reproduced while UI/server capability predicates permit the selection",
+    "fail": 0,
+    "status": "PASS",
+    "skipped": 0,
+    "lineEndingNote": "Local Windows checkout predecessor is normalized CRLF to LF only for consistency comparison to the production LF definition; rollback additionally compares raw installed local source exactly.",
+    "reportedBy": "admin_director_sql_fix",
+    "testCommand": "MOMO_LOCAL_DOCKER_BIN=<installed Docker>; node --test test/admin-director-assignment-db.local.test.mjs",
+    "pass": 6,
+    "afterFix": [
+      "Primary and trusted secondary Admin4 assign sole Director to Manager, Head and Employee",
+      "Fresh connection and settings context reread confirm persisted assignment",
+      "settings_update_employee role_id path succeeds",
+      "Director3/Manager/Head/self/cross-organization/expired-session and last-Admin protections remain denied",
+      "Migration transaction and exact private baseline ACL/RLS are checked",
+      "Exact rollback restores predecessor and preserves role links"
+    ]
+  },
+  "productionMutationsPerformedByThisGate": 0,
+  "productionEmployeeRolesChanged": false,
+  "fullSuiteRepeated": false,
+  "productionCaptureRepeated": false,
+  "realAuthBusinessRestoreRepeated": false,
+  "stillRequired": [
+    "Root confirms exact hosted source remains the captured predecessor immediately before apply",
+    "Root applies only this reviewed migration",
+    "Root compares actual post-function MD5 with one-literal expected definition and unchanged role/link/grant/protected function fingerprints",
+    "Root publishes new commit and performs read-only production UI verification"
+  ],
+  "expectedProductionPatch": {
+    "exactGuardOccurrences": 1,
+    "staffAssignmentsChanged": false,
+    "otherFunctionsChanged": false,
+    "postDefinitionMd5": "60e8be5e93a62d4d888bddc18add5284",
+    "onlyFunction": "momo_employee_private.role_admin_base_settings_assign_role(uuid,uuid)",
+    "predecessorMd5": "c847b1c405fc972dcc60ed5192eda973"
+  }
+}

@@ -1,0 +1,210 @@
+{
+  "schemaVersion": 1,
+  "status": "PASS",
+  "checkedAtUtc": "2026-12-14T09:29:35.057Z",
+  "projectRef": "lxjkkqypiwnnrjmnpick",
+  "releaseCommit": "b7f25b98f2454f6fb8544581db4d9e77b9ce71e0",
+  "sourceMigration": "20261214091958_report_hierarchy_delegation.sql",
+  "reviewedSqlSha256": "df2e0bfd6762832c175d7a64e04b6fd1e5a62adb0de6dea078d290a0c2e35457",
+  "database": {
+    "status": "PASS",
+    "before": {
+      "checked_at": "2026-12-14T09:25:39.516479+00:00",
+      "report_count": 11,
+      "assignment_count": 11,
+      "latest_migration": "20261214091716",
+      "report_fingerprint": "a1258806a0a0fcea3f4b8642ebc71d1e",
+      "legacy_has_permission": "b3574f01b9c2bcc10e362424f08b63f9",
+      "user_role_fingerprint": "ff6296d2d32da795c5c641c29227135a",
+      "assignment_fingerprint": "c82109a08a8d587fecf5a744cc496551",
+      "role_grant_fingerprint": "83a917512773660b6116bd8ae451eb78",
+      "current_reports_functions": [
+        {
+          "signature": "momo_reports_private.access_capabilities()",
+          "definition_md5": "75db6e3112110e8ab458cfa639994160"
+        },
+        {
+          "signature": "momo_reports_private.context()",
+          "definition_md5": "adc248bd0e6630898bd076c0a283aaab"
+        },
+        {
+          "signature": "momo_reports_private.set_department_access(jsonb)",
+          "definition_md5": "e5a5e6ce598e9e05aa830b0422ab797c"
+        }
+      ],
+      "delegation_config_fingerprint": "d751713988987e9331980363e24189ce"
+    },
+    "after": {
+      "checked_at": "2026-12-14T09:27:56.244714+00:00",
+      "report_count": 11,
+      "public_wrappers": [
+        {
+          "name": "report_access_capabilities",
+          "anon_execute": false,
+          "security_definer": false,
+          "authenticated_execute": true
+        },
+        {
+          "name": "report_context",
+          "anon_execute": false,
+          "security_definer": false,
+          "authenticated_execute": true
+        },
+        {
+          "name": "report_set_department_access",
+          "anon_execute": false,
+          "security_definer": false,
+          "authenticated_execute": true
+        }
+      ],
+      "assignment_count": 11,
+      "latest_migration": {
+        "name": "report_hierarchy_delegation",
+        "version": "20261214092719"
+      },
+      "report_fingerprint": "a1258806a0a0fcea3f4b8642ebc71d1e",
+      "new_private_helpers": [
+        {
+          "name": "delegation_ceilings",
+          "anon_execute": false,
+          "secure_search_path": [
+            "search_path=\"\""
+          ],
+          "service_role_execute": false,
+          "authenticated_execute": false
+        },
+        {
+          "name": "delegation_target_allowed",
+          "anon_execute": false,
+          "secure_search_path": [
+            "search_path=\"\""
+          ],
+          "service_role_execute": false,
+          "authenticated_execute": false
+        },
+        {
+          "name": "target_delegation_ceilings",
+          "anon_execute": false,
+          "secure_search_path": [
+            "search_path=\"\""
+          ],
+          "service_role_execute": false,
+          "authenticated_execute": false
+        }
+      ],
+      "baseline_definitions": [
+        {
+          "signature": "momo_reports_private.access_capabilities()",
+          "definition_md5": "75db6e3112110e8ab458cfa639994160"
+        },
+        {
+          "signature": "momo_reports_private.context()",
+          "definition_md5": "adc248bd0e6630898bd076c0a283aaab"
+        },
+        {
+          "signature": "momo_reports_private.set_department_access(jsonb)",
+          "definition_md5": "e5a5e6ce598e9e05aa830b0422ab797c"
+        }
+      ],
+      "legacy_has_permission": "b3574f01b9c2bcc10e362424f08b63f9",
+      "user_role_fingerprint": "ff6296d2d32da795c5c641c29227135a",
+      "assignment_fingerprint": "c82109a08a8d587fecf5a744cc496551",
+      "role_grant_fingerprint": "83a917512773660b6116bd8ae451eb78",
+      "delegation_config_fingerprint": "d751713988987e9331980363e24189ce"
+    },
+    "retained": {
+      "report_fingerprint": true,
+      "assignment_fingerprint": true,
+      "role_grant_fingerprint": true,
+      "user_role_fingerprint": true,
+      "delegation_config_fingerprint": true,
+      "legacy_has_permission": true,
+      "originalFunctionDefinitionsCaptured": true,
+      "privateHelpersNotCallable": true,
+      "authOnlyPublicInvokerWrappers": true
+    }
+  },
+  "deployment": {
+    "status": "success",
+    "provider": "Vercel",
+    "url": "https://vercel.com/momoshop1/momo-erp/7MaMyZtEuzB1z2r5ya4QSpwtKEto",
+    "mainFastForwardPushed": true,
+    "featureBranch": "codex/report-hierarchy-20261214"
+  },
+  "productionStatic": {
+    "status": "PASS",
+    "files": 38,
+    "gitBlobsMatched": 37,
+    "finishedAtUtc": "2026-12-14T09:28:53.155Z",
+    "evidence": "report-hierarchy-production-http.json",
+    "productionWrites": 0
+  },
+  "checks": [
+    {
+      "name": "focused report UI/service",
+      "command": "node --test test/report-access-ui.test.mjs test/report-service.test.mjs",
+      "status": "PASS",
+      "tests": 29
+    },
+    {
+      "name": "changed Settings browser flows",
+      "status": "PASS",
+      "cases": 2,
+      "parentAndCases": 3
+    },
+    {
+      "name": "focused PostgreSQL17 hierarchy and code rollback",
+      "command": "node --test test/report-hierarchy-delegation-db.local.test.mjs",
+      "status": "PASS",
+      "tests": 7,
+      "evidence": "report-hierarchy-db.json"
+    },
+    {
+      "name": "physical backup and rollback gate",
+      "command": "node scripts/validate-report-hierarchy-release-gate.mjs",
+      "status": "PASS",
+      "evidence": "report-hierarchy-release-gate.json"
+    },
+    {
+      "name": "curated production-mode build",
+      "status": "PASS",
+      "files": 37
+    }
+  ],
+  "resolvedFailures": [
+    "Old Settings test assertions expected reports.edit to be hidden; updated to explicit edit ceiling selection, owner management remains hidden.",
+    "Initial local DB fixture lacked trusted preset hierarchy metadata; corrected fixture and evidence writer, final checks and owned cleanup passed.",
+    "Actor assignment row locks were added during focused review; repeated only the affected DB check and refreshed its exact migration hash."
+  ],
+  "skipped": [
+    "repeated complete test suite",
+    "new full backup/full Auth restore",
+    "synthetic production users/data",
+    "production authenticated browser writes",
+    "AI/provider calls"
+  ],
+  "currentConfiguration": {
+    "existingAssignmentsImmediatelyUsable": true,
+    "existingDelegationConfigurationsUnchanged": true,
+    "initialRealTeamSetupRequiredWhenNoConfiguredScope": true,
+    "scopeSetupPath": "Тохиргоо → Эрх олгох хязгаар",
+    "reason": "No responsible employee/team relationships or new report permissions are invented; canonical manager/head ceilings and assigned report rights must authorize delegation."
+  },
+  "limitations": [
+    "Production acceptance verified retention, captured predecessor function definitions, ACLs and exact deployed files. Positive authenticated hierarchy browser/DB flows were isolated local tests.",
+    "An unconfigured Manager/Head retains their existing report access; delegated grants require the higher-level administrator to configure allowed codes and responsible departments/employees.",
+    "Settings users/roles permissions and per-department periodic report access remain separate boundaries."
+  ],
+  "intentionallyUntouched": [
+    "existing reports and assignments",
+    "existing role grants and user-role assignments",
+    "existing responsibility configurations",
+    "AutoBoost",
+    "SAGE",
+    "other projects",
+    "AI API keys and provider configuration",
+    "user AGENTS.md changes"
+  ],
+  "newPaidServices": 0,
+  "paidProviderRequests": 0
+}
