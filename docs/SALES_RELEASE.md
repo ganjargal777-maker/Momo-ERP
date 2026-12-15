@@ -2,6 +2,7 @@
 
 Implemented in the isolated release branch; production activation is blocked by the
 current backup authentication failure. Draft PR #5 and its branch are preserved.
+Final consolidated Mongolian report: [SALES_RELEASE_REPORT.mn.md](SALES_RELEASE_REPORT.mn.md).
 
 | Function | Main files | Behavior |
 |---|---|---|
@@ -42,8 +43,10 @@ Evidence: `docs/evidence/order-workflow-local.json`, `delivery-workflow-local.js
 and the two failed read-only backup attempts are in `erp-independent-preflight.json`
 and `erp-independent-backup.json`. Local PASS does not mean production PASS.
 
-Production is intentionally untouched. Latest checked ERP version was `da54a5c`,
-Messenger `e2adf6c`; the live Bot still uses its legacy runtime and `AUTO_REPLY=false`.
+This release made no production changes. The initial 06:10 UTC preflight observed
+ERP `da54a5c`, Messenger `e2adf6c`, legacy Bot runtime and `AUTO_REPLY=false`.
+Subsequent main/readiness updates were preserved in the final merges (`6ea0193`
+and `4ee6abc`); the initial observation is not a fresh production status claim.
 Only one ERP Page had a connected credential reference; other Pages still need
 verified provider access and runtime binding. A current Meta permission/recipient
 gate has not passed. No SIS API credentials exist; actual sync remains disabled.
