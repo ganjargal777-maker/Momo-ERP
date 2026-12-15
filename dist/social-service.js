@@ -243,6 +243,25 @@
 
   const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
   const selectionError = () => Object.assign(new Error('Page сонголт өөрчлөгдсөн.'), { code: 'selection_changed' });
+  const aiDraftConflict = () => Object.assign(new Error('Чат эсвэл ноорог шинэчлэгдсэн байна. Харилцааг дахин нээгээд AI ноорог бэлтгэнэ үү.'), { code: 'ai_draft_conflict' });
+  const currentDraft = context => (context.replies || []).filter(reply => reply.basisId === context.basisId).at(-1) || null;
+  const draftBasis = reply => reply ? JSON.stringify([reply.id, reply.basisId, reply.version, reply.state, reply.text]) : null;
+  function aiCustomerMessage(context, channel) {
+    // The bot's basis is the newest customer event timestamp, while messages
+    // may include a later-inserted, older webhook. Never choose by array/seq order.
+    const customer = channel === 'comment' ? { text: context.text } : (context.messages || []).find(message => message.direction === 'in' && message.id === context.basisId);
+    if (typeof customer?.text !== 'string' || !customer.text.trim() || customer.text.length > 6000) {
+      throw Object.assign(new Error('AI ноорог бэлтгэх үйлчлүүлэгчийн текст олдсонгүй.'), { code: 'ai_message_required' });
+    }
+    return customer;
+  }
+  function aiContextBasis(context, channel) {
+    if (!context || typeof context.id !== 'string' || !Number.isSafeInteger(context.version) || context.version < 1 ||
+        typeof context.basisId !== 'string' || !context.basisId || context.channel !== channel || context.deleted || context.paused || context.status === 'done') throw aiDraftConflict();
+    const customer = aiCustomerMessage(context, channel);
+    return JSON.stringify([context.id, context.pageId, channel, context.version, context.basisId, context.status,
+      context.paused, context.replyAllowed, customer.id || null, customer.seq || null, customer.text]);
+  }
 
   class SocialInboxSession {
     constructor({ invoke, storage, storageKey = 'momo-social-send-v1', randomUUID = () => crypto.randomUUID() }) {
@@ -271,6 +290,45 @@
         if (generation !== this.generation) throw selectionError();
         throw error;
       }
+    }
+
+    // Agent preview never saves or sends a customer reply. Keep the existing
+    // authenticated Inbox draft/edit API as the only persistence path, including
+    // its atomic reply-version and current-message-basis checks.
+    async createAiDraft(context, { preview, isCurrent = () => true } = {}) {
+      if (typeof preview !== 'function') throw new Error('AI ноорог бэлтгэх үйлчилгээ бэлэн биш байна.');
+      if (!this.pageId) throw Object.assign(new Error('Эхлээд Page сонгоно уу.'), { code: 'page_required' });
+      const generation = this.generation, pageId = this.pageId, channel = this.resource;
+      const current = () => { if (generation !== this.generation || !isCurrent()) throw selectionError(); };
+      const basis = aiContextBasis(context, channel), originalDraft = currentDraft(context), originalReply = draftBasis(originalDraft);
+      if (originalDraft && originalDraft.state !== 'draft') throw aiDraftConflict();
+      const verify = value => {
+        if (value?.basisId !== context.basisId || value?.version !== context.version) throw aiDraftConflict();
+        if (aiContextBasis(value, channel) !== basis || draftBasis(currentDraft(value)) !== originalReply) throw aiDraftConflict();
+      };
+      current();
+      const initial = await this.request('detail', { id: context.id }); current(); verify(initial.data);
+      const message = aiCustomerMessage(initial.data, channel).text;
+      const generated = await preview(pageId, { channel, message }); current();
+      if (typeof generated?.text !== 'string' || !generated.text.trim() || generated.text.length > 2000) {
+        throw Object.assign(new Error('AI хариуны бүтэц буруу байна.'), { code: 'invalid_ai_draft' });
+      }
+      const latest = await this.request('detail', { id: context.id }); current(); verify(latest.data);
+      let draft = currentDraft(latest.data);
+      if (!draft) {
+        const created = await this.request('suggest', { id: context.id,
+          ...(window.__NEXERP_CONFIG__?.phase9Messaging === true ? { basisId: context.basisId } : {}) }); current();
+        draft = created.data;
+        // suggest can return an existing reply idempotently. Only an untouched
+        // rules draft may be used here; never replace another employee's edit,
+        // approval or a concurrently generated AI response.
+        if (!draft || draft.conversationId !== context.id || draft.basisId !== context.basisId || draft.state !== 'draft' ||
+            draft.version !== 1 || !/(?:^|[-:])rules-v1$/u.test(draft.source || '') || draft.model != null) throw aiDraftConflict();
+        const recheck = await this.request('detail', { id: context.id }); current();
+        if (aiContextBasis(recheck.data, channel) !== basis || draftBasis(currentDraft(recheck.data)) !== draftBasis(draft)) throw aiDraftConflict();
+      }
+      const saved = await this.request('edit', { reply: { id: draft.id, version: draft.version, text: generated.text.trim() } }); current();
+      return { ...saved, preview: { source: generated.source, model: generated.model, needsReview: generated.needsReview === true } };
     }
 
     sendReply(reply) {

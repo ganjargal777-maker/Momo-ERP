@@ -41,7 +41,7 @@ class Document {
 }
 const flush=()=>new Promise(resolve=>setImmediate(resolve));
 const inboxDeferred=()=>{let resolve,reject;const promise=new Promise((yes,no)=>{resolve=yes;reject=no;});return{promise,resolve,reject};};
-async function app({feature=true,online=false,assignment=false,permissions=null,configure=()=>{},localMock=false,uiMode,phase9Messaging=false,hostname,workspaceLoad,aiHooks={},socialHook=null}={}){
+async function app({feature=true,online=false,assignment=false,permissions=null,configure=()=>{},localMock=false,uiMode,phase9Messaging=false,hostname,workspaceLoad,aiHooks={},socialHook=null,agentPreview=null}={}){
   const document=new Document(),workspaceLoads=[],aiCalls=[],calls=[],errors=[],records=new Map(),events={},contexts=new Map(),intervals=new Map(),presenceCalls=[],routingCalls=[];let sequence=0,timerSequence=0;
   const workspace={pages:[{id:PAGE_A,name:'Fake A',external_page_id:'12345',is_active:true,access:[]},{id:PAGE_B,name:'Fake B',external_page_id:'67890',is_active:true,access:[]}],teams:[],profiles:[],agents:online?[{id:'u1',status:'online',name:'Fake user',load:0}]:[],conversations:assignment?[{id:'erp-assignment',page_id:PAGE_A,external_conversation_id:'same-context',version:1,...(typeof assignment==='object'?assignment:{})}]:[],saved:[],knowledge:[],flags:{social_inbox_ui:feature,momo_ai_ui:true}};
   configure(workspace);
@@ -58,7 +58,7 @@ async function app({feature=true,online=false,assignment=false,permissions=null,
       calls.push(structuredClone(body));
       if(socialHook){const response=await socialHook(body,{workspace,contexts});if(response!==undefined)return structuredClone(response);}
       const key=body.pageId+':'+body.resource;
-      if(!contexts.has(key))contexts.set(key,{id:'same-context',pageId:body.pageId===PAGE_A?'12345':'67890',channel:body.resource,participant:{id:'fake-customer'},author:{name:'Fake author'},text:'Fake comment',status:'review',paused:false,replyAllowed:true,version:1,basisId:'basis-1',messages:[{id:'m-1',seq:1,direction:'in',text:body.pageId===PAGE_A?'Page A fixture':'Page B fixture'}],replies:[]});
+      if(!contexts.has(key))contexts.set(key,{id:'same-context',pageId:body.pageId===PAGE_A?'12345':'67890',channel:body.resource,participant:{id:'fake-customer'},author:{name:'Fake author'},text:'Fake comment',status:'review',paused:false,replyAllowed:true,version:1,basisId:'m-1',messages:[{id:'m-1',seq:1,direction:'in',text:body.pageId===PAGE_A?'Page A fixture':'Page B fixture'}],replies:[]});
       const context=contexts.get(key);let data;
       if(body.action==='capabilities')data={mode:'mock',sending:false,commentSending:false,llmConfigured:false};
       else if(body.action==='list')data={items:[context],nextCursor:null};
@@ -78,8 +78,10 @@ async function app({feature=true,online=false,assignment=false,permissions=null,
   const Session=window.MomoSocialInboxSession;
   window.MomoSocialInboxSession=class extends Session {pollReply(id,options){return super.pollReply(id,{...options,delayMs:0});}};
   window.MomoSocialService=Service;
+  const agentRequests=[];
+  if(agentPreview)window.MomoAgentService=class{async preview(pageId,input){agentRequests.push(structuredClone({pageId,...input}));return agentPreview(pageId,input);}};
   runInNewContext(uiScript,sandbox);await flush();
-  return{document,workspaceLoads,aiCalls,calls,errors,events,contexts,records,workspace,intervals,presenceCalls,routingCalls,auth:window.nexerpAuth,replaceAuth:value=>{window.nexerpAuth=value;}};
+  return{document,workspaceLoads,aiCalls,calls,agentRequests,errors,events,contexts,records,workspace,intervals,presenceCalls,routingCalls,auth:window.nexerpAuth,replaceAuth:value=>{window.nexerpAuth=value;}};
 }
 
 const filterAssignment=(externalId,assigneeId,teamId='team-a')=>({id:'assignment-'+externalId,page_id:PAGE_A,external_conversation_id:externalId,team_id:teamId,assignee_id:assigneeId,version:1});
@@ -247,6 +249,55 @@ test('UI human edit invalidates approval, sends stable operation once, and polls
   assert.match(document.querySelector('#rstate').textContent,/Mock.*sent/);
   assert.doesNotMatch(document.querySelector('#rstate').textContent,/Meta баталгаажуулсан/);
   assert.equal(errors.length,0);
+});
+
+test('explicit Inbox AI action saves an unapproved draft through Agent preview and the existing edit API',async()=>{
+  let count=0;
+  const fixture=await app({agentPreview:async()=>({text:'Синтетик AI ноорог '+(++count),source:'render-gateway',model:'synthetic-model',needsReview:true})});
+  const {document,calls,agentRequests,errors}=fixture;
+  await document.querySelector('#fp').onchange({target:{value:PAGE_A}});
+  await document.querySelectorAll('[data-context-id]')[0].onclick();
+  const button=document.querySelector('#ai-suggest');assert.equal(button.disabled,false);
+  await button.onclick();
+  const textarea=document.querySelector('#thread').querySelector('textarea');
+  assert.equal(textarea.value,'Синтетик AI ноорог 1');
+  assert.deepEqual(agentRequests,[{pageId:PAGE_A,channel:'messenger',message:'Page A fixture'}]);
+  assert.equal(calls.filter(call=>call.action==='edit').length,1);
+  assert.ok(!calls.some(call=>['approve','send'].includes(call.action)));
+  assert.match(document.querySelector('#rstate').textContent,/draft.*AI ноорог.*ажилтан шалгана/u);
+  assert.equal(document.querySelector('#send').disabled,true);
+  await button.onclick();
+  assert.equal(textarea.value,'Синтетик AI ноорог 2');
+  assert.equal(calls.filter(call=>call.action==='suggest').length,1,'The observed draft is reused without creating another reply.');
+  assert.equal(errors.length,0);
+});
+
+test('Inbox AI action protects unsaved editor changes and missing AI permission before preview',async()=>{
+  for(const permitted of [false,true]){
+    const fixture=await app({permissions:permitted?null:['social_inbox.read','social_inbox.reply_draft'],agentPreview:async()=>({text:'Must not generate'})});
+    await fixture.document.querySelector('#fp').onchange({target:{value:PAGE_A}});
+    await fixture.document.querySelectorAll('[data-context-id]')[0].onclick();
+    const textarea=fixture.document.querySelector('#thread').querySelector('textarea');
+    if(permitted){textarea.value='Хадгалаагүй ажилтны текст';textarea.oninput();}
+    assert.equal(fixture.document.querySelector('#ai-suggest').disabled,true);
+    await fixture.document.querySelector('#ai-suggest').onclick();
+    assert.equal(fixture.agentRequests.length,0);
+    assert.ok(!fixture.calls.some(call=>['suggest','edit','approve','send'].includes(call.action)));
+    if(permitted)assert.equal(textarea.value,'Хадгалаагүй ажилтны текст');
+  }
+});
+
+test('an old Page AI completion cannot write or render into a newly selected Inbox Page',async()=>{
+  const wait=inboxDeferred(),fixture=await app({agentPreview:()=>wait.promise});
+  const {document,calls}=fixture;
+  await document.querySelector('#fp').onchange({target:{value:PAGE_A}});
+  await document.querySelectorAll('[data-context-id]')[0].onclick();
+  const pending=document.querySelector('#ai-suggest').onclick();await flush();
+  await document.querySelector('#fp').onchange({target:{value:PAGE_B}});
+  wait.resolve({text:'Old Page private AI draft',model:'synthetic-model'});await pending;
+  assert.ok(!calls.some(call=>['suggest','edit','approve','send'].includes(call.action)));
+  assert.doesNotMatch(document.querySelector('#thread').innerHTML,/Old Page private AI draft/);
+  assert.equal(fixture.errors.length,0);
 });
 
 test('feature-off UI does not fetch inbox and leaves grounded assistant shell intact',async()=>{
