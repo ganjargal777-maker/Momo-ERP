@@ -1,0 +1,513 @@
+{
+  "schemaVersion": 1,
+  "preparedAt": "2026-12-15T08:27:55.708Z",
+  "scope": "MOMO ERP sales production rollout and Messenger compatibility deployment",
+  "authorization": "User requested production deployment after protected backup, restore and rollback validation; no new paid service, SIS sending/automatic sync off, MOMY excluded; AutoBoost and SAGE untouched.",
+  "erp": {
+    "pr": 6,
+    "head": "e46b486737e6617c113eaab44d6109736c49bb34",
+    "mergedCommit": "fb0fff8f52ab514294590c3010cf3aea9e126cec",
+    "mergedAt": "2026-12-15T08:15:15Z",
+    "productionUrl": "https://erp.momoshop.mn/",
+    "vercelDeploymentId": 8561166147,
+    "vercelStatus": "success",
+    "staticAssetChecks": {
+      "status": "PASS",
+      "matchingHashes": 21,
+      "total": 21,
+      "realSupabaseOrigin": true,
+      "loopbackAbsent": true
+    },
+    "readSmoke": {
+      "marketing": {
+        "at": "2026-12-15T08:22:43.883Z",
+        "nativeTracker": true,
+        "hubButtons": true,
+        "readCompleted": true
+      },
+      "dashboard": {
+        "at": "2026-12-15T08:23:12.136Z",
+        "summaryLoaded": true,
+        "verifiedDataCaveat": true
+      },
+      "regional": {
+        "at": "2026-12-15T08:23:19.419Z",
+        "loaded": true,
+        "requiresRealPayment": true
+      },
+      "orders": {
+        "at": "2026-12-15T08:23:48.274Z",
+        "listLoaded": true,
+        "formLoaded": true,
+        "sourceFields": true,
+        "businessRecordsWritten": 0
+      },
+      "products": {
+        "at": "2026-12-15T08:24:14.592Z",
+        "loaded": true,
+        "excelControls": true
+      },
+      "delivery": {
+        "at": "2026-12-15T08:24:20.904Z",
+        "loaded": true
+      },
+      "sis": {
+        "at": "2026-12-15T08:25:21.226Z",
+        "settingsPresent": true,
+        "actualSendsOff": true
+      },
+      "messenger": {
+        "at": "2026-12-15T08:25:46.683Z",
+        "settingsLoaded": true,
+        "oneBoundPage": true,
+        "momyNewActivationExcluded": true,
+        "autoRepliesOff": true
+      }
+    },
+    "pr5": {
+      "head": "950a744cc88b014f44989e130c7cf5dcea39e1f0",
+      "historyPreserved": true,
+      "githubState": "MERGED",
+      "note": "GitHub automatically marked PR5 merged when its commits were included through PR6. No explicit PR5 state/head change was made."
+    }
+  },
+  "database": {
+    "project": "lxjkkqypiwnnrjmnpick",
+    "backup": {
+      "capturedAtUtc": "2026-12-15T07:47:58.789Z",
+      "archiveSha256": "765acdd783fc0c1bc394a58ce8b21087e154db341f5dc5b901e73cb273de5181",
+      "manifestSha256": "c13a8df4ad539a712d745c3217c8858285a4e342d7648c22d9a2bcc6227ec241",
+      "tables": 133,
+      "schemas": 11,
+      "ownerOnlyAclVerified": true
+    },
+    "restoreRollback": {
+      "status": "PASS",
+      "tables": 133,
+      "schemas": 11,
+      "originalRowsRetained": 1266,
+      "receipt": "docs/evidence/erp-independent-restore-gate.json"
+    },
+    "authDiagnosis": "Supavisor cached frontend authentication had validation secrets changed. Direct verified TLS with a fresh official temporary read-only CLI role succeeded without resetting owner passwords.",
+    "migrations": [
+      {
+        "version": "20261215075244",
+        "name": "sis_read_only_integration",
+        "sha256": "99ae94c9fd09b802490098806a85e035f6245d3ccbef7ac2c12e485ed5d1ebd1",
+        "applied": true
+      },
+      {
+        "version": "20261215075302",
+        "name": "core_product_detail",
+        "sha256": "bbf15a3b1363aa76c70c0d5046c4c11b4c0000a25a75192f277de5e9b9ba48fd",
+        "applied": true
+      },
+      {
+        "version": "20261215075823",
+        "name": "erp_order_workflow_preparation",
+        "sha256": "87af0c2139a864db3ba7f79b3b89248188e273d46c69b2e5f100901aeb6d2d66",
+        "applied": true
+      },
+      {
+        "version": "20261215075829",
+        "name": "messenger_sales_intake",
+        "sha256": "a15084f276a90255fd5cc93207d2d833c118465dd99425bf9ba9d364033a487d",
+        "applied": true
+      },
+      {
+        "version": "20261215075949",
+        "name": "erp_profit_advertising_attribution",
+        "sha256": "129efac390b8664403b3f5685fec190c2573ef0de8a9a27afef4af550c1265db",
+        "applied": true
+      },
+      {
+        "version": "20261215075955",
+        "name": "regional_sales_workspace",
+        "sha256": "a3405c627a94d334be3227c12b408ef917c67aff65abaaa2fca54d51378757a9",
+        "applied": true
+      },
+      {
+        "version": "20261215080001",
+        "name": "delivery_workflow",
+        "sha256": "c7dac564186a1665291dbbdc02ed90fd28ccbe780daa500e081a6c821ede5417",
+        "applied": true
+      },
+      {
+        "version": "20261215080012",
+        "name": "sales_dashboard_verified_metrics",
+        "sha256": "43f8c9596c7aa44be0dace4c805a667a04ec7b37a1759f5a8aead0f8f05774c9",
+        "applied": true
+      },
+      {
+        "version": "20261215080018",
+        "name": "regional_finance_payment_hold",
+        "sha256": "c7a8e214ad10a0a39e0c7b08fe1f937c57f6b9bde999c923e8ac90d52ed13344",
+        "applied": true
+      },
+      {
+        "version": "20261215080024",
+        "name": "marketing_navigation_scope",
+        "sha256": "f91db6742c1bc780097c214eb14486ff48782addcaa5fd292102935b741009e1",
+        "applied": true
+      },
+      {
+        "version": "20261215080034",
+        "name": "marketing_department_read_scope",
+        "sha256": "8b477abf6a7a9583e5b8d8986d7f1055404ea28fabe08413b09d8af96dd204d8",
+        "applied": true
+      }
+    ],
+    "metadata": {
+      "verified_at": "2026-12-15T08:00:50.985457+00:00",
+      "sis_automatic_enabled": 0,
+      "missing_migration_names": [],
+      "missing_public_functions": [],
+      "marketing_read_role_count": 1,
+      "anonymous_execute_exposure": 0,
+      "native_marketing_preserved": true,
+      "rollout_report_edit_grants": 0,
+      "new_migration_names_present": 11,
+      "active_marketing_read_assignees": 5,
+      "unexpected_marketing_role_codes": 0,
+      "unexpected_marketing_read_assignees": 0
+    },
+    "businessReadiness": {
+      "products": 0,
+      "warehouses": 1,
+      "leads": 0,
+      "orders": 0,
+      "configured_page_sales_policies": 0,
+      "enabled_page_sales_policies": 0
+    }
+  },
+  "edges": [
+    {
+      "name": "agent-management",
+      "version": 12,
+      "status": "ACTIVE",
+      "verifyJwt": true,
+      "sourceEqualsReviewedFiles": true,
+      "rollbackSourceCapturedOwnerOnly": true
+    },
+    {
+      "name": "messaging-storage-phase9",
+      "version": 20,
+      "status": "ACTIVE",
+      "verifyJwt": false,
+      "sourceEqualsReviewedFiles": true,
+      "rollbackSourceCapturedOwnerOnly": true
+    }
+  ],
+  "messenger": {
+    "pr": 4,
+    "head": "0ae8c27eded87de40712f4bc3492862284107e6c",
+    "mergedCommit": "23d02243922dbcf18197510e2b714dcf65f2eef7",
+    "mergedAt": "2026-12-15T08:20:45Z",
+    "renderService": "srv-dc3vjhh7lnhs73evi2sg",
+    "deploy": "dep-dcgfgta9lscs73cl6bdg",
+    "status": "live",
+    "runtime": "SQLite with signed canonical ingress relay",
+    "autoDeploy": "off",
+    "persistentDisk": "existing /var/data, unchanged",
+    "backup": {
+      "status": "PASS",
+      "capturedAt": "2026-12-15T08:17:55.345Z",
+      "directory": "[private owner-only receipt on existing Render persistent disk]",
+      "backup": {
+        "bytes": 135168,
+        "sha256": "edad8630a2af487d1620c1cd05824a4bcadf5a1e0888998d06626bb7b2434ec2"
+      },
+      "restoreProbe": {
+        "bytes": 135168,
+        "sha256": "edad8630a2af487d1620c1cd05824a4bcadf5a1e0888998d06626bb7b2434ec2"
+      },
+      "verification": {
+        "integrity": [
+          "ok"
+        ],
+        "foreignKeyErrors": 0,
+        "tableCounts": {
+          "messages": 106,
+          "orders": 28,
+          "outbox": 11,
+          "phase9_ingress_queue": 1,
+          "received": 95
+        },
+        "userVersion": {
+          "user_version": 0
+        }
+      },
+      "budget": {
+        "present": true,
+        "bytes": 602,
+        "sha256": "6ad63af4a49def294705442315abf8f59be764eaa5b0f63915bf78cac0ad6bf6"
+      }
+    },
+    "previousLiveCommit": "4ee6abc713194ca379f245042fed411b2c031e41",
+    "previousDeploy": "dep-dcge3429lscs73cglqkg",
+    "health": {
+      "healthz": 200,
+      "postgresIngressReadiness": 404,
+      "note": "404 is expected for the preserved SQLite runtime; it is not Postgres acceptance."
+    },
+    "salesEnabled": false,
+    "salesAiEnabled": false,
+    "autoReply": false,
+    "postDeploy": {
+      "checkedAt": "2026-12-15T08:27:34.336Z",
+      "flags": {
+        "AUTO_REPLY": "false",
+        "PHASE9_SALES_ENABLED": "false",
+        "PHASE9_SALES_AI_ENABLED": "false",
+        "SQLITE_PHASE9_INGRESS_ENABLED": "true",
+        "MESSAGING_RUNTIME": null
+      },
+      "counts": {
+        "messages": 106,
+        "orders": 28,
+        "outbox": 11,
+        "received": 95,
+        "phase9_ingress_queue": 1
+      },
+      "pendingIngress": 0,
+      "backupSha256": "edad8630a2af487d1620c1cd05824a4bcadf5a1e0888998d06626bb7b2434ec2",
+      "backupMode": "600",
+      "backupDirectoryMode": "700",
+      "budgetSha256": "6ad63af4a49def294705442315abf8f59be764eaa5b0f63915bf78cac0ad6bf6"
+    }
+  },
+  "meta": {
+    "verified": {
+      "checkedAt": "2026-12-15T08:19:13.608Z",
+      "page": {
+        "id": "390502957490832",
+        "name": "MOMO SHOP Хороолол"
+      },
+      "subscriptions": [
+        {
+          "id": "1629471241698666",
+          "name": "MomoShop чат туслах",
+          "subscribed_fields": [
+            "messages"
+          ]
+        }
+      ],
+      "token": {
+        "isValid": true,
+        "appId": "1629471241698666",
+        "profileId": "390502957490832",
+        "expiresAt": 0,
+        "dataAccessExpiresAt": 1804765666,
+        "scopes": [
+          "pages_show_list",
+          "ads_read",
+          "pages_messaging",
+          "pages_read_engagement",
+          "pages_manage_metadata",
+          "public_profile"
+        ]
+      },
+      "pageIsScopeTarget": [
+        {
+          "scope": "pages_messaging",
+          "pageIncluded": true
+        },
+        {
+          "scope": "pages_manage_metadata",
+          "pageIncluded": true
+        }
+      ]
+    },
+    "pages": [
+      {
+        "name": "19900 хүргэлт үнэгүй",
+        "pageId": "519281584605540",
+        "connectionStatus": "disconnected",
+        "hasCredentialReference": false,
+        "canonicalActive": false,
+        "autoMessenger": false,
+        "autoComments": false
+      },
+      {
+        "name": "Ebrand - Интернет дэлгүүр",
+        "pageId": null,
+        "connectionStatus": "disconnected",
+        "hasCredentialReference": false,
+        "canonicalActive": false,
+        "autoMessenger": false,
+        "autoComments": false
+      },
+      {
+        "name": "MD интернет дэлгүүр",
+        "pageId": null,
+        "connectionStatus": "disconnected",
+        "hasCredentialReference": false,
+        "canonicalActive": false,
+        "autoMessenger": false,
+        "autoComments": false
+      },
+      {
+        "name": "Midnight MN",
+        "pageId": null,
+        "connectionStatus": "disconnected",
+        "hasCredentialReference": false,
+        "canonicalActive": false,
+        "autoMessenger": false,
+        "autoComments": false
+      },
+      {
+        "name": "MOMO",
+        "pageId": null,
+        "connectionStatus": "disconnected",
+        "hasCredentialReference": false,
+        "canonicalActive": false,
+        "autoMessenger": false,
+        "autoComments": false
+      },
+      {
+        "name": "MOMO SHOP 11-р хороолол",
+        "pageId": "591372227389215",
+        "connectionStatus": "disconnected",
+        "hasCredentialReference": false,
+        "canonicalActive": false,
+        "autoMessenger": false,
+        "autoComments": false
+      },
+      {
+        "name": "MOMO SHOP Хороолол",
+        "pageId": "390502957490832",
+        "connectionStatus": "connected",
+        "hasCredentialReference": true,
+        "canonicalActive": true,
+        "autoMessenger": false,
+        "autoComments": false
+      },
+      {
+        "name": "Momoshop.mn",
+        "pageId": "111230446983932",
+        "connectionStatus": "disconnected",
+        "hasCredentialReference": false,
+        "canonicalActive": false,
+        "autoMessenger": false,
+        "autoComments": false
+      },
+      {
+        "name": "Momy брэнд",
+        "pageId": "574979225690328",
+        "connectionStatus": "disconnected",
+        "hasCredentialReference": false,
+        "canonicalActive": false,
+        "autoMessenger": false,
+        "autoComments": false
+      },
+      {
+        "name": "Timu",
+        "pageId": "469740319548682",
+        "connectionStatus": "disconnected",
+        "hasCredentialReference": false,
+        "canonicalActive": false,
+        "autoMessenger": false,
+        "autoComments": false
+      }
+    ],
+    "newMomyActivation": false
+  },
+  "checks": {
+    "PASS": [
+      "Fresh protected full database backup and isolated actual archive restore/rollback",
+      "All 11 production migrations and scoped metadata verification",
+      "Edge source equality and preserved authentication modes",
+      "21 deployed ERP assets match reviewed Git source",
+      "Real authenticated ERP read smoke",
+      "Actual SQLite online backup plus restore probe",
+      "Render exact commit LIVE and healthz200",
+      "Meta Page token validity/scopes/subscribed messages",
+      "After deployment all original SQLite aggregate counts and AI budget hash retained; ingress pending0, backup mode600/directory700; live flags false confirmed."
+    ],
+    "FAIL": [
+      "Historical Supavisor pooler 28P01 attempt; resolved with approved direct TLS capture route"
+    ],
+    "SKIPPED": [
+      "No synthetic customer/order/payment records created in production",
+      "No customer messages or Meta send tests",
+      "Broad previously passed tests not repeated"
+    ]
+  },
+  "blockers": [
+    "Automatic sales worker remains disabled: supported production historical SQLite archive projection/import is not yet prepared (synthetic-only export gate, phase9_ingress_queue mapping, overlap with existing canonical conversations). No blind runtime cutover or old-job replay was performed.",
+    "Eight non-MOMY Pages remain disconnected and have no server credential reference; four also have no resolved external Page ID.",
+    "Products0; one existing warehouse is preserved. No Page sales policies are configured, including warehouse/assignee selection and verified delivery tariffs. These facts are needed before safe automatic order creation."
+  ],
+  "intentionallyUntouched": [
+    "AutoBoost standalone project",
+    "SAGE standalone project",
+    "SIS external API and automatic dispatch",
+    "MOMY historical data",
+    "Meta automatic customer sending"
+  ],
+  "safeNextStep": "Use deployed manual ERP modules and Excel catalog import. Reconcile preserved SQLite history/ingress states with canonical conversations before enabling the PostgreSQL sales worker; complete each remaining Page through authorized Meta credentials. Import actual products and confirm Page warehouse/assignee/fees using the existing warehouse.",
+  "affectedSourceFiles": [
+    "dist/marketing-hub-ui.js",
+    "dist/sales-workspace-service.js",
+    "dist/sales-workspace-ui.js",
+    "dist/sales-dashboard-service.js",
+    "dist/sales-dashboard-ui.js",
+    "dist/order-workflow-service.js",
+    "dist/order-workflow-ui.js",
+    "dist/core-catalog-service.js",
+    "dist/core-catalog-ui.js",
+    "dist/erp-profit-service.js",
+    "dist/erp-profit-ui.js",
+    "supabase/functions/agent-management/{index.ts,handler.mjs}",
+    "11 migrations listed in database.migrations",
+    "Messenger PR4 source and supabase/functions/messaging-storage-phase9",
+    "Messenger scripts/capture-production-release-backup.mjs"
+  ],
+  "validationCommands": [
+    {
+      "operation": "scripts/validate-erp-independent-restore.mjs against current protected real archive",
+      "result": "PASS",
+      "detail": "133 tables/11 schemas/1266 original rows retained; forward/reverse rollout verified."
+    },
+    {
+      "operation": "Supabase apply_migration for 11 frozen files, then execute_sql scripts/verify-sales-production-metadata.sql",
+      "result": "PASS"
+    },
+    {
+      "operation": "gh pr ready 6; gh pr merge 6 --merge --match-head-commit e46b486737e6617c113eaab44d6109736c49bb34",
+      "result": "PASS"
+    },
+    {
+      "operation": "21 canonical production HTTP asset SHA256 comparisons plus real runtime-config.js check",
+      "result": "PASS"
+    },
+    {
+      "operation": "gh pr ready 4; gh pr merge 4 --merge --match-head-commit 0ae8c27eded87de40712f4bc3492862284107e6c",
+      "result": "PASS"
+    },
+    {
+      "operation": "Existing Render service trigger_deploy, get_deploy exact merged commit; GET /healthz",
+      "result": "PASS"
+    },
+    {
+      "operation": "Native Render Shell built-in readonly SQLite online backup/restore probe and post-deploy count/hash checks",
+      "result": "PASS"
+    },
+    {
+      "operation": "Graph API GET /me, /me/subscribed_apps and /debug_token using only server-held credentials",
+      "result": "PASS",
+      "detail": "No Meta send/subscription mutation."
+    },
+    {
+      "operation": "node --check scripts/capture-production-release-backup.mjs + dedicated synthetic fixture (8 checks)",
+      "result": "PASS",
+      "detail": "Agent-only local fixture; no production access."
+    },
+    {
+      "operation": "Actual automatic customer send and automatic ERP order acceptance",
+      "result": "SKIPPED",
+      "detail": "Runtime/history/catalog/provider gates are not yet all ready."
+    }
+  ],
+  "completedAtUtc": "2026-12-15T08:29:37.570Z"
+}
