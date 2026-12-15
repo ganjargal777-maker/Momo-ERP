@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "status": "PASS",
+  "date": "2026-12-15",
+  "scope": "MOMO ERP report comparison frontend only",
+  "tests": [
+    {"command": "node --test test/report-two-period-ui.test.mjs", "status": "PASS", "passed": 1, "environment": "isolated synthetic native browser", "covers": "weekly/monthly selection, two actual series, target retention, adjacent entered previous fallback, arbitrary pair missing values, existing task progress, read-only legacy quarterly archive"},
+    {"command": "node --test test/report-selected-period-service.test.mjs", "status": "PASS", "passed": 1, "environment": "isolated VM synthetic RPC", "covers": "exact selected dates, nonadjacent month sources, adjacent manual fallback provenance, product sales comparison, unchanged source rows, monthly lookup, scoped archive filters"},
+    {"command": "node --test test/report-export.test.mjs test/report-meeting-export.test.mjs", "status": "PASS", "passed": 2, "environment": "isolated synthetic native browser", "covers": "native Excel/PDF/PPT downloads, two-period dates and actuals, target omission, five chapters, scoped work plans retained"}
+  ],
+  "build": {"status": "PASS", "publicFiles": 41, "legacyCatalogPublished": false, "uses": "existing MOMO public runtime only"},
+  "resolvedPreparationFailures": [
+    {"status": "FAIL", "stage": "service fixture filter ordering assertion", "resolution": "Compare unordered scope filters; focused service test now PASS"},
+    {"status": "FAIL", "stage": "public runtime parsing in one-off build command", "resolution": "Use actual __NEXERP_CONFIG__ assignment; curated build now PASS"}
+  ],
+  "skipped": ["Full regression suite and repeated audits", "Production synthetic writes and real employee role edits", "AI provider/key setup", "New database migrations and repeated full-data restore"],
+  "preservation": {"storedTargets": "retained", "manualWorkPlansAndTaskProgress": "retained", "existingRbacRls": "unchanged", "settingsFix": "reuse already deployed granular Settings and core Admin catalogue authority"},
+  "productionWrites": {"businessData": 0, "schema": 0, "permissions": 0},
+  "untouched": ["AutoBoost", "SAGE", "Messenger Bot", "OpenAI project and API keys", "paid resources"]
+}
