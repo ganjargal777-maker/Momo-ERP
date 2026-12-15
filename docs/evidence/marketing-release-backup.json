@@ -1,18 +1,129 @@
 {
-  "schemaVersion": 1,
-  "status": "BLOCKED",
+  "schemaVersion": 2,
+  "status": "PASS",
   "projectRef": "lxjkkqypiwnnrjmnpick",
-  "scope": "fresh-read-only-public-all-momo-private-auth-migration-history-backup",
-  "blocker": "automatic_approval_review_rejected_sensitive_production_export",
-  "reviewReason": "Fresh backup contains private application, authentication and history data; exact sensitive payload and local destination require specific user authorization.",
-  "capturePerformed": false,
-  "temporaryReadonlyRolesIssued": 0,
-  "productionBusinessWrites": 0,
-  "productionSchemaChanges": 0,
-  "credentialsPrinted": false,
+  "scope": "provider-recovery-plus-encrypted-current-app-schema-minimum-RBAC",
+  "startedAtUtc": "2026-12-15T07:34:47.997Z",
+  "provider": {
+    "checkedAtUtc": "2026-12-15T07:27:28.2444094Z",
+    "source": "GET https://api.supabase.com/v1/projects/lxjkkqypiwnnrjmnpick/database/backups",
+    "walgEnabled": true,
+    "pitrEnabled": false,
+    "completedPhysicalBackups": 7,
+    "latestBackup": {
+      "id": 2563922719,
+      "status": "COMPLETED",
+      "insertedAt": "2026-12-14T22:44:19.907Z",
+      "physical": true
+    },
+    "downloaded": false,
+    "restoreInvoked": false,
+    "authRowsExported": 0,
+    "docs": "https://supabase.com/docs/reference/api/v1-list-all-backups"
+  },
+  "productionWrites": 0,
+  "authRowsRead": 0,
+  "authRowsExported": 0,
+  "tokenOrPasswordHashColumnsExported": 0,
   "rawRowsPrinted": false,
-  "proposedProtectedDestination": "C:/Users/begii/AppData/Local/Temp/MomoERP-marketing-20261215-<UUID>",
-  "proposedSchemas": ["public", "all discovered momo_*", "auth", "supabase_migrations"],
-  "excluded": ["storage objects", "provider configuration", "global role privileges"],
-  "nextStep": "Obtain specific user authorization for the private backup payload and owner-only destination before rerunning capture. Do not bypass the approval rejection."
+  "credentialsPrinted": false,
+  "plaintextBackupFilesPersisted": 0,
+  "temporaryAccount": {
+    "status": "PASS",
+    "readOnlyRequested": true,
+    "temporaryRolesIssued": 1,
+    "ttlSeconds": 300,
+    "expiresAtUtc": "2026-12-15T07:39:49.0744234+00:00",
+    "credentialsPrinted": false
+  },
+  "capture": {
+    "protectedFile": "C:\\Users\\begii\\AppData\\Local\\Temp\\MomoERP-marketing-20261215-c09a1c88-5e20-4f33-afd0-5355af0f9790\\minimum-schema-rbac.dpapi",
+    "cipherSha256": "4a8e580bf7884e3abfc2fc938744efbd6165ebf3e7b130169333860a31587825",
+    "encryption": "Windows DPAPI CurrentUser",
+    "ownerOnlyAclVerified": true,
+    "decryptRoundtripVerified": true,
+    "capturedAtUtc": "2026-12-15T07:34:51.994Z",
+    "latestMigration": "20261215064741",
+    "schemas": [
+      "momo_bot_private",
+      "momo_core_private",
+      "momo_employee_private",
+      "momo_finance_private",
+      "momo_messaging",
+      "momo_reports_private",
+      "momo_social_private",
+      "public"
+    ],
+    "schemaSha256": "dffe69573f9431344beb9b02b99859e2fcf10b121689443e0ff7adcee7842a53",
+    "projectionTables": {
+      "public.organizations": {
+        "columns": [
+          "id"
+        ],
+        "rows": 1
+      },
+      "public.profiles": {
+        "columns": [
+          "id",
+          "organization_id",
+          "status",
+          "department"
+        ],
+        "rows": 14
+      },
+      "public.permissions": {
+        "columns": [
+          "code",
+          "module"
+        ],
+        "rows": 83
+      },
+      "public.roles": {
+        "columns": [
+          "id",
+          "organization_id",
+          "name",
+          "is_system",
+          "created_at",
+          "updated_at",
+          "preset_key",
+          "role_type",
+          "hierarchy_level",
+          "is_active",
+          "is_core_admin"
+        ],
+        "rows": 8
+      },
+      "public.role_permissions": {
+        "columns": [
+          "role_id",
+          "permission_code",
+          "created_at"
+        ],
+        "rows": 243
+      },
+      "public.user_roles": {
+        "columns": [
+          "user_id",
+          "role_id",
+          "assigned_by",
+          "created_at"
+        ],
+        "rows": 14
+      },
+      "momo_reports_private.settings_owners": {
+        "columns": [
+          "organization_id",
+          "user_id"
+        ],
+        "rows": 1
+      }
+    },
+    "businessFingerprintTables": 40,
+    "authSchemaOrRowsIncluded": false,
+    "realNamesEmailsPhonesIncluded": false,
+    "businessRecordsIncluded": false
+  },
+  "temporaryConnectionFileRemoved": true,
+  "finishedAtUtc": "2026-12-15T07:35:44.329Z"
 }

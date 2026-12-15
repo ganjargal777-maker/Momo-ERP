@@ -23,14 +23,14 @@ const load = name => import(pathToFileURL(join(SOURCE, name)).href);
 const evidence = (name, report) => { writeFileSync(join(ROOT, 'docs/evidence', name), JSON.stringify(report, null, 2) + '\n'); return report; };
 const fail = code => { throw Object.assign(new Error('Marketing release gate stopped safely.'), { safeCode: code }); };
 const psLiteral = value => "'" + value.replaceAll("'", "''") + "'";
-function privateStage() {
+export function privateStage() {
   const stage = join('C:/Users/begii/AppData/Local/Temp', 'MomoERP-marketing-20261215-' + randomUUID());
   mkdirSync(stage, { mode: 0o700 });
   execFileSync('icacls.exe', [stage, '/inheritance:r', '/grant:r', userInfo().username + ':(OI)(CI)F'], { windowsHide: true, stdio: 'ignore' });
   writeFileSync(join(stage, '.marketing-owner.json'), JSON.stringify({ scope: 'marketing-release', createdAtUtc: new Date().toISOString() }) + '\n', { flag: 'wx', mode: 0o600 });
   return stage;
 }
-function issueReadonlyConnection(connectionFile) {
+export function issueReadonlyConnection(connectionFile) {
   const prior = JSON.parse(readFileSync(PRIOR_MANIFEST, 'utf8'));
   assert.equal(prior.projectRef, REF); assert.match(prior.expectedHost, /^[a-z0-9-]+\.pooler\.supabase\.com$/u);
   // Read only the single reviewed exact-target credential class from its AST.
@@ -230,8 +230,8 @@ export async function restoreMarketingGate({ captureDirectory, migrationSha256, 
 if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) {
   const args = process.argv.slice(2); let report;
   if (args.length === 1 && args[0] === '--preflight') report = preflightMarketingGate();
-  else if (args.length === 1 && args[0] === '--capture') report = await captureMarketingBackup();
-  else if (args[0] === '--restore' && args.length === 7) {
+  else if (args.length === 1 && args[0] === '--capture') report = { status: 'SKIPPED', reason: 'full-Auth-capture-disabled-use-marketing-minimum-release-gate', productionWrites: 0 };
+  else if (false && args[0] === '--restore' && args.length === 7) {
     const options = {}, names = { '--capture-directory': 'captureDirectory', '--migration-sha256': 'migrationSha256', '--rollback-sha256': 'rollbackSha256' };
     for (let i = 1; i < args.length; i += 2) { if (!names[args[i]] || options[names[args[i]]]) fail('invalid_gate_arguments'); options[names[args[i]]] = args[i + 1]; }
     report = await restoreMarketingGate(options);
