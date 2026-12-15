@@ -55,5 +55,39 @@
     if (!Number.isSafeInteger(durationDays) || durationDays < 1 || durationDays > 90) throw new Error('Хугацааг 1–90 бүтэн хоногоор оруулна уу.');
     return { offer, budget, durationDays };
   }
-  global.MomoBoostModel = Object.freeze({ number, normalizeAd, assess, validateDraft });
+  const identityText = value => typeof value === 'string' ? value.normalize('NFKC').trim().replace(/\s+/gu, ' ').toLocaleLowerCase('mn-MN') : '';
+  const productRecord = raw => raw && typeof raw.id === 'string' && typeof raw.name === 'string' && raw.name.trim() ? {
+    id: raw.id, name: raw.name, sku: typeof raw.sku === 'string' ? raw.sku : '',
+    createdAt: typeof (raw.createdAt ?? raw.created_at) === 'string' ? raw.createdAt ?? raw.created_at : null,
+  } : null;
+  function matchProduct(ad, products) {
+    const unmatched = { state: 'unmatched', product: null, basis: null };
+    const ambiguous = { state: 'ambiguous', product: null, basis: null };
+    if (!ad || !Array.isArray(products)) return unmatched;
+    const catalog = products.map(productRecord).filter(Boolean), name = identityText(ad.name);
+    const nameMatches = name ? catalog.filter(product => identityText(product.name) === name) : [];
+    // Only an explicitly labelled product code is evidence. Prices and phone numbers are not SKUs.
+    const codes = new Set();
+    const pattern = /(?:^|[^\p{L}\p{N}_])(?:барааны\s*(?:код|дугаар)|sku)(?=\s|[:#№=-])\s*[:#№=-]?\s*([\p{L}\p{N}](?:[\p{L}\p{N}_/-]|\.(?=[\p{L}\p{N}])){0,99})(?![\p{L}\p{N}_/-])/giu;
+    const original = typeof ad.originalPost?.text === 'string' ? ad.originalPost.text : '';
+    for (const result of original.matchAll(pattern)) codes.add(identityText(result[1]));
+    if (codes.size > 1 || nameMatches.length > 1) return ambiguous;
+    if (codes.size === 1) {
+      const code = [...codes][0], skuMatches = catalog.filter(product => identityText(product.sku) === code);
+      if (skuMatches.length > 1) return ambiguous;
+      if (!skuMatches.length) return nameMatches.length ? ambiguous : unmatched;
+      if (nameMatches.length && nameMatches[0].id !== skuMatches[0].id) return ambiguous;
+      return { state: 'matched', product: skuMatches[0], basis: 'sku' };
+    }
+    return nameMatches.length === 1 ? { state: 'matched', product: nameMatches[0], basis: 'name' } : unmatched;
+  }
+  function isNewProduct(product, now = Date.now()) {
+    const value = product?.createdAt ?? product?.created_at;
+    if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}(?:T|$)/u.test(value)) return false;
+    const date = value.slice(0, 10), midnight = Date.parse(date + 'T00:00:00.000Z');
+    if (!Number.isFinite(midnight) || new Date(midnight).toISOString().slice(0, 10) !== date) return false;
+    const created = Date.parse(value), reference = now instanceof Date ? now.getTime() : now;
+    return Number.isFinite(created) && Number.isFinite(reference) && created <= reference && reference - created <= 30 * 86400000;
+  }
+  global.MomoBoostModel = Object.freeze({ number, normalizeAd, assess, validateDraft, matchProduct, isNewProduct });
 })(window);
