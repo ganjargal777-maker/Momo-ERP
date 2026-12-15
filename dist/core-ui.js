@@ -14,7 +14,10 @@
     let orderRows = [], orderPageNumber = 1, orderRequest = 0, orderSearchTimer;
     const orderPageSize = 25;
     const rawOrder = id => orderRows.find(item => item.id === id) ?? state?.orders.find(item => item.id === id);
-    const rawLead = id => state?.leads.find(item => item.id === id);
+    let leadRows = [], leadPageNumber = 1, leadRequest = 0, leadSearchTimer, leadActionRow = null;
+    const leadPageSize = 25;
+    const rawLead = id => leadActionRow?.id === id && (q('#lead-status-modal')?.classList.contains('open') || currentOrderLeadId === id)
+      ? leadActionRow : leadRows.find(item => item.id === id) ?? state?.leads.find(item => item.id === id);
     const activeWarehouses = () => (state?.warehouses ?? []).filter(item => item.is_active);
     const orderWarehouses = () => state?.orderOptions?.warehouses ?? activeWarehouses();
     const identity = form => form.dataset.requestId ||= crypto.randomUUID();
@@ -63,17 +66,20 @@
         productAmount: Number(item.product_total), statusLabel: format.orderLabels[item.status], address: item.delivery_address, date: labelDate(item.created_at),
         dateKey: new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ulaanbaatar' }).format(new Date(item.created_at)) };
     }
+    function displayLead(item) {
+      const page = state?.pages.find(row => row.id === item.facebook_page_id);
+      return { ...item, customer: item.customer_name, phone: item.phone_normalized, page: page?.name ?? (item.facebook_page_id ? 'Page: ' + item.facebook_page_id : 'Гараар'),
+        product: item.product?.name ?? item.product_id ?? 'Сонгоогүй', productId: item.product_id,
+        operator: users.find(user => user.id === item.assigned_operator_id)?.firstName ?? (item.assigned_operator_id ? 'Хуваарилагдсан ажилтан' : 'Хуваарилаагүй'),
+        statusLabel: format.leadLabels[item.status], created: labelDate(item.created_at), attempts: item.call_attempts, lastCall: item.last_called_at };
+    }
     function mapRows() {
       const categories = new Map(state.categories.map(item => [item.id, item.name]));
       const pages = new Map(state.pages.map(item => [item.id, item.name]));
       products = state.products.filter(item => item.is_active).map(item =>
         displayProduct(item, state.productStock, categories.get(item.category_id)));
       orders = state.orders.map(displayOrder);
-      leads = state.leads.map(item => ({ ...item, customer: item.customer_name, phone: item.phone_normalized, page: pages.get(item.facebook_page_id) ?? 'Гараар',
-        product: item.product?.name ?? item.product_id ?? 'Сонгоогүй', productId: item.product_id,
-        operator: users.find(user => user.id === item.assigned_operator_id)?.firstName ?? (item.assigned_operator_id ? 'Хуваарилагдсан ажилтан' : 'Хуваарилаагүй'),
-        statusLabel: format.leadLabels[item.status], created: labelDate(item.created_at), attempts: item.call_attempts, lastCall: item.last_called_at,
-      }));
+      leads = state.leads.map(displayLead);
     }
     const channelLabels = { facebook:'Facebook', instagram:'Instagram', website:'Вэб сайт', store:'Дэлгүүр', phone:'Утас', other:'Бусад' };
     function orderSource(item) {
@@ -293,6 +299,7 @@
     updateLead = async function (id, action, value) {
       const item = rawLead(String(id)); if (!item) return;
       if (action === 'convert') {
+        leadActionRow = item;
         showView('orders'); openOrder(item.id);
         orderForm.elements.customer.value = item.customer_name; orderForm.elements.phone.value = item.phone_normalized;
         orderForm.elements.sourcePage.value = item.facebook_page_id ?? '';
@@ -309,6 +316,7 @@
     }; });
     openLeadStatusModal = function (id) {
       const item = rawLead(String(id)); if (!item) return;
+      leadActionRow = item;
       leadStatusForm.elements.leadId.value = item.id; leadStatusForm.elements.status.value = format.leadLabels[item.status];
       set('#lead-status-title', item.customer_name); q('#lead-status-summary').innerHTML = `<strong>${h(item.phone_normalized)}</strong><small>${h(item.call_attempts)} залгалт · ${h(labelDate(item.last_called_at))}</small>`;
       leadStatusModal.classList.add('open'); leadStatusModal.setAttribute('aria-hidden', 'false');
@@ -317,23 +325,82 @@
       const item = rawLead(leadStatusForm.elements.leadId.value), status = Object.keys(format.leadLabels).find(key => format.leadLabels[key] === leadStatusForm.elements.status.value);
       await service.updateLead(item, status); closeLeadStatusModal(); await refresh(); showToast('Төлөв хадгалагдлаа.');
     }); };
-    renderLeads = function () {
-      const search = q('#lead-search').value.toLocaleLowerCase('mn'), page = q('#lead-page-filter').value, status = leadStatus || q('#lead-status-filter').value;
+    const leadPanel = q('#view-leads .table-panel');
+    leadPanel.insertAdjacentHTML('beforeend', '<div class="table-footer" id="lead-pagination"><span id="lead-page-scope" role="status"></span><div class="pagination"><button class="btn secondary" type="button" id="lead-prev" aria-label="Дугаарын өмнөх хуудас">Өмнөх</button><span id="lead-page-number">—</span><button class="btn secondary" type="button" id="lead-next" aria-label="Дугаарын дараах хуудас">Дараах</button></div></div><p class="form-note" id="lead-metrics-note"></p>');
+    q('[data-lead-duplicate]').innerHTML = '<i data-lucide="copy"></i> Уншсан захиалгын давхар <b id="duplicate-count">—</b>';
+    const validLeadContext = context => window.nexerpAuth === context && context?.client === service.client && context.profile?.id === coreActorId
+      && (context.profile?.organizationId ?? context.profile?.organization_id) === service.organizationId && context.can?.('leads.read') === true;
+    function knownDuplicatePhones() {
       const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ulaanbaatar' }).format(new Date());
       const phones = new Map(); orders.filter(item => item.dateKey === today).forEach(item => phones.set(item.phone, (phones.get(item.phone) ?? 0) + 1));
-      const duplicates = new Set([...phones].filter(([, count]) => count > 1).map(([phone]) => phone));
-      const list = leads.filter(item => (!page || item.page === page) && (!status || item.statusLabel === status) && (!leadDuplicateOnly || duplicates.has(item.phone)) && `${item.customer} ${item.phone} ${item.product} ${item.comment ?? ''}`.toLocaleLowerCase('mn').includes(search));
-      q('#leads-table').innerHTML = list.map(item => `<tr><td>${h(item.created)}</td><td><strong>${h(item.customer)} · ${h(item.phone)}</strong><small>${h(item.comment)}</small></td><td>${h(item.page)}</td><td>${h(item.product)}</td><td>${h(item.operator)}<small>${h(item.attempts)} залгалт</small></td><td><button class="btn secondary" data-core-lead-status="${h(item.id)}"${can('leads.update') ? '' : ' disabled'}>${h(item.statusLabel)}</button></td><td>${can('calls.create') ? `<button data-core-call="${h(item.id)}">Залгалт</button>` : ''}${can('orders.create') && item.status !== 'converted' ? `<button data-core-convert="${h(item.id)}">Захиалга</button>` : ''}</td></tr>`).join('') || empty(7, 'leads');
+      return [...phones].filter(([phone, count]) => count > 1 && /^[0-9]{8}$/u.test(phone)).map(([phone]) => phone);
+    }
+    function renderLeadMetrics() {
       const count = (...statuses) => leads.filter(item => statuses.includes(item.status)).length;
-      set('#lead-total', state?.totals.leads ?? leads.length); set('#lead-new', count('new', 'no_answer', 'follow_up', 'unreachable', 'call_back')); set('#lead-converted', count('converted'));
-      set('#lead-failed', count('no_answer', 'unreachable', 'follow_up', 'call_back')); set('#lead-dropped', count('dropped')); set('#lead-cancelled', count('cancelled')); set('#lead-badge', count('new')); set('#lead-count', `${list.length} дугаар${state?.limited.leads ? ' · сүүлийн 500' : ''}`);
+      const complete = !state?.errors.leads && state?.limited.leads === false && Number.isSafeInteger(state?.totals.leads) && state.leads.length === state.totals.leads;
+      set('#lead-total', state?.totals.leads); set('#lead-new', complete ? count('new', 'no_answer', 'follow_up', 'unreachable', 'call_back') : null); set('#lead-converted', complete ? count('converted') : null);
+      set('#lead-failed', complete ? count('no_answer', 'unreachable', 'follow_up', 'call_back') : null); set('#lead-dropped', complete ? count('dropped') : null); set('#lead-cancelled', complete ? count('cancelled') : null); set('#lead-badge', complete ? count('new') : null);
       q('#operator-grid').innerHTML = '<p>Операторын үзүүлэлтийг зөвшөөрөгдсөн бүртгэлээс тайлангаар харна.</p>';
-      set('#duplicate-count', duplicates.size);
+      set('#duplicate-count', can('orders.read') && !state?.errors.orders ? knownDuplicatePhones().length : null);
+      set('#lead-metrics-note', (complete ? '' : 'Дугаарын төлөвийн нийт тооцоо бүрэн уншигдаагүй тул — гэж харуулж байна. ') + 'Давхардын шүүлтүүр нь зөвхөн уншсан захиалгын өнөөдрийн утасны жагсаалтад тулгуурлана.' + (!can('products.read') ? ' Бараагаар хайхад бараа харах эрх шаардлагатай.' : ''));
+    }
+    function bindLeadActions() {
       document.querySelectorAll('[data-core-lead-status]').forEach(button => { button.onclick = () => openLeadStatusModal(button.dataset.coreLeadStatus); });
       document.querySelectorAll('[data-core-call]').forEach(button => { button.onclick = () => updateLead(button.dataset.coreCall, 'call'); });
       document.querySelectorAll('[data-core-convert]').forEach(button => { button.onclick = () => updateLead(button.dataset.coreConvert, 'convert'); });
+    }
+    function clearLeadPage(message) {
+      leadRows = []; window.momoCoreUi.leadPage = null;
+      q('#leads-table').innerHTML = `<tr><td colspan="7">${h(message)}</td></tr>`;
+      set('#lead-count', '—'); set('#lead-page-number', '—'); set('#lead-page-scope', '');
+      q('#lead-prev').disabled = q('#lead-next').disabled = true;
+    }
+    async function renderLeadPage(page = 1) {
+      clearTimeout(leadSearchTimer);
+      const request = ++leadRequest, context = window.nexerpAuth;
+      leadPageNumber = page; clearLeadPage('Дугаарын мэдээллийг уншиж байна…');
+      if (!validLeadContext(context)) { clearLeadPage('Дугаар харах эрхгүй.'); return; }
+      const current = () => request === leadRequest && validLeadContext(context);
+      const search = q('#lead-search').value, selectedStatus = leadStatus || q('#lead-status-filter').value;
+      const status = Object.keys(format.leadLabels).find(key => format.leadLabels[key] === selectedStatus) ?? selectedStatus;
+      const facebookPageId = q('#lead-page-filter').value, duplicateScope = leadDuplicateOnly === true;
+      let result;
+      try { result = await service.loadLeadPage({ page, pageSize: leadPageSize, search, status, facebookPageId, ...(duplicateScope ? { phoneNumbers: knownDuplicatePhones() } : {}) }); }
+      catch (error) {
+        if (!current()) return;
+        if (page > 1 && error.code === 'PGRST103') return renderLeadPage(1);
+        clearLeadPage(error.message || 'Дугаар уншихад алдаа гарлаа.'); return;
+      }
+      if (!current()) return;
+      const pages = Math.max(1, Math.ceil(result.total / leadPageSize));
+      if (page > pages) return renderLeadPage(pages);
+      leadRows = result.rows;
+      window.momoCoreUi.leadPage = { page, pages, total: result.total, search, status, facebookPageId, duplicateScope, rows: leadRows };
+      q('#leads-table').innerHTML = leadRows.map(displayLead).map((item,index) => `<tr><td><strong>${(page - 1) * leadPageSize + index + 1}</strong><small>${h(item.created)}</small></td><td><strong>${h(item.customer)} · ${h(item.phone)}</strong><small>${h(item.comment)}</small></td><td>${h(item.page)}</td><td>${h(item.product)}</td><td>${h(item.operator)}<small>${h(item.attempts)} залгалт</small></td><td><button class="btn secondary" data-core-lead-status="${h(item.id)}"${can('leads.update') ? '' : ' disabled'}>${h(item.statusLabel)}</button></td><td>${can('calls.create') ? `<button data-core-call="${h(item.id)}">Залгалт</button>` : ''}${can('orders.create') && item.status !== 'converted' ? `<button data-core-convert="${h(item.id)}">Захиалга</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="7">Дугаар олдсонгүй.</td></tr>';
+      const first = result.total ? (page - 1) * leadPageSize + 1 : 0;
+      set('#lead-count', `${result.total} үр дүн · ${first}–${first + Math.max(0,leadRows.length - 1)} харагдаж байна`);
+      set('#lead-page-scope', duplicateScope ? 'Уншсан захиалгын давхар утсаар шүүсэн үр дүн.' : 'Хайлт, төлөв, Page-ийг серверт шүүсэн үр дүн.');
+      set('#lead-page-number', `${page} / ${pages}`);
+      q('#lead-prev').disabled = page === 1; q('#lead-next').disabled = page === pages;
+      bindLeadActions();
+    }
+    renderLeads = function () { renderLeadMetrics(); return renderLeadPage(leadPageNumber); };
+    q('#lead-search').oninput = () => { ++leadRequest; clearTimeout(leadSearchTimer); clearLeadPage('Дугаарын мэдээллийг уншиж байна…'); leadSearchTimer = setTimeout(() => renderLeadPage(1),200); };
+    q('#lead-page-filter').onchange = () => renderLeadPage(1);
+    q('#lead-status-filter').onchange = () => {
+      leadStatus = ''; leadDuplicateOnly = false;
+      document.querySelectorAll('[data-lead-status]').forEach(button => button.classList.toggle('active',button.dataset.leadStatus === ''));
+      q('[data-lead-duplicate]').classList.remove('active'); renderLeadPage(1);
     };
-    q('#lead-search').oninput = renderLeads; q('#lead-page-filter').onchange = renderLeads;
+    document.querySelectorAll('[data-lead-status]').forEach(button => { button.onclick = () => {
+      leadStatus = button.dataset.leadStatus; leadDuplicateOnly = false; q('#lead-status-filter').value = '';
+      q('[data-lead-duplicate]').classList.remove('active'); document.querySelectorAll('[data-lead-status]').forEach(item => item.classList.toggle('active',item === button)); renderLeadPage(1);
+    }; });
+    q('[data-lead-duplicate]').onclick = () => {
+      leadDuplicateOnly = true; leadStatus = ''; q('#lead-status-filter').value = '';
+      document.querySelectorAll('[data-lead-status]').forEach(button => button.classList.remove('active')); q('[data-lead-duplicate]').classList.add('active'); renderLeadPage(1);
+    };
+    q('#lead-prev').onclick = () => renderLeadPage(leadPageNumber - 1); q('#lead-next').onclick = () => renderLeadPage(leadPageNumber + 1);
     renderDelivery = function () {
       const list = state?.deliveries ?? [];
       q('#delivery-table').innerHTML = list.map(item => { const order = orders.find(order => order.id === item.order_id); return `<tr><td>${h(order?.displayId ?? item.order_id)}</td><td>${h(order?.customer ?? 'Захиалгыг харах эрхгүй')}</td><td>${h(order?.address ?? '—')}</td><td>${h(users.find(user => user.id === item.courier_id)?.firstName ?? item.courier_id ?? 'Хуваарилаагүй')}</td><td>${h(labelDate(item.delivered_at ?? item.assigned_at))}</td><td>${h(deliveryLabels[item.status])}${canAction('deliveries', 'update') ? `<button class="btn secondary" data-core-delivery="${h(item.order_id)}">Засах</button>` : ''}</td></tr>`; }).join('') || empty(6, 'deliveries');
@@ -472,7 +539,10 @@
         pageFilter.value = selectedPage;
         orderForm.elements.sourcePage.innerHTML = pageOptions; leadForm.elements.page.innerHTML = pageOptions;
         orderForm.elements.warehouse_id.innerHTML = option('', 'Агуулах сонгох') + orderWarehouses().map(item => option(item.id, item.name)).join('');
-        q('#lead-page-filter').innerHTML = option('', 'Бүх Facebook Page') + state.pages.map(item => option(item.name, item.name)).join('');
+        const leadPageFilter = q('#lead-page-filter'), selectedLeadPage = leadPageFilter.value;
+        leadPageFilter.innerHTML = option('', 'Бүх Facebook Page') + state.pages.map(item => option(item.id, item.name)).join('');
+        leadPageFilter.value = selectedLeadPage;
+        if (leadPageFilter.selectedIndex < 0) leadPageFilter.value = '';
         renderOrders(); renderInventory(); renderLeads(); renderDelivery(); renderSummary(); renderMenus(); icons();
         renderProducts(productPage);
         window.dispatchEvent(new CustomEvent('momo:core-data-ready', { detail: state }));
@@ -482,7 +552,7 @@
       } catch (error) { set('#core-data-status', error.message || 'Мэдээлэл уншиж чадсангүй.'); }
       finally { loading = false; q('#core-refresh').disabled = false; }
     }
-    window.momoCoreUi = { refresh, snapshot: null, service, orderPage: null };
+    window.momoCoreUi = { refresh, snapshot: null, service, orderPage: null, leadPage: null };
     window.dispatchEvent(new CustomEvent('momo:core-ui-ready'));
     q('#core-refresh').onclick = refresh;
     refresh();

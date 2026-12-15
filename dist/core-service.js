@@ -155,6 +155,36 @@
       catch (stockError) { result.stockError = { code: stockError.code, message: stockError.message }; }
       return result;
     }
+    async loadLeadPage({ page = 1, pageSize = 25, search = '', status = '', facebookPageId = '', phoneNumbers } = {}) {
+      if (!this.can('leads.read')) throw friendly({ code: '42501' });
+      const offset = (page - 1) * pageSize, term = text(search), pageId = uuid(facebookPageId, true);
+      if (!Number.isSafeInteger(page) || page < 1 || !Number.isSafeInteger(pageSize) || pageSize < 1 || pageSize > 100 || !Number.isSafeInteger(offset + pageSize)) fail('Хуудасны дугаар эсвэл хэмжээ буруу байна.');
+      if ((status && !Object.hasOwn(leadLabels, status)) || term.length > 300) fail('Дугаарын хайлт эсвэл төлөв буруу байна.');
+      if (phoneNumbers !== undefined && (!Array.isArray(phoneNumbers) || phoneNumbers.length > 500 || phoneNumbers.some(value => typeof value !== 'string' || !/^[0-9]{8}$/u.test(value)))) fail('Давхар утасны шүүлтүүр буруу байна.');
+      if (phoneNumbers?.length === 0) return { rows: [], total: 0 };
+      const productAccess = this.can('products.read');
+      // The match embed is left joined. Its not-null predicate is one branch of
+      // OR, so a customer/comment match retains leads without a product match.
+      let query = this.client.from('leads').select((productAccess ? `*,product:products(${pickerColumns})` : '*')
+        + (term && productAccess ? ',lead_product_match:products()' : ''), { count: 'exact' })
+        .eq('organization_id', this.organizationId).eq('is_demo', false);
+      if (status) query = query.eq('status', status);
+      if (pageId) query = query.eq('facebook_page_id', pageId);
+      if (phoneNumbers) query = query.in('phone_normalized', [...new Set(phoneNumbers)]);
+      if (term) {
+        const literal = '"(?q)' + term.replace(/["\\]/gu, '\\$&') + '"';
+        const expressions = ['customer_name', 'phone_normalized', 'comment'].map(key => key + '.imatch.' + literal);
+        if (productAccess) {
+          query = query.or('name.imatch.' + literal + ',sku.imatch.' + literal, { referencedTable: 'lead_product_match' });
+          expressions.push('lead_product_match.not.is.null');
+        }
+        query = query.or(expressions.join(','));
+      }
+      const { data, count, error } = await query.order('created_at', { ascending: false }).order('id', { ascending: false }).range(offset, offset + pageSize - 1);
+      if (error) throw friendly(error);
+      if (!Array.isArray(data) || !Number.isSafeInteger(count) || count < 0) throw friendly({ code: 'invalid_response' });
+      return { rows: data, total: count };
+    }
     async loadOrderPage({ page = 1, pageSize = 25, search = '', status = '', salesChannel = '', facebookPageId = '' } = {}) {
       if (!this.can('orders.read')) throw friendly({ code: '42501' });
       const offset = (page - 1) * pageSize, term = text(search);
@@ -256,7 +286,7 @@
       const normalizedPhone = phone(input.phone);
       if (!/^\d{8}$/u.test(normalizedPhone)) fail('Утасны дугаар 8 оронтой байна.');
       if (!Array.isArray(input.items) || !input.items.length || input.items.length > 100) fail('Захиалгын бараа шаардлагатай.');
-      return this.rpc('core_create_order', { payload: {
+      const payload = {
         ...(Object.hasOwn(input, 'assignee_id') ? { assignee_id: uuid(input.assignee_id, true) } : {}),
         ...(input.sales_channel ? { sales_channel: required(input.sales_channel, 100) } : {}),
         request_id: uuid(input.request_id), customer_name: required(input.customer_name, 200), phone: normalizedPhone,
@@ -264,7 +294,18 @@
         lead_id: uuid(input.lead_id, true), branch_id: uuid(input.branch_id, true), warehouse_id: uuid(input.warehouse_id),
         items: input.items.map(item => ({ product_id: uuid(item.product_id), quantity: number(item.quantity, { integer: true, min: 1, max: 1000000 }) })),
         ...(input.collect_amount === undefined ? {} : { collect_amount: number(input.collect_amount) }), note: text(input.note).slice(0, 1000),
-      } });
+      };
+      if (typeof global.MomoOrderRequestRecovery !== 'function') fail('Захиалгын хүсэлтийг сэргээх хэсэг ачаалагдсангүй. Хуудсаа шинэчилнэ үү.');
+      if (!this.orderRecovery) {
+        const auth = this.auth, actorId = uuid(auth.profile?.id);
+        this.orderRecovery = new global.MomoOrderRequestRecovery({ actorId, organizationId: this.organizationId,
+          isCurrent: () => global.nexerpAuth === auth && auth.client === this.client && auth.profile?.id === actorId &&
+            (auth.profile?.organizationId ?? auth.profile?.organization_id) === this.organizationId && auth.can?.('orders.create') === true });
+      }
+      return this.orderRecovery.run(payload, input => this.rpc('core_create_order', { payload: input })).then(envelope => {
+        if (envelope.recoveryPending) fail('Захиалга хадгалагдсан. Өмнөх хүсэлтийн дугаарыг цэвэрлэж чадсангүй; ажилтнаар шалгуулна уу.');
+        return envelope.result;
+      });
     }
     updateOrder(order, status, note = '') {
       if (!Object.hasOwn(orderLabels, status)) fail('Захиалгын төлөв буруу.');
