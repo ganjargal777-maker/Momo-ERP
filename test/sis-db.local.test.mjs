@@ -12,7 +12,7 @@ const dockerBin=process.env.MOMO_LOCAL_DOCKER_BIN;
 test('SIS manual catalog staging, tenant/session authority, duplicate safety and retained rollback',{
  skip:!dockerBin?'MOMO_LOCAL_DOCKER_BIN required; never use hosted database':false,timeout:180000
 },async t=>{
- let cluster,db,proof;const sessions=new Map(),checks=[];
+ let cluster,db,proof;const sessions=new Map(),checks=[],prerequisites=[];
  const ids=Object.fromEntries(['org','foreignOrg','admin','foreignAdmin','staff','product','foreignProduct','warehouse'].map(key=>[key,randomUUID()]));
  const connect=async()=>{const c=new pg.Client({host:'127.0.0.1',port:cluster.port,user:cluster.user,password:cluster.password,database:'postgres',ssl:false,connectionTimeoutMillis:5000,statement_timeout:20000});await c.connect();return c;};
  const actor=async(user,sql,args=[],role='authenticated',overrides={})=>{const c=await connect();try{await c.query('begin');await setEmployeeAuthClaims(c,user,sessions,overrides);await c.query('set local role '+role);const r=await c.query(sql,args);await c.query('commit');return r;}catch(e){await c.query('rollback');throw e;}finally{await c.end();}};
@@ -32,7 +32,7 @@ test('SIS manual catalog staging, tenant/session authority, duplicate safety and
   const dir=join(root,'supabase/migrations'),skip=new Set(['202609170003_bootstrap_momo_erp.sql','202609180001_verify_admin_auth_rls.sql','202609180002_set_admin_first_name.sql','202612010002_bootstrap_khoroolol_social.sql']);
   // Historical text-patch migrations compare LF bodies; normalize Git's
   // Windows checkout line endings without changing their authored SQL files.
-  for(const file of(await readdir(dir)).filter(f=>f.endsWith('.sql')&&f<target&&!skip.has(f)).sort())await db.query((await readFile(join(dir,file),'utf8')).replace(/\r\n/gu,'\n'));
+  for(const file of(await readdir(dir)).filter(f=>f.endsWith('.sql')&&f<target&&!skip.has(f)).sort()){const sql=await readFile(join(dir,file),'utf8');await db.query(sql.replace(/\r\n/gu,'\n'));prerequisites.push({file,sha256:hash(sql)});}
   for(const org of[ids.org,ids.foreignOrg]){await db.query('insert into public.organizations(id,name,slug) values($1,$2,$3)',[org,'SYNTHETIC SIS fixture',randomUUID()]);await db.query('select public.provision_default_roles($1)',[org]);await db.query('select momo_employee_private.seed_presets($1)',[org]);}
   for(const key of['admin','foreignAdmin','staff']){const org=key==='foreignAdmin'?ids.foreignOrg:ids.org;await db.query('insert into auth.users(id,email,raw_app_meta_data,email_confirmed_at) values($1,$2,$3,now())',[ids[key],ids[key]+'@example.invalid',{organization_id:org}]);await createEmployeeAuthSession(db,ids[key],sessions);await db.query('insert into public.user_roles(user_id,role_id) select $1,id from public.roles where organization_id=$2 and '+(key==='staff'?"preset_key='employee'":"is_core_admin"),[ids[key],org]);}
   for(const [product,org]of[[ids.product,ids.org],[ids.foreignProduct,ids.foreignOrg]])await db.query("insert into public.products(id,organization_id,sku,name,sale_price,cost_price) values($1,$2,'SYNTH-001','ERP synthetic baseline',100,50)",[product,org]);
@@ -90,16 +90,16 @@ test('SIS manual catalog staging, tenant/session authority, duplicate safety and
    await reject(()=>rpc(ids.admin,'sis_connection_status',undefined,'authenticated',{exp:1}));const sid=sessions.get(ids.admin);await db.query('update auth.sessions set not_after=now()-interval \'1 minute\' where id=$1',[sid]);await reject(()=>rpc(ids.admin,'sis_connection_status'));await db.query('update auth.sessions set not_after=now()+interval \'1 hour\' where id=$1',[sid]);
   });
   await run('optional core barcodes cannot override contradictory product codes or create double links',async()=>{
-   // Existing committed core lacks barcode. Exercise optional future metadata in
-   // this owned fixture, then remove only the column created by this fixture.
-   const barcodeProduct=randomUUID();await db.query('alter table public.products add column barcode text');
+   // Support both older and current core; never remove a core-owned column.
+   const barcodeProduct=randomUUID(),hadBarcode=(await db.query("select exists(select 1 from information_schema.columns where table_schema='public' and table_name='products' and column_name='barcode') value")).rows[0].value;
+   if(!hadBarcode)await db.query('alter table public.products add column barcode text');
    await db.query("insert into public.products(id,organization_id,sku,name,barcode) values($1,$2,'SYNTH-BARCODE','ERP synthetic barcode baseline','SYNTH-BARCODE-1')",[barcodeProduct,ids.org]);
    try{
     const conflict=await rpc(ids.admin,'sis_import_catalog',payload([{code:'SYNTH-BARCODE',name:'SIS conflicting identity',barcode:'SYNTH-BARCODE-2'}],'barcode-conflict'));
     assert.equal(conflict.matched,0);assert.equal(conflict.errors,1);let row=(await rpc(ids.admin,'sis_catalog_list',{search:'SYNTH-BARCODE'})).rows[0];assert.equal(row.match_state,'identity_conflict');assert.equal(row.erp_product_id,null);
     const alias=await rpc(ids.admin,'sis_import_catalog',payload([{code:'SYNTH-ALIAS',name:'SIS contradictory code',barcode:'SYNTH-BARCODE-1'}],'barcode-alias'));
     assert.equal(alias.matched,0);row=(await rpc(ids.admin,'sis_catalog_list',{search:'SYNTH-ALIAS'})).rows[0];assert.equal(row.match_state,'identity_conflict');assert.equal(row.erp_product_id,null);
-   }finally{await db.query('delete from public.products where id=$1',[barcodeProduct]);await db.query('alter table public.products drop column barcode');}
+   }finally{await db.query('delete from public.products where id=$1',[barcodeProduct]);if(!hadBarcode)await db.query('alter table public.products drop column barcode');}
    assert.deepEqual((await db.query('select to_jsonb(p) row from public.products p order by id')).rows,baselineProducts);
   });
   await run('durable unknown outbound rows cannot blindly retry change payload or duplicate ERP identity',async()=>{
@@ -112,7 +112,7 @@ test('SIS manual catalog staging, tenant/session authority, duplicate safety and
    const before=(await db.query('select to_jsonb(c) row from momo_sis_private.catalog c order by code')).rows;await db.query(await readFile(join(root,'supabase/rollback',target),'utf8'));assert.deepEqual((await db.query('select to_jsonb(c) row from momo_sis_private.catalog c order by code')).rows,before);await reject(()=>rpc(ids.admin,'sis_connection_status'));assert.equal((await db.query('select count(*)::int n from momo_sis_private.outbox')).rows[0].n,1);
    assert.deepEqual((await db.query('select to_jsonb(p) row from public.products p order by id')).rows,baselineProducts);assert.deepEqual((await db.query('select to_jsonb(b) row from public.inventory_balances b')).rows,baselineStock);
   });
-  proof={status:'PASS',scope:'isolated synthetic PostgreSQL17 only',checked_at:new Date().toISOString(),migration_sha256:hash(migration),checks,production_writes:0,provider_requests:0,core_product_mutations:0,core_stock_mutations:0};
+  proof={status:'PASS',scope:'isolated synthetic PostgreSQL17 only',checked_at:new Date().toISOString(),migration_sha256:hash(migration),prerequisite_migrations:prerequisites,checks,production_writes:0,provider_requests:0,core_product_mutations:0,core_stock_mutations:0};
  }finally{if(db)await db.end();if(cluster)await cluster.stop();}
  if(proof)await writeFile(join(root,'docs/evidence/sis-db-local.json'),JSON.stringify({...proof,owned_fixture_cleaned:true},null,2)+'\n');
 });

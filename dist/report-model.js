@@ -74,7 +74,7 @@
     if ((raw.metrics?.length ?? 0)>150 || (raw.actions?.length ?? 0)>100) throw new Error('Нэг тайланд 150 үзүүлэлт, 100 хүртэл ажил оруулна уу.');
     if (raw.metrics !== undefined && !Array.isArray(raw.metrics) || raw.actions !== undefined && !Array.isArray(raw.actions)) throw new Error('Тайлангийн мөрүүд буруу байна.');
     return { metrics: (raw.metrics ?? []).map(metric), summary: text(raw.summary,12000), completed: text(raw.completed,12000), issues: text(raw.issues,12000), next_plan: text(raw.next_plan,12000),
-      actions: (raw.actions ?? []).map(raw => ({ title: text(raw.title,500), owner: text(raw.owner,160), due_date: raw.due_date ? iso(date(raw.due_date)) : '', status: ['planned','in_progress','done','blocked'].includes(raw.status) ? raw.status : 'planned', note: text(raw.note,2000) })), exchange_rate: number(raw.exchange_rate), ...(raw.product_order!==undefined?{product_order:productOrder(raw.product_order)}:{}) };
+      actions: (raw.actions ?? []).map(raw => ({ title: text(raw.title,500), owner: text(raw.owner,160), due_date: raw.due_date ? iso(date(raw.due_date)) : '', status: ['planned','in_progress','done','blocked'].includes(raw.status) ? raw.status : 'planned', note: text(raw.note,2000) })), exchange_rate: number(raw.exchange_rate), ...(raw.product_order!=null?{product_order:productOrder(raw.product_order)}:{}) };
   }
   function productOrder(raw){if(!global.MomoProductOrderReport)throw Error('Бүтээгдэхүүний тайлангийн модуль ачаалагдсангүй. Хуудсаа шинэчилнэ үү.');return global.MomoProductOrderReport.normalize(raw);}
   function template(key) {

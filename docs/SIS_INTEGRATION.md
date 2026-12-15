@@ -173,7 +173,7 @@ AutoBoost, SAGE, Messenger Bot, Meta болон одоогийн Render үйлч
 | `node --test test/settings-ui.test.mjs test/settings-permissions-ui.test.mjs` | PASS | Өмнөх Settings эрх, удирдлага, сессийн үйлдэл хадгалагдсан |
 | `node --test test/sis-ui.test.mjs` | PASS | Synthetic XLSX, зөв мөрийн импорт, lost-response ижил payload retry, алдааны CSV, revoked session цэвэрлэгээ |
 | `MOMO_LOCAL_DOCKER_BIN=<installed local Docker> node --test test/sis-db.local.test.mjs` | PASS | Шинэ тусгаарласан PostgreSQL17; Admin/tenant/session, replay, алдааны бүртгэл, өгөгдөл хадгалсан rollback |
-| Локал synthetic public тохиргоотой `buildDeployment` | PASS | 44 public файл; legacy каталог, сервер, нууц мэдээллийн файл нийтлээгүй |
+| Локал synthetic public тохиргоотой `buildDeployment` | PASS | Main-ийн шинэ үндсэн ERP файлуудыг хадгалсан 50 public файл; legacy каталог, сервер, нууц мэдээллийн файл нийтлээгүй |
 | SIS бодит экспортын зөвхөн унших validation | PASS, 65 мөр тусгаарласан | 2,313 зөв мөр; production ERP рүү импорт хийгээгүй |
 | Production migration, импорт, deploy, бодит захиалга | SKIPPED / дараагийн шат | Хэрэглэгч бодит холболтыг дараа хийхээр чиглүүлсэн; current backup gate болон API гэрээ батлагдаагүй |
 
