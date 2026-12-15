@@ -12,9 +12,10 @@ test('verified scoped Settings access exposes administration without business or
 });
 
 
-test('two-module release defaults to Inbox even with a bookmarked legacy module',()=>{
-  const p=create({mode:'ai-social',can:()=>true});assert.equal(p.initial('orders'),'ai-inbox');assert.equal(p.initial('ai-assistant'),'ai-inbox');
-  for(const name of ['dashboard','leads','orders','delivery','products','warehouse','finance','customers']){assert.equal(p.comingSoon(name),true);assert.equal(p.allowed(name),false);}
+test('operational release preserves Inbox default and permits authorized core deep links',()=>{
+  const p=create({mode:'ai-social',can:()=>true});assert.equal(p.initial('orders'),'orders');assert.equal(p.initial('ai-assistant'),'ai-inbox');
+  for(const name of ['dashboard','leads','customers']){assert.equal(p.comingSoon(name),true);assert.equal(p.allowed(name),false);}
+  for(const name of ['orders','delivery','products','warehouse','finance']){assert.equal(p.comingSoon(name),false);assert.equal(p.allowed(name),true);assert.equal(p.initial(name),name);}
   assert.equal(p.comingSoon('settings'),false);assert.equal(p.allowed('settings'),true);assert.equal(p.initial('settings'),'settings');
   assert.equal(p.comingSoon('reports'),false);assert.equal(p.allowed('reports'),true);assert.equal(p.initial('reports'),'reports');
   assert.equal(p.allowed('ai-assistant'),true);assert.equal(p.allowed('ai-inbox'),true);
@@ -67,12 +68,20 @@ test('active employee Social route is isolated from every business permission',(
   assert.equal(create({mode:'ai-social',employee:true,can:code=>code==='social_inbox.read'}).initial(),'ai-inbox');
 });
 
-test('paused core modules perform zero CRUD initialization even for an all-permission actor',()=>{
-  let handler,constructed=0,hidden=false;
-  const window={__NEXERP_CONFIG__:{uiMode:'ai-social'},addEventListener(name,callback){assert.equal(name,'momo:core-ready');handler=callback;},MomoCoreService:class{constructor(){constructed++;throw new Error('Paused core must not initialize');}}};
-  const document={querySelector(selector){assert.equal(selector,'#core-data-status');return{closest(tag){assert.equal(tag,'section');return{setAttribute(name){assert.equal(name,'hidden');hidden=true;}};}};}};
-  runInNewContext(readFileSync(new URL('../dist/core-ui.js',import.meta.url),'utf8'),{window,document});
-  handler();assert.equal(constructed,0);assert.equal(hidden,true);
+test('operational release initializes the existing Supabase service in ai-social mode',()=>{
+  let handler,constructed=0;
+  const sentinel=new Error('Reached operational service');
+  const window={__NEXERP_CONFIG__:{uiMode:'ai-social'},addEventListener(name,callback){assert.equal(name,'momo:core-ready');handler=callback;},MomoCoreService:class{constructor(){constructed++;throw sentinel;}}};
+  runInNewContext(readFileSync(new URL('../dist/core-ui.js',import.meta.url),'utf8'),{window});
+  assert.throws(()=>handler(),error=>error===sentinel);assert.equal(constructed,1);
+});
+
+test('each operational menu requires its own grant and is reachable without Inbox permission',()=>{
+  for(const [view,permission] of [['products','products.read'],['warehouse','inventory.read'],['orders','orders.read'],['delivery','deliveries.read'],['finance','finance.view']]){
+    const policy=create({mode:'ai-social',can:code=>code===permission});
+    assert.equal(policy.initial(view),view);assert.equal(policy.initial(),view);
+    for(const target of ['products','warehouse','orders','delivery','finance'])assert.equal(policy.allowed(target),target===view);
+  }
 });
 
 test('explicit Settings menu access does not imply a business module',()=>{const menu=create({mode:'ai-social',can:code=>code==='settings.read'});assert.equal(menu.allowed('settings'),true);for(const name of ['orders','finance','ai-inbox','reports'])assert.equal(menu.allowed(name),false);});

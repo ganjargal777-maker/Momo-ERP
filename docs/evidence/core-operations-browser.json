@@ -1,0 +1,45 @@
+{
+  "scope": "isolated-real-auth-operational-ui",
+  "productionWrites": 0,
+  "providerSends": 0,
+  "checks": [
+    {
+      "name": "Existing migrations compile in isolated Auth/PostgreSQL",
+      "status": "PASS"
+    },
+    {
+      "name": "Login opens authorized core menus while Inbox remains the default",
+      "status": "PASS"
+    },
+    {
+      "name": "Empty real catalog and cash ledger contain no invented records",
+      "status": "PASS"
+    },
+    {
+      "name": "Warehouse and product forms write actual local PostgreSQL",
+      "status": "PASS"
+    },
+    {
+      "name": "Stock receipt persists quantity and movement",
+      "status": "PASS"
+    },
+    {
+      "name": "Order form reserves stock atomically without creating cash income",
+      "status": "PASS"
+    },
+    {
+      "name": "Explicit cash entry persists once and reload retains all source records",
+      "status": "PASS"
+    },
+    {
+      "name": "Revoked finance permission is denied by live RLS with stale browser state",
+      "status": "PASS"
+    },
+    {
+      "name": "No browser exception and existing Settings/logout remain available",
+      "status": "PASS"
+    }
+  ],
+  "status": "PASS",
+  "cleanupFailures": []
+}
