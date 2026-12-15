@@ -3,7 +3,7 @@ import test from 'node:test';import assert from 'node:assert/strict';
 import {randomUUID,createHash} from 'node:crypto';import {readFile,readdir,writeFile,mkdir} from 'node:fs/promises';import {join,resolve} from 'node:path';
 import pg from 'pg';import {startDockerPostgres15,LOCAL_PG17_IMAGE_TAG} from '../scripts/local-social-docker.mjs';
 import {installEmployeeAuthSessionFixture,createEmployeeAuthSession,setEmployeeAuthClaims} from './helpers/employee-auth-sessions.mjs';
-const root=resolve(import.meta.dirname,'..'),filename='20261215073713_sis_catalog_products_bridge.sql';
+const root=resolve(import.meta.dirname,'..'),filename='20261215073713_sis_catalog_products_bridge.sql',compatibility='20261215100330_sis_core_admin_catalog_manage_compatibility.sql';
 test('SIS Admin import exact identity, replay, tenant isolation, private stock and retained rollback',{skip:!process.env.MOMO_LOCAL_DOCKER_BIN?'Explicit local Docker binary required':false,timeout:180000},async t=>{
  let cluster,db,proof;const sessions=new Map(),id=randomUUID,checks=[],ids=Object.fromEntries(['org','otherOrg','admin','reader','foreign','readRole','foreignRole','existing'].map(k=>[k,id()]));
  const connect=async()=>{const c=new pg.Client({host:'127.0.0.1',port:cluster.port,user:cluster.user,password:cluster.password,database:'postgres',ssl:false,connectionTimeoutMillis:5000,statement_timeout:30000});await c.connect();return c;};
@@ -25,7 +25,9 @@ test('SIS Admin import exact identity, replay, tenant isolation, private stock a
   for(const user of[ids.admin,ids.reader,ids.foreign]){await db.query('insert into auth.users(id,email,raw_app_meta_data,email_confirmed_at) values($1,$2,$3,now())',[user,'synthetic-'+user+'@example.invalid',JSON.stringify({organization_id:user===ids.foreign?ids.otherOrg:ids.org})]);await createEmployeeAuthSession(db,user,sessions);}
   for(const[user,org]of[[ids.admin,ids.org],[ids.foreign,ids.otherOrg]])await db.query('insert into public.user_roles(user_id,role_id) select $1,id from public.roles where organization_id=$2 and is_core_admin',[user,org]);
   await db.query("insert into public.roles(id,organization_id,name) values($1,$2,'SYNTHETIC reader')",[ids.readRole,ids.org]);await db.query('insert into public.user_roles(user_id,role_id) values($1,$2)',[ids.reader,ids.readRole]);await db.query("insert into public.role_permissions(role_id,permission_code) values($1,'products.read')",[ids.readRole]);
-  const migration=await readFile(join(migrations,filename),'utf8'),rollback=await readFile(join(root,'supabase/rollback',filename),'utf8');
+  await db.query("delete from public.role_permissions rp using public.roles r where rp.role_id=r.id and r.is_core_admin and rp.permission_code in('products.create','products.update')");
+  const compatibilitySql=await readFile(join(migrations,compatibility),'utf8'),compatibilityRollback=await readFile(join(root,'supabase/rollback',compatibility),'utf8');
+  const migration=(await readFile(join(migrations,filename),'utf8'))+'\n'+compatibilitySql,rollback=await readFile(join(root,'supabase/rollback',filename),'utf8');
   // The pre-SIS schema is intentional here; the full archive gate covers the real deployed legacy SIS.
   // Synthetic predecessor drift: identically named legacy tables, read ACL and
   // function must survive installation/import/rollback/reapply byte-for-byte.
@@ -66,6 +68,7 @@ test('SIS Admin import exact identity, replay, tenant isolation, private stock a
    const tables=['public.products','momo_sis_catalog_private.catalog','momo_sis_catalog_private.runs','momo_sis_catalog_private.import_rejections',...unaffected],retained=await Promise.all(tables.map(snapshot));await db.query(rollback);await rejects(()=>rpc(ids.admin,'core_sis_import_context'));await rejects(()=>rpc(ids.admin,'core_import_sis_catalog',input));assert.deepEqual(await Promise.all(tables.map(snapshot)),retained);
    await db.query(migration);assert.deepEqual(await Promise.all(tables.map(snapshot)),retained);assert.equal((await rpc(ids.admin,'core_import_sis_catalog',input)).replayed,true);await legacyUnchanged();assert.equal((await as(ids.admin,'select momo_sis_private.legacy_fixture_read() n')).rows[0].n,1);
   });
+  await check('catalog.manage compatibility has a tested predecessor rollback without adding employee grants',async()=>{await db.query(compatibilityRollback);await rejects(()=>rpc(ids.admin,'core_sis_import_context'));await db.query(compatibilitySql);assert.equal((await rpc(ids.admin,'core_sis_import_context')).can_import,true);await legacyUnchanged();});
   proof={status:'PASS',scope:'one isolated synthetic PostgreSQL17 fixture',checkedAtUtc:new Date().toISOString(),checks,migrationSha256:createHash('sha256').update(migration).digest('hex'),rollbackSha256:createHash('sha256').update(rollback).digest('hex'),productionWrites:0,sourceWorkbookLoaded:false,warehouseStockWrites:0,preexistingLegacySisUntouched:true,privateCatalogSchema:'momo_sis_catalog_private'};
  }finally{if(db)await db.end();if(cluster)await cluster.stop();}
  if(proof&&process.env.MOMO_SIS_TEST_ARTIFACTS){await mkdir(process.env.MOMO_SIS_TEST_ARTIFACTS,{recursive:true});await writeFile(join(process.env.MOMO_SIS_TEST_ARTIFACTS,'sis-db-local.json'),JSON.stringify({...proof,ownedFixtureCleaned:true},null,2)+'\n');}
