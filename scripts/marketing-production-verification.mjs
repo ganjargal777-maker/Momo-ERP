@@ -12,7 +12,7 @@ export const readiness=`select jsonb_build_object(
  'checked_at_utc',now() at time zone 'UTC','server_version',current_setting('server_version'),'timezone',current_setting('TimeZone'),
  'marketing_schema_exists',to_regnamespace('momo_marketing_private') is not null,
  'marketing_permission_count',(select count(*) from public.permissions where code in('marketing.read','marketing.manage')),
- 'marketing_migration_applied',exists(select 1 from supabase_migrations.schema_migrations where version='${MIGRATION_VERSION}'),
+ 'marketing_migration_applied',exists(select 1 from supabase_migrations.schema_migrations where name='marketing_content_tracker_scoped'),
  'latest_migrations',(select jsonb_agg(to_jsonb(q) order by version desc) from(select version,name from supabase_migrations.schema_migrations order by version desc limit 5)q)) readiness;`;
 
 export const prerequisites=`with internal as (

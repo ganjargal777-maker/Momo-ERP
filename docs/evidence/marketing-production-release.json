@@ -1,0 +1,441 @@
+{
+  "schemaVersion": 1,
+  "status": "PASS",
+  "date": "2026-12-15",
+  "scope": "MOMO ERP Marketing Content Registry production rollout",
+  "projectRef": "lxjkkqypiwnnrjmnpick",
+  "origin": "https://erp.momoshop.mn/#marketing",
+  "sourceCommit": "7e4eb225302c967cc7e976c47dcb1e3e323f4ad3",
+  "branch": "codex/marketing-content-20261215",
+  "mainPush": "PASS normal push; no force",
+  "productionMigration": {
+    "name": "marketing_content_tracker_scoped",
+    "version": "20261215073934",
+    "sourceFile": "20261215063954_marketing_content_tracker_scoped.sql",
+    "sha256": "33e36774deba9b7c453b9733fefd43eb99e8eebd12e3748b433b7ad996357d4e",
+    "status": "PASS"
+  },
+  "productionDeployment": {
+    "githubDeploymentId": 8560486900,
+    "environment": "Production",
+    "status": "SUCCESS",
+    "immutableUrl": "https://momo-gwf7wh6ov-momoshop1.vercel.app",
+    "deployedAtUtc": "2026-12-15T07:40:26Z"
+  },
+  "retainedTables": [
+    {
+      "table": "momo_employee_private.audit",
+      "status": "PASS"
+    },
+    {
+      "table": "momo_employee_private.delegation_configs",
+      "status": "PASS"
+    },
+    {
+      "table": "public.categories",
+      "status": "PASS"
+    },
+    {
+      "table": "public.finance_entries",
+      "status": "PASS"
+    },
+    {
+      "table": "public.inventory_balances",
+      "status": "PASS"
+    },
+    {
+      "table": "public.inventory_movements",
+      "status": "PASS"
+    },
+    {
+      "table": "public.order_items",
+      "status": "PASS"
+    },
+    {
+      "table": "public.orders",
+      "status": "PASS"
+    },
+    {
+      "table": "public.periodic_reports",
+      "status": "PASS"
+    },
+    {
+      "table": "public.permissions",
+      "status": "PASS"
+    },
+    {
+      "table": "public.products",
+      "status": "PASS"
+    },
+    {
+      "table": "public.profiles",
+      "status": "PASS"
+    },
+    {
+      "table": "public.report_assignments",
+      "status": "PASS"
+    },
+    {
+      "table": "public.report_departments",
+      "status": "PASS"
+    },
+    {
+      "table": "public.role_permission_scopes",
+      "status": "PASS"
+    },
+    {
+      "table": "public.role_permissions",
+      "status": "PASS"
+    },
+    {
+      "table": "public.roles",
+      "status": "PASS"
+    },
+    {
+      "table": "public.user_roles",
+      "status": "PASS"
+    },
+    {
+      "table": "public.warehouses",
+      "status": "PASS"
+    }
+  ],
+  "sourceBefore": {
+    "phase": "preflight",
+    "tables": [
+      {
+        "sha256": "0c508b988f18304af3120c8fb41840d18514d5af1c40aa8a27234bc9baab9fa9",
+        "row_count": 28,
+        "table_name": "momo_employee_private.audit"
+      },
+      {
+        "sha256": "2875cb3271a348eb19071e58cf32e34c381fa7da552a4e68d8b9026352c41bb7",
+        "row_count": 3,
+        "table_name": "momo_employee_private.delegation_configs"
+      },
+      {
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "row_count": 0,
+        "table_name": "public.categories"
+      },
+      {
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "row_count": 0,
+        "table_name": "public.finance_entries"
+      },
+      {
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "row_count": 0,
+        "table_name": "public.inventory_balances"
+      },
+      {
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "row_count": 0,
+        "table_name": "public.inventory_movements"
+      },
+      {
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "row_count": 0,
+        "table_name": "public.order_items"
+      },
+      {
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "row_count": 0,
+        "table_name": "public.orders"
+      },
+      {
+        "sha256": "b0b5d0d51532d25440f8c2a590f8b46cdad61759030bcd5f1d78cc87dee6f0aa",
+        "row_count": 12,
+        "table_name": "public.periodic_reports"
+      },
+      {
+        "sha256": "01b994604dd83081645bfdd098c1e9e107e9be974359da3c239f436b0cae5ea3",
+        "row_count": 83,
+        "table_name": "public.permissions"
+      },
+      {
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "row_count": 0,
+        "table_name": "public.products"
+      },
+      {
+        "sha256": "a20330b6befe36348dd1bcc30b92bc9b2b963dbc2fef61f08aaa6b45d56f6c0a",
+        "row_count": 14,
+        "table_name": "public.profiles"
+      },
+      {
+        "sha256": "83f0da257166a3d0b7b1c763b219e2f9534554bf6eb0ceca57cfb00e7046612a",
+        "row_count": 18,
+        "table_name": "public.report_assignments"
+      },
+      {
+        "sha256": "e7920174afc173a7e8fea20a6551d65f9c49e0d344ddb15154a63fd4dbb32653",
+        "row_count": 6,
+        "table_name": "public.report_departments"
+      },
+      {
+        "sha256": "d714ef227c6df633acbe77f4e46d277ff35d6365df747d66f3dec0786ff0eac2",
+        "row_count": 210,
+        "table_name": "public.role_permission_scopes"
+      },
+      {
+        "sha256": "903e2a02ac2a8e6d9833fcf93fd2eb9d86e73344d45e9b171e5f9505535ebb6e",
+        "row_count": 243,
+        "table_name": "public.role_permissions"
+      },
+      {
+        "sha256": "bc7901141d7d8d63d4b4bf3638b26be2594bb1c0c674ff9681862ce324e2b511",
+        "row_count": 8,
+        "table_name": "public.roles"
+      },
+      {
+        "sha256": "c25f2ce5a9830e1511a475c124ad52b0b0943e9dde1cf85de7fc0d26835b1682",
+        "row_count": 14,
+        "table_name": "public.user_roles"
+      },
+      {
+        "sha256": "d7f80c62404f616aba1dbd2db3838efa1f9ed01b8cf728819af2f007470f376e",
+        "row_count": 1,
+        "table_name": "public.warehouses"
+      }
+    ],
+    "timezone": "UTC",
+    "hash_algorithm": "sha256(sorted sha256(canonical server jsonb rows))",
+    "captured_at_utc": "2026-12-15T07:39:19.250425"
+  },
+  "sourceAfter": {
+    "phase": "postflight",
+    "tables": [
+      {
+        "sha256": "0c508b988f18304af3120c8fb41840d18514d5af1c40aa8a27234bc9baab9fa9",
+        "row_count": 28,
+        "table_name": "momo_employee_private.audit"
+      },
+      {
+        "sha256": "2875cb3271a348eb19071e58cf32e34c381fa7da552a4e68d8b9026352c41bb7",
+        "row_count": 3,
+        "table_name": "momo_employee_private.delegation_configs"
+      },
+      {
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "row_count": 0,
+        "table_name": "public.categories"
+      },
+      {
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "row_count": 0,
+        "table_name": "public.finance_entries"
+      },
+      {
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "row_count": 0,
+        "table_name": "public.inventory_balances"
+      },
+      {
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "row_count": 0,
+        "table_name": "public.inventory_movements"
+      },
+      {
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "row_count": 0,
+        "table_name": "public.order_items"
+      },
+      {
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "row_count": 0,
+        "table_name": "public.orders"
+      },
+      {
+        "sha256": "b0b5d0d51532d25440f8c2a590f8b46cdad61759030bcd5f1d78cc87dee6f0aa",
+        "row_count": 12,
+        "table_name": "public.periodic_reports"
+      },
+      {
+        "sha256": "01b994604dd83081645bfdd098c1e9e107e9be974359da3c239f436b0cae5ea3",
+        "row_count": 83,
+        "table_name": "public.permissions"
+      },
+      {
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "row_count": 0,
+        "table_name": "public.products"
+      },
+      {
+        "sha256": "a20330b6befe36348dd1bcc30b92bc9b2b963dbc2fef61f08aaa6b45d56f6c0a",
+        "row_count": 14,
+        "table_name": "public.profiles"
+      },
+      {
+        "sha256": "83f0da257166a3d0b7b1c763b219e2f9534554bf6eb0ceca57cfb00e7046612a",
+        "row_count": 18,
+        "table_name": "public.report_assignments"
+      },
+      {
+        "sha256": "e7920174afc173a7e8fea20a6551d65f9c49e0d344ddb15154a63fd4dbb32653",
+        "row_count": 6,
+        "table_name": "public.report_departments"
+      },
+      {
+        "sha256": "d714ef227c6df633acbe77f4e46d277ff35d6365df747d66f3dec0786ff0eac2",
+        "row_count": 210,
+        "table_name": "public.role_permission_scopes"
+      },
+      {
+        "sha256": "903e2a02ac2a8e6d9833fcf93fd2eb9d86e73344d45e9b171e5f9505535ebb6e",
+        "row_count": 243,
+        "table_name": "public.role_permissions"
+      },
+      {
+        "sha256": "bc7901141d7d8d63d4b4bf3638b26be2594bb1c0c674ff9681862ce324e2b511",
+        "row_count": 8,
+        "table_name": "public.roles"
+      },
+      {
+        "sha256": "c25f2ce5a9830e1511a475c124ad52b0b0943e9dde1cf85de7fc0d26835b1682",
+        "row_count": 14,
+        "table_name": "public.user_roles"
+      },
+      {
+        "sha256": "d7f80c62404f616aba1dbd2db3838efa1f9ed01b8cf728819af2f007470f376e",
+        "row_count": 1,
+        "table_name": "public.warehouses"
+      }
+    ],
+    "timezone": "UTC",
+    "hash_algorithm": "sha256(sorted sha256(canonical server jsonb rows))",
+    "captured_at_utc": "2026-12-15T07:39:57.409214"
+  },
+  "featureAuthorization": {
+    "wrappers": [
+      {
+        "anon": false,
+        "proconfig": [
+          "search_path=\"\""
+        ],
+        "prosecdef": false,
+        "signature": "marketing_content_context()",
+        "service_role": false,
+        "authenticated": true
+      },
+      {
+        "anon": false,
+        "proconfig": [
+          "search_path=\"\""
+        ],
+        "prosecdef": false,
+        "signature": "marketing_content_create(jsonb)",
+        "service_role": false,
+        "authenticated": true
+      },
+      {
+        "anon": false,
+        "proconfig": [
+          "search_path=\"\""
+        ],
+        "prosecdef": false,
+        "signature": "marketing_content_list(uuid,integer,uuid)",
+        "service_role": false,
+        "authenticated": true
+      },
+      {
+        "anon": false,
+        "proconfig": [
+          "search_path=\"\""
+        ],
+        "prosecdef": false,
+        "signature": "marketing_content_save(jsonb)",
+        "service_role": false,
+        "authenticated": true
+      },
+      {
+        "anon": false,
+        "proconfig": [
+          "search_path=\"\""
+        ],
+        "prosecdef": false,
+        "signature": "marketing_content_summary(date,date,uuid)",
+        "service_role": false,
+        "authenticated": true
+      }
+    ],
+    "audit_rows": 0,
+    "content_rows": 0,
+    "private_tables": [
+      {
+        "rls": true,
+        "anon": false,
+        "name": "audit",
+        "service_role": false,
+        "authenticated": false
+      },
+      {
+        "rls": true,
+        "anon": false,
+        "name": "content",
+        "service_role": false,
+        "authenticated": false
+      },
+      {
+        "rls": true,
+        "anon": false,
+        "name": "installed_assignments",
+        "service_role": false,
+        "authenticated": false
+      },
+      {
+        "rls": true,
+        "anon": false,
+        "name": "installed_grants",
+        "service_role": false,
+        "authenticated": false
+      },
+      {
+        "rls": true,
+        "anon": false,
+        "name": "installed_roles",
+        "service_role": false,
+        "authenticated": false
+      }
+    ],
+    "installed_roles": 1,
+    "installed_grants": 7,
+    "eligible_can_read": 5,
+    "eligible_can_manage": 5,
+    "installed_assignments": 5,
+    "eligible_marketing_count": 5,
+    "ordinary_sales_can_manage": 0,
+    "external_reviewer_marketing_grants": 0
+  },
+  "anonymousReadRpcDenial": {
+    "status": "PASS",
+    "requests": 2,
+    "httpStatus": 401,
+    "sqlstate": "42501",
+    "realEmployeeImpersonation": false,
+    "productionWrites": 0
+  },
+  "backupEvidence": "marketing-release-backup.json",
+  "restoreEvidence": "marketing-release-restore.json",
+  "staticProductionEvidence": "marketing-production-ui.json",
+  "frontendBackupEvidence": "marketing-production-ui-backup.json",
+  "securityCriticalIssues": 0,
+  "productionTestContentWrites": 0,
+  "authRowsExported": 0,
+  "passwordHashesOrTokensExported": 0,
+  "plaintextBackupFilesPersisted": 0,
+  "previousBroadChecksRepeated": false,
+  "limitations": [
+    "Provider backup was verified by recovery metadata; no production/provider restore or full provider backup download was performed.",
+    "Local restore used fresh app schema and minimum RBAC projections with synthetic Auth stubs; no real Auth or business rows were restored.",
+    "Real employee login/save acceptance was not impersonated or executed; real persistence/status was verified in isolated PostgreSQL and synthetic local browser, while deployed SQL/ACL/effective grants and static assets were verified on production.",
+    "Content date metrics record latest entered dates; completion/update activity uses server audit. Branch/team content attribution remains unavailable and is omitted with a warning."
+  ],
+  "untouchedSystems": [
+    "Messenger Bot service/Meta configuration",
+    "AutoBoost",
+    "SAGE",
+    "Unrelated ERP business data and existing role assignments"
+  ],
+  "nextStep": "Reload ERP, open Marketing -> Content Registry -> Create content. Five existing Marketing staff have own read/manage rights; supervisors retain canonical scope."
+}

@@ -45,3 +45,15 @@ Messenger Bot, AutoBoost, SAGE, Meta тохиргоо, бусад тусдаа �
 Production ERP каталог хоосон байсан тул Контент бүртгэх товчоор ажилтан гарчиг/тэмдэглэгээтэй өөрийн контентын ажил үүсгэнэ. Энэ нь хувийн маркетингийн бүртгэл; public.products, үнэ, нөөц үүсгэхгүй. Нэг request_id-тай давтан/зэрэг хүсэлт нэг бүртгэлд буцна. Өөрийн текст, огноо, төлөвөө засна; удирдлагын хяналт, тайланд мөн тоологдоно.
 
 Нэмэлт зорилтот баталгаажуулалт: standalone create/service 1 PASS, хоосон каталогоос create/edit/status browser 1 PASS (өмнөх 6 browser шалгалтыг давтаагүй), шинэ SQL PG17 gate 11 PASS. Public frontend backup 51 файл яг одоогийн production Git blob/runtime-тай таарч, DPAPI шифрлэсэн нөөцөөс loopback restore PASS; plaintext backup файл 0.
+
+## Production нэвтрүүлэлт · PASS
+
+2026-12-15T07:39:34Z-д marketing_content_tracker_scoped migration production-д хэрэглэгдсэн (remote version20261215073934; reviewed source063954, SHA33e36774deba9b7c453b9733fefd43eb99e8eebd12e3748b433b7ad996357d4e). Код commit7e4eb225302c967cc7e976c47dcb1e3e323f4ad3 branch/main-д normal push хийгдсэн. GitHub Production deployment8560486900 SUCCESS; online https://erp.momoshop.mn/#marketing.
+
+Production: marketing5 ажилтан read/manage, шинэrole1, grants7, assignments5; externalreviewer болон ordinarysales нэмэлтmanage0.5 public RPC нь authenticated-only,5private table RLS/API direct accessгүй. Өмнөх19хүснэгтийн мөр/count/SHA256 fingerprint PASS. Critical security issues0.
+
+Онлайн56 public asset/logo нь reviewed codecommit-той ягтаарсан; runtime Momo ERP-тэй зөвхолбогдсон, productsexport404. Anonymous context/list RPC401/42501 PASS. Production provider restore хийгээгүй; local restore нь minimal7RBACprojection + app schema + syntheticAuthstubs ашигласан. Нэвтэрсэн бодит ажилтны өмнөөс үйлдвэрлэлийн контент үүсгэж/засаж туршаагүй; үүсгэх/хадгалах/төлөв солих урсгал localPG17/browser дээр PASS, deployedSQL/эрх/staticcode productionд баталгаажсан.
+
+Ашиглах: ERP хуудсаа шинэчлээд Маркетинг → Контентын бүртгэл → Контент бүртгэх. Таван одоогийн маркетингийн ажилтанд өөрийн бүртгэл засах эрх идэвхтэй. Менежер/ахлахын харьяаллын хязгаар хадгалагдсан; захирлын байгууллагын дүнгийн боломж нэвтэрсэн (одоогоор director дүртэй идэвхтэй ажилтан0). Messenger Bot, AutoBoost, SAGE болон бусад модуль/бизнесийн өгөгдөлд өөрчлөлт хийгээгүй.
+
+Нотолгоо: docs/evidence/marketing-production-release.json, marketing-production-ui.json, marketing-release-backup.json, marketing-release-restore.json, marketing-production-ui-backup.json.
