@@ -20,12 +20,17 @@ test('Manager and Head invitation uses real local Auth mail password setup and s
   db=new pg.Client({connectionString:stack.dbUrl});await db.connect();admin=createClient(stack.apiUrl,stack.serviceKey,{auth:{persistSession:false,autoRefreshToken:false}});
   stage='local migrations';
   const skip=new Set(['202609170003_bootstrap_momo_erp.sql','202609180001_verify_admin_auth_rls.sql','202609180002_set_admin_first_name.sql','202612010002_bootstrap_khoroolol_social.sql']),dir=join(root,'supabase/migrations');
-  for(const f of(await readdir(dir)).filter(f=>f.endsWith('.sql')&&!skip.has(f)).sort()){await db.query('begin');try{await db.query((await readFile(join(dir,f),'utf8')).replace(/\r\n/gu,'\n'));await db.query('commit');}catch(e){await db.query('rollback');throw e;}}
+  for(const f of(await readdir(dir)).filter(f=>f.endsWith('.sql')&&!skip.has(f)).sort()){await db.query('begin');try{await db.query((await readFile(join(dir,f),'utf8')).replace(/\r\n/gu,'\n'));await db.query('commit');}catch(e){await db.query('rollback');stage='migration '+f;throw e;}}
+  stage='synthetic organization and presets';
   org=randomUUID();await db.query('insert into public.organizations(id,name,slug) values($1,$2,$3)',[org,'SYNTHETIC invitation org','synthetic-'+tag]);await db.query('select public.provision_default_roles($1)',[org]);await db.query('select momo_employee_private.seed_presets($1)',[org]);
   const rs=(await db.query('select id,name,preset_key from public.roles where organization_id=$1',[org])).rows,coreAdmin=rs.find(r=>r.name==='Admin').id;managerRole=rs.find(r=>r.preset_key==='manager').id;headRole=rs.find(r=>r.preset_key==='department_head').id;canonicalEmployee=rs.find(r=>r.preset_key==='employee').id;
   // Explicit isolated trust fixture. Never upgrades existing/hosted employees.
+  stage='synthetic actual role grants';
   await db.query('update public.roles set hierarchy_level=2 where id=$1',[managerRole]);await db.query('update public.roles set hierarchy_level=1 where id=$1',[headRole]);
   for(const role of[managerRole,headRole])for(const code of['settings.read','users.read','users.invite','users.assign_role','roles.create','roles.update','roles.delete','leads.read','leads.create','social.tasks.read'])await db.query('insert into public.role_permissions(role_id,permission_code) values($1,$2) on conflict do nothing',[role,code]);
+  stage='synthetic supervisor social scopes';
+  await db.query("insert into public.role_permission_scopes(role_id,permission_code,scope) select $1,permission_code,case when permission_code='social.attendance.clock' then 'own' else 'organization' end from public.role_permissions where role_id=$1 and left(permission_code,7)='social.' on conflict(role_id,permission_code) do update set scope=excluded.scope",[coreAdmin]);
+  stage='synthetic Auth users and explicit delegation';
   const owner=await createActor('owner',coreAdmin);await db.query('insert into momo_reports_private.settings_owners(organization_id,user_id) values($1,$2)',[org,owner]);manager=await createActor('manager',managerRole);head=await createActor('head',headRole);
   await call(actors.owner.sdk,'settings_save_delegation',{payload:{principal_id:manager,allowed_codes:['leads.read','leads.create','social.tasks.read'],departments:['Sales'],employee_ids:[]}});
   await call(actors.manager.sdk,'settings_save_delegation',{payload:{principal_id:head,allowed_codes:['leads.read','leads.create','social.tasks.read'],departments:['Sales'],employee_ids:[]}});
@@ -63,6 +68,37 @@ test('Manager and Head invitation uses real local Auth mail password setup and s
    const before=(await db.query('select permission_code from public.role_permissions where role_id=$1 order by permission_code',[canonicalEmployee])).rows;
    for(const who of['manager','head']){const context=await call(actors[who].sdk,'settings_role_context');check(context.invitation_role_ids.includes(canonicalEmployee),'Canonical Employee not available for scoped invitation');check(!context.allowed_role_ids.includes(canonicalEmployee),'Whole Employee role unexpectedly assignable');const result=await send(who,body('bounded.'+who+'.'+tag+'@example.invalid',canonicalEmployee));check(result.status===200,'Bounded canonical Employee invitation rejected');const id=result.body.userId,effective=(await db.query('select r.id,r.hierarchy_level,r.scope_department from public.user_roles ur join public.roles r on r.id=ur.role_id where ur.user_id=$1',[id])).rows;check(effective.length===1&&effective[0].id!==canonicalEmployee&&effective[0].hierarchy_level===0&&effective[0].scope_department==='Sales','Unexpected derived employee role');const codes=(await db.query('select permission_code from public.role_permissions where role_id=$1 order by permission_code',[effective[0].id])).rows.map(r=>r.permission_code);assert.deepEqual(codes,['social.tasks.read']);const scopes=(await db.query('select scope from public.role_permission_scopes where role_id=$1',[effective[0].id])).rows;assert.deepEqual(scopes,[{scope:'own'}]);if(who==='head'){const team=(await db.query('select employee_ids from momo_employee_private.delegation_configs where principal_id=$1',[head])).rows[0].employee_ids;check(team.includes(id)&&team.includes(invitedHead)&&!team.includes(invitedManager),'Head bounded employee team linking mismatch');}}
    assert.deepEqual((await db.query('select permission_code from public.role_permissions where role_id=$1 order by permission_code',[canonicalEmployee])).rows,before);
+  });
+  stage='future Manager Head appointment defaults';
+  await t.test('Future Manager-to-Head appointment enables bounded invites and explicit or upstream revocation survives reappointment',async()=>{
+   const appointed=[];
+   for(const[who,role,supervisor]of[['futuremanager',managerRole,'owner'],['futurehead',headRole,'futuremanager']]){
+    const id=await createActor(who,canonicalEmployee);
+    await call(actors[supervisor].sdk,'assign_user_role',{target_user_id:id,target_role_id:role});
+    const config=(await db.query('select configured_by,allowed_codes,departments,employee_ids from momo_employee_private.delegation_configs where principal_id=$1',[id])).rows[0];
+    check(Boolean(config),'Appointment did not initialize bounded invitation default');check(config.configured_by===actors[supervisor].id,'Appointment default supervisor mismatch');assert.deepEqual(config.departments,['Sales']);assert.deepEqual(config.employee_ids,[]);
+    const held=(await db.query('select distinct rp.permission_code code from public.user_roles ur join public.roles r on r.id=ur.role_id and r.is_active join public.role_permissions rp on rp.role_id=r.id where ur.user_id=$1',[id])).rows.map(r=>r.code);
+    const upstream=(await db.query('select unnest(momo_employee_private.grantable_codes($1)) code',[actors[supervisor].id])).rows.map(r=>r.code);
+    check(config.allowed_codes.length>0&&config.allowed_codes.every(c=>held.includes(c)&&upstream.includes(c)),'Default exceeds held or supervisor-authorized grants');check(!config.allowed_codes.some(c=>['settings.system_manage','settings.manage','users.manage','reports.manage','social.technical.manage'].includes(c)),'Protected system grant entered appointment default');
+    const context=await call(actors[who].sdk,'settings_role_context');check(context.invitation_role_ids.includes(canonicalEmployee),'New Manager/Head cannot invite bounded Employee');
+    const result=await send(who,body('future.invited.'+who+'.'+tag+'@example.invalid',canonicalEmployee));check(result.status===200&&result.body.ok===true,'Future appointment Employee invite failed');
+    const target=result.body.userId,profile=(await db.query('select department,organization_id from public.profiles where id=$1',[target])).rows[0];assert.deepEqual(profile,{department:'Sales',organization_id:org});
+    const after=(await db.query('select employee_ids from momo_employee_private.delegation_configs where principal_id=$1',[id])).rows[0].employee_ids;if(who==='futurehead')assert.deepEqual(after,[target]);else assert.deepEqual(after,[]);
+    const employee=(await db.query('select hierarchy_level from public.roles r join public.user_roles ur on ur.role_id=r.id where ur.user_id=$1',[target])).rows[0];assert.equal(employee.hierarchy_level,0);assert.equal((await db.query('select count(*)::int n from momo_employee_private.delegation_configs where principal_id=$1',[target])).rows[0].n,0);
+    appointed.push({who,id,role,after});
+   }
+   // The service-only Head provisioner is a separate appointment entry point.
+   const headEmail='future.invited.head.'+tag+'@example.invalid',headInvite=await send('futuremanager',body(headEmail,headRole));check(headInvite.status===200,'Future Manager could not invite Head through service path');
+   const hId=headInvite.body.userId,hConfig=(await db.query('select configured_by,departments,employee_ids from momo_employee_private.delegation_configs where principal_id=$1',[hId])).rows[0];assert.deepEqual(hConfig,{configured_by:actors.futuremanager.id,departments:['Sales'],employee_ids:[]});
+   const headSdk=client(),headToken=await readInviteToken(headEmail),verified=await headSdk.auth.verifyOtp({token_hash:headToken,type:'invite'});check(!verified.error&&verified.data?.session?.user?.id===hId,'New Head local Auth acceptance failed');const token=verified.data.session.access_token;credentials.push(token);actors.invitedfuturehead={id:hId,email:headEmail,sdk:headSdk,token,sessionId:JSON.parse(Buffer.from(token.split('.')[1],'base64url').toString()).session_id};
+   const hEmployee=await send('invitedfuturehead',body('future.head.employee.'+tag+'@example.invalid',canonicalEmployee));check(hEmployee.status===200,'Newly invited Head could not invite bounded Employee');assert.deepEqual((await db.query('select employee_ids from momo_employee_private.delegation_configs where principal_id=$1',[hId])).rows[0].employee_ids,[hEmployee.body.userId]);
+   for(const{who,id,role,after}of appointed){
+    await call(actors.owner.sdk,'settings_save_delegation',{payload:{principal_id:id,allowed_codes:[],departments:['Sales'],employee_ids:after}});
+    await call(actors.owner.sdk,'assign_user_role',{target_user_id:id,target_role_id:role});
+    const retained=(await db.query('select allowed_codes,departments,employee_ids from momo_employee_private.delegation_configs where principal_id=$1',[id])).rows[0];assert.deepEqual(retained,{allowed_codes:[],departments:['Sales'],employee_ids:after});
+    const count=await emailCount(),rejected=await send(who,body('future.revoked.'+who+'.'+tag+'@example.invalid',canonicalEmployee));check(rejected.status===403,'Reappointment resurrected revoked invitation rights');assert.equal(await emailCount(),count);
+    if(who==='futuremanager'){const before=await emailCount(),upstream=await send('futurehead',body('future.upstream.revoked.'+tag+'@example.invalid',canonicalEmployee));check(upstream.status===403,'Upstream revoked Manager still authorizes Head invitation');assert.equal(await emailCount(),before);}
+   }
   });
   stage='service postcheck revoked invitation authority';
   await t.test('Revocation after Auth email preserves pending identity without role and requests reconciliation',async()=>{
