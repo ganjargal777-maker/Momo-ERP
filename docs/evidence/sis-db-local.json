@@ -1,0 +1,53 @@
+{
+  "status": "PASS",
+  "scope": "isolated synthetic PostgreSQL17 only",
+  "checked_at": "2026-12-15T05:51:13.083Z",
+  "migration_sha256": "e4b7a652f7328a19afb2faac78c9aaaeedc4328f3035e1ebe1133d71447c259f",
+  "checks": [
+    {
+      "name": "transaction rollback installs no objects and additive install preserves original core data",
+      "status": "PASS"
+    },
+    {
+      "name": "private RLS/ACL and public invoker RPCs deny anon service and nonadmin staff",
+      "status": "PASS"
+    },
+    {
+      "name": "manual catalog import is durable, exactly matches SKU and never updates core price or stock",
+      "status": "PASS"
+    },
+    {
+      "name": "file replay is stable and changed body duplicate codes malformed totals and old snapshots reject atomically",
+      "status": "PASS"
+    },
+    {
+      "name": "read requests and scheduling controls expose blockers and cannot enable automatic writes",
+      "status": "PASS"
+    },
+    {
+      "name": "quarantined source rows persist sanitized receipts and participate in immutable file replay",
+      "status": "PASS"
+    },
+    {
+      "name": "stored session revocation immediately denies SIS even with retained claims",
+      "status": "PASS"
+    },
+    {
+      "name": "optional core barcodes cannot override contradictory product codes or create double links",
+      "status": "PASS"
+    },
+    {
+      "name": "durable unknown outbound rows cannot blindly retry change payload or duplicate ERP identity",
+      "status": "PASS"
+    },
+    {
+      "name": "feature rollback revokes APIs while retaining every imported snapshot and request",
+      "status": "PASS"
+    }
+  ],
+  "production_writes": 0,
+  "provider_requests": 0,
+  "core_product_mutations": 0,
+  "core_stock_mutations": 0,
+  "owned_fixture_cleaned": true
+}
