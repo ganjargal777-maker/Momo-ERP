@@ -6,6 +6,12 @@ Draft PR #5 is untouched. This document does not authorize bypassing the current
 archive restore gate. Exact reviewed source/rollback hashes and read-only metadata
 are in [the migration manifest](evidence/sales-release-migration-plan.json).
 
+The post-Marketing restore gate is now GREEN: all 1,266 original rows in 133 tables
+and 11 schemas survived forward application and preserving reverse rollback. The
+root must still compare production head `20261215073934` and absence of all eleven
+new names immediately before applying the reviewed SQL. No second production
+writer is authorized by this preparation.
+
 The fresh complete backup receipt is
 [sales-production-backup-20261215-postmarketing.json](evidence/sales-production-backup-20261215-postmarketing.json):
 133 tables, 11 schemas, captured 2026-12-15 07:48:05 UTC. It includes the concurrent

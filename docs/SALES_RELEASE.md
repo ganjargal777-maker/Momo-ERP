@@ -1,9 +1,12 @@
 # MOMO ERP sales release — 2026-12-15
 
-Implemented in the isolated release branch; production activation awaits the
-current complete archive restore/rollback gate. Draft PR #5 and its branch are preserved.
+Implemented in the isolated release branch; the current complete archive
+restore/rollback gate is GREEN. Production activation still requires the root's
+strict predecessor check and deployment verification. Draft PR #5 is preserved.
 Current main `bc1b82b` is reconciled, preserving its existing Marketing content
 tracker. The fresh post-Marketing backup succeeded at 07:48:05 UTC;
+all 1,266 original rows across 133 tables/11 schemas survived the exact eleven-file
+apply and preserving rollback rehearsal, including the existing Marketing tracker.
 the earlier `28P01` failures below are historical evidence. Exact new SQL, installed
 dependency mappings and rollback order: [SALES_DEPLOYMENT_ORDER.md](SALES_DEPLOYMENT_ORDER.md).
 The user-requested Marketing hub adds server-verified department visibility and
