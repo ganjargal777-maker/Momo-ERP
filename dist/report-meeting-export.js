@@ -12,13 +12,13 @@
   const chunks=(rows,size)=>Array.from({length:Math.ceil(rows.length/size)},(_,i)=>rows.slice(i*size,(i+1)*size));
   const key=m=>JSON.stringify([text(m?.key),text(m?.unit)]);
   function metric(raw){
-    const actual=raw?.available===false?null:number(raw?.actual),previous=number(raw?.previous),target=number(raw?.target),unit=text(raw?.unit);
+    const actual=raw?.available===false?null:number(raw?.actual),previous=number(raw?.previous),unit=text(raw?.unit);
     const change=actual===null||previous===null?null:unit==='%'?{value:actual-previous,unit:'пункт'}:previous===0?null:{value:(actual-previous)/Math.abs(previous)*100,unit:'%'};
-    return {label:text(raw?.label||raw?.key)||'Үзүүлэлт',scope:text(raw?.scope),unit,actual,previous,target,change,achievement:actual!==null&&target!==null&&target>0?actual/target*100:null,reason:text(raw?.reason||raw?.source),partial:raw?.partial===true||raw?.available===false};
+    return {label:text(raw?.label||raw?.key)||'Үзүүлэлт',scope:text(raw?.scope),unit,actual,previous,change,reason:text(raw?.reason||raw?.source),partial:raw?.partial===true||raw?.available===false};
   }
   function erpMetrics(automatic){
     const prior=new Map(array(automatic?.previous?.metrics).map(row=>[key(row),row]));
-    return array(automatic?.current?.metrics).map(row=>metric({...row,previous:prior.get(key(row))?.available===false?null:prior.get(key(row))?.actual}));
+    return array(automatic?.current?.metrics).filter(row=>!['target_progress','target_achievement','achievement'].includes(row?.key)).map(row=>metric({...row,previous:prior.get(key(row))?.available===false?null:prior.get(key(row))?.actual}));
   }
   function textPages(value,width=80,maxLines=10){
     const lines=[];
@@ -59,6 +59,12 @@
     }
     return result;
   }
+  function comparisonLabels(input,from,to){
+    const c=input?.comparison;if(!c)return{current:'Одоогийн үе',previous:'Өмнөх үе',description:from+' — '+to};
+    for(const range of [c.current,c.previous]){if(!range||!/^\d{4}-\d{2}-\d{2}$/u.test(text(range.from))||!/^\d{4}-\d{2}-\d{2}$/u.test(text(range.to))||range.from>range.to)throw Error('Харьцуулах хоёр хугацаа буруу байна.');global.MomoReportModel?.date(range.from);global.MomoReportModel?.date(range.to);}
+    if(c.current.from!==from||c.current.to!==to)throw Error('Харьцуулалтын одоогийн хугацаа эх тайлантай тохирохгүй байна.');
+    const range=v=>v.from+' — '+v.to;return{current:range(c.current),previous:range(c.previous),description:'1-р үе: '+range(c.previous)+' / 2-р үе: '+range(c.current)};
+  }
   function normalize(input,state){
     const M=global.MomoReportModel;
     if(!M||typeof input!=='object'||input===null)throw Error('Хурлын тайлангийн мэдээлэл буруу байна.');
@@ -75,7 +81,7 @@
     }
     const allRows=[...management.manual.rows,...management.components.flatMap(c=>array(c?.rows)),...input.departments.flatMap(d=>[...d.rows,...array(d.automatic?.manual?.rows),...array(d.automatic?.components).flatMap(c=>array(c?.rows))])];
     for(const row of allRows)if(row?.organization_id&&row.organization_id!==state.organization)throw Error('Өөр байгууллагын тайланг экспортлохгүй.');
-    return {from:input.from,to:input.to,kind:input.kind,management,workPlan:normalizeWorkPlan(input.workPlan,input,state),workPlanStatus:['unavailable','range_unsupported','not_authorized'].includes(input.workPlanStatus)?input.workPlanStatus:'',departments:[...Object.entries(TYPES)].map(([type,title])=>({...departments.get(type),type,title,rows:array(departments.get(type)?.rows)}))};
+    return {periods:comparisonLabels(input,input.from,input.to),from:input.from,to:input.to,kind:input.kind,management,workPlan:normalizeWorkPlan(input.workPlan,input,state),workPlanStatus:['unavailable','range_unsupported','not_authorized'].includes(input.workPlanStatus)?input.workPlanStatus:'',departments:[...Object.entries(TYPES)].map(([type,title])=>({...departments.get(type),type,title,rows:array(departments.get(type)?.rows)}))};
   }
   function loadedLogo(){
     const image=global.document?.querySelector?.('.brand-mark img');
@@ -116,13 +122,13 @@
       }
     }
     function metricSlides(title,values,subtitle){
-      table(title,['Үзүүлэлт','Нэгж','Гүйцэтгэл','Өмнөх үе','Төлөвлөгөө','Өөрчлөлт','Биелэлт'],values.map(m=>[m.label+(m.scope?'\n'+m.scope:''),m.unit,m.actual,m.previous,m.target,m.change?fmt(m.change.value)+' '+m.change.unit:null,m.achievement===null?null:fmt(m.achievement)+' %']),subtitle,[2.5,.55,1.15,1.15,1.15,1.3,1.3]);
+      table(title,['Үзүүлэлт','Нэгж','Өмнөх үе','Одоогийн үе','Өөрчлөлт'],values.map(m=>[m.label+(m.scope?'\n'+m.scope:''),m.unit,m.previous,m.actual,m.change?fmt(m.change.value)+' '+m.change.unit:null]),subtitle+' / '+report.periods.description,[3.1,.6,1.8,1.8,1.8]);
       const reasons=values.filter(m=>m.partial||m.reason&&m.reason!=='erp').map(m=>m.label+': '+(m.reason||(m.partial?'Мэдээлэл дутуу':'')));
       if(reasons.length)paragraphs(title+' / Хамрах хүрээ',reasons.join('\n\n'),subtitle);
       const byUnit=new Map();for(const m of values)if(m.actual!==null&&m.previous!==null){if(!byUnit.has(m.unit))byUnit.set(m.unit,[]);byUnit.get(m.unit).push(m);}
       for(const [unit,rows]of byUnit)for(const group of chunks(rows,6)){
         const {s,box}=base({title:title+' / Харьцуулалт',subtitle:subtitle+' / '+(unit||'Нэгж оруулаагүй')});
-        s.addChart(deck.ChartType.bar,[{name:'Өмнөх үе',labels:group.map(m=>m.label+(m.scope?' · '+m.scope:'')),values:group.map(m=>m.previous)},{name:'Гүйцэтгэл',labels:group.map(m=>m.label+(m.scope?' · '+m.scope:'')),values:group.map(m=>m.actual)}],{x:.55,y:1.5,w:8.9,h:3.25,barDir:'col',catName:'',grouping:'clustered',showLegend:true,legendPos:'b',legendFontFace:STYLE.bodyFont,legendFontSize:9,showTitle:false,showValue:true,showBorder:false,chartColors:[STYLE.blue,STYLE.yellow],catAxisLabelFontFace:STYLE.bodyFont,catAxisLabelFontSize:9,valAxisLabelFontFace:STYLE.bodyFont,valAxisLabelFontSize:9,dataLabelFormatCode:'#,##0.##',dataLabelPosition:'outEnd',showMarker:false,showCatName:false});
+        s.addChart(deck.ChartType.bar,[{name:report.periods.previous,labels:group.map(m=>m.label+(m.scope?' · '+m.scope:'')),values:group.map(m=>m.previous)},{name:report.periods.current,labels:group.map(m=>m.label+(m.scope?' · '+m.scope:'')),values:group.map(m=>m.actual)}],{x:.55,y:1.5,w:8.9,h:3.25,barDir:'col',catName:'',grouping:'clustered',showLegend:true,legendPos:'b',legendFontFace:STYLE.bodyFont,legendFontSize:9,showTitle:false,showValue:true,showBorder:false,chartColors:[STYLE.blue,STYLE.yellow],catAxisLabelFontFace:STYLE.bodyFont,catAxisLabelFontSize:9,valAxisLabelFontFace:STYLE.bodyFont,valAxisLabelFontSize:9,dataLabelFormatCode:'#,##0.##',dataLabelPosition:'outEnd',showMarker:false,showCatName:false});
         box('Өмнөх болон одоогийн утга хоёул бүртгэлтэй үзүүлэлтийг харуулав.',{x:.5,y:4.91,w:9,h:.15,fontSize:7.5,color:STYLE.muted});
       }
     }
@@ -149,7 +155,7 @@
         table(title,['Ажил','Хариуцагч / алба','Дуусах хугацаа','Одоогийн төлөв','Гүйцэтгэл','Дууссан огноо'],rows.map(row=>[row.title,row.assignee_label+(row.department?' / '+row.department:''),row.due_date,STATUS[row.status]||row.status,row.progress_percent===null?null:fmt(row.progress_percent)+' %',date(row.completed_at)]),scope,[2.8,1.5,1.15,1.25,.95,1.45]);
       }
     }
-    const cover=base({cover:true});cover.box('Удирдлагын\nбагийн хурал',{x:1.15,y:.64,w:7.7,h:3.15,fontFace:STYLE.coverFont,fontSize:64,align:'center',valign:'bottom',bold:false});cover.box(period,{x:1.9,y:3.96,w:6.2,h:.5,fontSize:17,align:'center'});cover.s.addShape(deck.ShapeType.line,{x:0,y:4.853,w:10,h:0,line:{color:STYLE.ink,width:1}});
+    const cover=base({cover:true});cover.box('Удирдлагын\nбагийн хурал',{x:1.15,y:.64,w:7.7,h:3.15,fontFace:STYLE.coverFont,fontSize:64,align:'center',valign:'bottom',bold:false});cover.box(report.periods.description.replace(' / ','\n'),{x:1.9,y:3.96,w:6.2,h:.7,fontSize:13,align:'center'});cover.s.addShape(deck.ShapeType.line,{x:0,y:4.853,w:10,h:0,line:{color:STYLE.ink,width:1}});
     cover.box('MOMO ERP',{x:.45,y:5.12,w:3,h:.2,fontFace:STYLE.coverFont,fontSize:13});if(logo)cover.s.addImage({data:logo.data,x:8.9,y:5.01,w:.4*logo.ratio,h:.4});
     const agenda=base({title:'Хурлын дараалал',subtitle:period});
     const agendaRows=[['Өмнөх хугацааны гүйцэтгэл','Удирдлагын нэгдсэн үзүүлэлт'],...report.departments.map((d,i)=>[String(i+1).padStart(2,'0'),d.title])];
@@ -161,13 +167,13 @@
       divider.box(String(index+1).padStart(2,'0'),{x:4.2,y:1.52,w:1.6,h:1.12,fontFace:STYLE.dividerFont,fontSize:64,align:'center'});
       const dividerTitle=department.type==='purchasing'?'Бүтээгдэхүүн болон\nзахиалга':department.title.replace(' алба','\nалба');divider.box(dividerTitle,{x:.06,y:2.68,w:9.88,h:1.9,fontFace:STYLE.dividerFont,fontSize:48,align:'center',bold:false});
       const subtitle=department.title+' / '+period,rows=department.rows,summary=department.summary??(rows.length&&global.MomoReportStatisticsModel?.summarize?global.MomoReportStatisticsModel.summarize(rows,{from:report.from,to:report.to}):null);
-      const savedMetrics=array(summary?.totals).map(metric);if(savedMetrics.length||!rows.length)metricSlides('Төлөвлөгөө, гүйцэтгэл, KPI',savedMetrics,subtitle);
+      const savedMetrics=array(summary?.totals).filter(m=>!['target_progress','target_achievement','achievement'].includes(m?.key)).map(metric);if(savedMetrics.length||!rows.length)metricSlides('Хоёр үеийн үзүүлэлт',savedMetrics,subtitle);
       metricSlides('ERP-ийн бодит үзүүлэлт',erpMetrics(department.automatic),subtitle);
       if(department.type==='purchasing')operations(null,department.automatic?.product_order,subtitle+' / ERP');
       if(!rows.length)paragraphs('Гүйцэтгэл, асуудал, дараагийн төлөвлөгөө','Бөглөгдөөгүй',subtitle);
       for(const row of rows){
         const source=text(row.period_start)+' — '+text(row.period_end),sourceSubtitle=department.title+' / '+source;
-        if(!savedMetrics.length||row.period_start<report.from||row.period_end>report.to||array(row.data?.metrics).some(value=>text(value?.scope))){const manual=array(row.data?.metrics).map(metric);if(manual.length)metricSlides('Эх тайлангийн үзүүлэлт',manual,sourceSubtitle+(row.period_start<report.from||row.period_end>report.to?' / Хугацаа хэсэгчлэн давхцсан':''));}
+        if(!savedMetrics.length||row.period_start<report.from||row.period_end>report.to||array(row.data?.metrics).some(value=>text(value?.scope))){const manual=array(row.data?.metrics).filter(m=>!['target_progress','target_achievement','achievement'].includes(m?.key)).map(metric);if(manual.length)metricSlides('Эх тайлангийн үзүүлэлт',manual,sourceSubtitle+(row.period_start<report.from||row.period_end>report.to?' / Хугацаа хэсэгчлэн давхцсан':''));}
         if(department.type==='purchasing'&&row.data?.product_order)operations(row.data.product_order,null,sourceSubtitle+' / Хадгалсан');
         for(const [field,label]of Object.entries(PARTS))paragraphs(label,row.data?.[field]||'Бөглөгдөөгүй',sourceSubtitle);
         const actions=array(row.data?.actions);table('Хариуцсан ажил, хугацаа',['Ажил','Хариуцагч','Дуусах огноо','Төлөв','Үр дүн, тайлбар'],actions.map(a=>[a.title,a.owner,a.due_date||a.due,STATUS[a.status]||a.status,a.note]),sourceSubtitle,[3,1.25,1.25,1.25,2.35]);

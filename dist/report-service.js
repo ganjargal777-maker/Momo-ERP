@@ -24,16 +24,19 @@
     async context(){const value=await this.rpc('report_context',{});if(!value||!Array.isArray(value.departments)||!Array.isArray(value.assignments)||!Array.isArray(value.employees))throw friendly({code:'invalid_response'});this.contextValue=value;return value;}
     async previousWeek(row){
       this.ensure();const range=global.MomoReportWeeklyComparison?.preceding(row);if(!range)return null;
-      const department_id=uuid(row.department_id);const {data,error}=await this.client.from('periodic_reports').select('*').eq('organization_id',this.organizationId).eq('department_id',department_id).eq('period_type','weekly').eq('period_start',range.from).eq('period_end',range.to).order('id',{ascending:true}).range(0,1);
+      const department_id=uuid(row.department_id);const {data,error}=await this.client.from('periodic_reports').select('*').eq('organization_id',this.organizationId).eq('department_id',department_id).eq('period_type',row.period_type).eq('period_start',range.from).eq('period_end',range.to).order('id',{ascending:true}).range(0,1);
       this.ensure();if(error)throw friendly(error);if(!Array.isArray(data)||data.length>1)throw friendly({code:'invalid_response'});const saved=data[0];if(!saved)return null;
-      if(saved.organization_id!==this.organizationId||saved.department_id!==department_id||saved.period_type!=='weekly'||saved.period_start!==range.from||saved.period_end!==range.to)throw friendly({code:'invalid_response'});return saved;
+      if(saved.organization_id!==this.organizationId||saved.department_id!==department_id||saved.period_type!==row.period_type||saved.period_start!==range.from||saved.period_end!==range.to)throw friendly({code:'invalid_response'});return saved;
     }
-    async meetingData({from,to,kind='weekly'}={}){
+    async meetingData({from,to,kind='weekly',comparison}={}){
       this.ensure();const context=await this.context(),department=context.departments.find(d=>d.active!==false&&d.template_key==='management');if(!department)throw friendly({code:'42501'});
-      const M=global.MomoReportModel,W=global.MomoReportWeeklyComparison;M.date(from);M.date(to);const priorTo=new Date(M.date(from)-86400000).toISOString().slice(0,10),priorFrom=new Date(M.date(from)-7*86400000).toISOString().slice(0,10);
-      const [current,previous]=await Promise.allSettled([this.dataSummary({departmentId:department.id,from,to,kind}),kind==='weekly'?this.dataSummary({departmentId:department.id,from:priorFrom,to:priorTo,kind}):Promise.resolve(null)]);this.ensure();if(current.status!=='fulfilled')throw current.reason;
-      const management=current.value,old=previous.status==='fulfilled'?previous.value:null;if(previous.status==='rejected')management.warnings=[...(management.warnings??[]),'Өмнөх долоо хоногийн эх тайланг уншиж чадсангүй; дутуу харьцуулалтын утга — хэвээр.'];
-      const types=['marketing','online_sales','retail','finance','purchasing'],departments=types.map(type=>{const component=management.components.find(c=>c.department?.template_key===type),past=old?.components?.find(c=>c.department?.template_key===type),rows=component?.rows??[];const combined=W?.rows?.([...(past?.rows??[]),...rows])??rows;const byId=new Map(combined.map(r=>[r.id,r]));const comparedRows=rows.map(r=>byId.get(r.id)||r);return{type,title:M.types[type],rows:comparedRows,automatic:component?.product_order?{product_order:component.product_order}:null,summary:global.MomoReportStatisticsModel?.summarize(comparedRows,{from,to})??null};});
+      const M=global.MomoReportModel,W=global.MomoReportWeeklyComparison;M.date(from);M.date(to);const defaultPrior=W?.preceding?.({period_type:kind,period_start:from,period_end:to});let chosen=comparison??(defaultPrior?{current:{from,to,label:from+' — '+to},previous:{...defaultPrior,label:defaultPrior.from+' — '+defaultPrior.to}}:null);
+      if(chosen){if(!['weekly','monthly'].includes(kind)||chosen.current?.from!==from||chosen.current?.to!==to)throw Error('Ижил давтамжтай хоёр үеийг сонгоно уу.');const currentPeriod=M.period(kind,from);if(currentPeriod.period_start!==from||currentPeriod.period_end!==to)throw Error('Хоёр бүтэн долоо хоног эсвэл хоёр бүтэн сар сонгоно уу.');const period=M.period(kind,chosen.previous?.from);if(period.period_start!==chosen.previous.from||period.period_end!==chosen.previous.to||chosen.previous.from===from)throw Error('Харьцуулах өөр хоёр бүтэн үеийг сонгоно уу.');chosen={current:{from,to,label:from+' — '+to},previous:{from:period.period_start,to:period.period_end,label:period.period_start+' — '+period.period_end}};}
+      const priorTo=chosen?.previous.to??new Date(M.date(from)-86400000).toISOString().slice(0,10),priorFrom=chosen?.previous.from??new Date(M.date(from)-7*86400000).toISOString().slice(0,10);
+      const [current,previous]=await Promise.allSettled([this.dataSummary({departmentId:department.id,from,to,kind}),['weekly','monthly'].includes(kind)?this.dataSummary({departmentId:department.id,from:priorFrom,to:priorTo,kind}):Promise.resolve(null)]);this.ensure();if(current.status!=='fulfilled')throw current.reason;
+      let management=current.value;const old=previous.status==='fulfilled'?previous.value:null;if(chosen&&W?.compareAutomatic)management=W.compareAutomatic(management,old);if(previous.status==='rejected')management.warnings=[...(management.warnings??[]),'Харьцуулах үеийн эх тайланг уншиж чадсангүй; дутуу харьцуулалтын утга — хэвээр.'];
+      const allowEnteredPrevious=Boolean(chosen&&defaultPrior&&chosen.previous.from===defaultPrior.from&&chosen.previous.to===defaultPrior.to),A=global.MomoReportStatisticsModel;
+      const types=['marketing','online_sales','retail','finance','purchasing'],departments=types.map(type=>{const component=management.components.find(c=>c.department?.template_key===type),past=old?.components?.find(c=>c.department?.template_key===type),rows=component?.rows??[];const combined=W?.rows?.([...(past?.rows??[]),...rows])??rows;const byId=new Map(combined.map(r=>[r.id,r]));const selectedPrior=past?.rows?.find(r=>r.period_type===kind&&r.period_start===priorFrom&&r.period_end===priorTo),comparedRows=rows.map(r=>chosen&&W?.applySelected?W.applySelected(r,selectedPrior,{allowEnteredPrevious}).row:byId.get(r.id)||r);const productAutomatic=component?.product_order?{product_order:component.product_order}:null,priorProductAutomatic=past?.product_order?{product_order:past.product_order}:null;return{type,title:M.types[type],rows:comparedRows,automatic:chosen&&productAutomatic&&W?.compareAutomatic?W.compareAutomatic(productAutomatic,priorProductAutomatic):productAutomatic,summary:chosen&&A?.comparePeriods?A.comparePeriods(comparedRows,past?.rows??[],{...chosen,kind}):A?.summarize(comparedRows,{from,to})??null};});
       let workPlan=null,workPlanStatus='not_authorized';
       if(this.auth.can?.('social.tasks.read')===true){
         const week=M.period('weekly',from);workPlanStatus='range_unsupported';
@@ -53,14 +56,14 @@
           }catch{this.ensure();}
         }
       }
-      return{from,to,kind,management,departments,workPlan,workPlanStatus};
+      return{from,to,kind,comparison:chosen,management,departments,workPlan,workPlanStatus};
     }
     async rollover(kind){if(!Object.hasOwn(global.MomoReportModel.kinds,kind))throw new Error('Тайлангийн давтамж буруу.');return this.rpc('report_rollover',{period_kind:kind});}
-    async list({kind='weekly',departmentId='',archived=false,page=0,pageSize=30}={}) {
+    async list({kind='weekly',departmentId='',archived=false,legacyArchive=false,page=0,pageSize=30}={}) {
       this.ensure();if(!Object.hasOwn(global.MomoReportModel.kinds,kind)||!Number.isSafeInteger(page)||page<0||!Number.isSafeInteger(pageSize)||pageSize<1||pageSize>100)throw new Error('Тайлангийн шүүлт буруу.');
       const selectedDepartment=uuid(departmentId);
       let query=this.client.from('periodic_reports').select('*',{count:'exact'}).eq('organization_id',this.organizationId).eq('period_type',kind).eq('department_id',selectedDepartment);
-      query=archived?query.lt('period_end',global.MomoReportModel.today()):query.gte('period_end',global.MomoReportModel.today());
+      if(!(archived&&legacyArchive&&kind==='quarterly'))query=archived?query.lt('period_end',global.MomoReportModel.today()):query.gte('period_end',global.MomoReportModel.today());
       const {data,error,count}=await query.order('period_start',{ascending:false}).order('id',{ascending:false}).range(page*pageSize,(page+1)*pageSize-1);
       this.ensure();if(error)throw friendly(error);if(!Array.isArray(data))throw friendly({code:'invalid_response'});
       return {rows:data,total:Number.isSafeInteger(count)?count:null};

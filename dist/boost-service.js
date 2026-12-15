@@ -30,6 +30,36 @@
     ensure() {
       if (!this.can() || global.nexerpAuth !== this.auth || this.auth.profile?.id !== this.actorId || (this.auth.profile?.organizationId ?? this.auth.profile?.organization_id) !== this.organizationId) throw friendly('42501');
     }
+    async products() {
+      this.ensure();
+      const absent = state => ({ state, products: [], complete: false });
+      if (!this.can('products.read')) return absent('forbidden');
+      const products = [], ids = new Set(); let total = null;
+      while (products.length < 5000) {
+        let result;
+        try {
+          result = await this.client.from('products').select('id,organization_id,sku,name,created_at,is_active', { count: 'exact' })
+            .eq('organization_id', this.organizationId).eq('is_active', true).order('id', { ascending: true })
+            .range(products.length, Math.min(products.length + 499, 4999));
+        } catch {
+          this.ensure();
+          return absent(this.can('products.read') ? 'unavailable' : 'forbidden');
+        }
+        this.ensure();
+        if (!this.can('products.read')) return absent('forbidden');
+        if (result?.error) return absent(result.error.code === '42501' ? 'forbidden' : 'unavailable');
+        if (!Array.isArray(result?.data) || result.data.length > 500 || !Number.isSafeInteger(result.count) || result.count < 0 || total !== null && total !== result.count) return absent('unavailable');
+        total = result.count;
+        for (const row of result.data) {
+          if (!row || !uuidPattern.test(row.id ?? '') || ids.has(row.id) || row.organization_id !== this.organizationId || row.is_active !== true || typeof row.name !== 'string' || !row.name.trim() || row.name.length > 500 || row.sku !== null && (typeof row.sku !== 'string' || row.sku.length > 100) || row.created_at !== null && typeof row.created_at !== 'string') return absent('unavailable');
+          ids.add(row.id);
+          products.push({ id: row.id, name: row.name, sku: row.sku ?? '', createdAt: row.created_at });
+        }
+        if (products.length > total || !result.data.length && products.length < total) return absent('unavailable');
+        if (products.length === total) return { state: 'ready', products, complete: true };
+      }
+      return { state: 'ready', products, complete: false };
+    }
     async pages() {
       this.ensure(); let result;
       try { result = await this.client.rpc('list_social_page_registry', {}); } catch { throw friendly(); }
