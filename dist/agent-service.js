@@ -4,7 +4,7 @@
   const SETTINGS = 'momo-agent:settings:v1', SOURCE = 'momo-agent:source:v1', ARCHIVED = 'momo-agent:archived:v1';
   const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
   const FB = new Set(['facebook.com', 'www.facebook.com', 'm.facebook.com', 'web.facebook.com']);
-  const DEFAULTS = Object.freeze({ version: 0, name: 'MomoShop AI Agent', instructions: 'Монгол хэлээр товч, эелдэг хариул. Зөвхөн шинэчилсэн бараа, постын мэдээллийг ашигла. Үнэ, үлдэгдэл болон хүргэлтийг таамаглахгүй. Нийтийн сэтгэгдэлд хувийн мэдээлэл асуухгүй.', enabled: false, messengerEnabled: true, commentsEnabled: true });
+  const DEFAULTS = Object.freeze({ version: 0, name: 'MomoShop AI Agent', instructions: 'Монгол хэлээр товч, эелдэг хариул. Зөвхөн шинэчилсэн бараа, постын мэдээллийг ашигла. Үнэ, үлдэгдэл болон хүргэлтийг таамаглахгүй. Нийтийн сэтгэгдэлд хувийн мэдээлэл асуухгүй.', deliveryConditions: '', enabled: false, messengerEnabled: true, commentsEnabled: true });
   const failure = (code, message) => Object.assign(new Error(message), { code });
   const fail = (code, message) => { throw failure(code, message); };
   const object = value => value && typeof value === 'object' && !Array.isArray(value);
@@ -16,6 +16,7 @@
   const flag = value => { if (typeof value !== 'boolean') fail('invalid_content', 'Асаах, унтраах тохиргоог шалгана уу.'); return value; };
   function settings(input) {
     return { name: text(input.name, 120, 'Agent-ийн нэр'), instructions: text(input.instructions, 8000, 'Хариулах заавар'),
+      deliveryConditions: input.deliveryConditions == null || (typeof input.deliveryConditions === 'string' && !input.deliveryConditions.trim()) ? '' : text(input.deliveryConditions, 4000, 'Хүргэлтийн нөхцөл'),
       enabled: flag(input.enabled), messengerEnabled: flag(input.messengerEnabled), commentsEnabled: flag(input.commentsEnabled) };
   }
   function source(input) {
@@ -28,7 +29,9 @@
           (input.kind !== 'product' && !FB.has(parsed.hostname)) || [...parsed.searchParams.keys()].some(key => /^(?:access_token|appsecret_proof|api_key)$/iu.test(key))) fail('invalid_url', 'Нууц утгагүй HTTPS эх сурвалжийн холбоос оруулна уу.');
       parsed.hash = ''; url = parsed.href;
     }
+    if (input.erpProductId !== undefined && !UUID.test(input.erpProductId)) fail('invalid_product', 'ERP барааны холбоос буруу байна.');
     return { kind: input.kind, title: text(input.title, 200, 'Гарчиг'), text: text(input.text, 12000, 'Бараа эсвэл постын мэдээлэл'), url,
+      ...(input.erpProductId ? { erpProductId: input.erpProductId } : {}),
       enabled: flag(input.enabled ?? true), deleted: input.deleted === true };
   }
   function decode(row) {
@@ -74,7 +77,7 @@
       return checked(await this.client.from('facebook_pages').select('id,name,external_page_id').eq('organization_id', this.organizationId).eq('is_active', true).order('name'), 'Page ачаалах') || [];
     }
     async invoke(action, pageId, input = {}) {
-      this.access(!['status','load'].includes(action)); this.page(pageId);
+      this.access(!['status','load','catalog'].includes(action)); this.page(pageId);
       if (!this.auth.invokeAuthenticated) fail('server_unavailable', 'AI серверийн холболт бэлэн биш байна.');
       return this.auth.invokeAuthenticated('agent-management', { ...input, action, pageId });
     }
@@ -86,6 +89,17 @@
     async saveSettings(pageId, input) {
       if (!Number.isSafeInteger(input.expectedVersion) || input.expectedVersion < 0) throw conflict();
       await this.invoke('saveSettings', pageId, { settings: { ...settings(input), expectedVersion: input.expectedVersion } });
+      return this.load(pageId);
+    }
+    async catalog(pageId, query = '') {
+      if (typeof query !== 'string' || query.length > 120) fail('invalid_query', 'Барааны нэр эсвэл SKU-г 120 хүртэл тэмдэгтээр оруулна уу.');
+      const response = await this.invoke('catalog', pageId, { query: query.trim() });
+      if (!Array.isArray(response.products)) fail('invalid_catalog', 'ERP барааны мэдээллийн бүтэц буруу байна.');
+      return response;
+    }
+    async linkProduct(pageId, input) {
+      if (!UUID.test(input?.productId || '')) fail('invalid_product', 'ERP бараа сонгоно уу.');
+      await this.invoke('linkProduct', pageId, { productId: input.productId });
       return this.load(pageId);
     }
     async saveSource(pageId, input) {
