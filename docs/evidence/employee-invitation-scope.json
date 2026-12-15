@@ -1,5 +1,5 @@
 {
-  "checkedAtUtc": "2026-12-15T06:07:28.497Z",
+  "checkedAtUtc": "2026-12-15T06:20:10.133Z",
   "scope": "manager-head-employee-invitation-only",
   "local": {
     "database": "PASS",
@@ -11,8 +11,45 @@
     "lastAdminAndScopeGuards": "PASS"
   },
   "hosted": {
-    "status": "PENDING",
-    "productionEmailSent": false
+    "status": "CODE_DEPLOYED_CONFIGURATION_BLOCKED",
+    "projectRef": "lxjkkqypiwnnrjmnpick",
+    "migration": {
+      "name": "employee_invitation_scope",
+      "version": "20261215061002"
+    },
+    "edge": {
+      "version": 26,
+      "active": true,
+      "verifyJwt": true,
+      "sourceMatches": true
+    },
+    "databaseAclRls": "PASS",
+    "staffRoleTeamGrantAuditRetention": "PASS",
+    "retainedTables": 7,
+    "unauthenticatedPost": "PASS_401",
+    "trustedOriginCors": "PASS_200",
+    "vercelCodeCommit": "a99160b08c9e9776936ae9dcf61a8a108f0d34ef",
+    "httpStaticSourceMatch": "PASS",
+    "adminBrowserEmployeeDefaultAndHistory": "PASS",
+    "actualManagerHeadEligibility": [
+      {
+        "level": 1,
+        "people": 1,
+        "invite_enabled": 1,
+        "bounded_employee_available": 0,
+        "needs_delegation_configuration": 1
+      },
+      {
+        "level": 2,
+        "people": 2,
+        "invite_enabled": 2,
+        "bounded_employee_available": 0,
+        "needs_delegation_configuration": 2
+      }
+    ],
+    "productionDelegateUserLogin": "SKIPPED_no_delegated_user_session",
+    "productionEmailSent": false,
+    "blocker": "Three existing Manager/Head users have no delegation configuration. No role or staff rights were silently broadened. Draft Employee-base ceilings prepared; explicit access-grant approval pending."
   },
   "files": {
     "migration": "20261215055649_employee_invitation_scope.sql",
@@ -22,8 +59,8 @@
   "backup": {
     "priorVerifiedProductionBackup": "docs/evidence/role-admin-restore-gate.json",
     "freshAffectedFunctions": 4,
-    "freshEdgeVersion": 24,
-    "privateBundleSha256": "6d8a4edb88fabf985001c69e725f04811cc3415824ad14a514514e34dad1614f",
+    "freshEdgeVersion": 25,
+    "privateBundleSha256": "a38c50b57f2bcbcdb817590167b47a42af62cb54f01e2f8b7d09def1a0a97972",
     "credentialsLogged": false
   },
   "boundaries": {
@@ -34,5 +71,6 @@
     "verifyJwt": true,
     "paidResourcesCreated": 0,
     "unrelatedModulesChanged": false
-  }
+  },
+  "nextAction": "Approve the concrete three-person own-department Employee-base delegation proposal; Head team starts empty and receives only newly invited employees."
 }
