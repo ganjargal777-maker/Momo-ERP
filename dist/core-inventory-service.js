@@ -1,0 +1,22 @@
+/* Inventory operations reuse the authenticated core RPC client. No local stock ledger. */
+(function(global){'use strict';
+ const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
+ const error=()=>Object.assign(new Error('Нэвтрэх эрх эсвэл байгууллага өөрчлөгдсөн байна.'),{code:'42501'});
+ const id=(v,optional=false)=>{if(optional&&(v===''||v==null))return null;if(typeof v!=='string'||!UUID.test(v))throw new Error('Бүртгэлийн дугаар буруу.');return v;};
+ const qty=(v,min=1)=>{if(v===''||v==null)throw new Error('Тоо хэмжээ оруулна уу.');const n=Number(v);if(!Number.isSafeInteger(n)||n<min||n>1000000)throw new Error('Тоо хэмжээ 0–1,000,000 хооронд бүхэл тоо байна.');return n;};
+ const money=v=>{if(v===''||v==null)return null;const n=Number(v);if(!Number.isFinite(n)||n<0||n>999999999999.99||Math.abs(n*100-Math.round(n*100))>0.0001)throw new Error('Нэгж өртгийг хоёр хүртэл бутархай оронтой оруулна уу.');return n;};
+ const text=(v,max)=>String(v??'').trim().slice(0,max);
+ class MomoCoreInventoryService{
+  constructor(auth){this.auth=auth;this.client=auth?.client;this.actorId=auth?.profile?.id;this.organizationId=auth?.profile?.organizationId??auth?.profile?.organization_id;this.core=new global.MomoCoreService(auth);this.ensure();}
+  ensure(){if(global.nexerpAuth!==this.auth||this.auth.client!==this.client||this.auth.profile?.id!==this.actorId||(this.auth.profile?.organizationId??this.auth.profile?.organization_id)!==this.organizationId)throw error();}
+  async rpc(name,args={}){this.ensure();const value=await this.core.rpc(name,args);this.ensure();return value;}
+  async state(warehouseId=null){const value=await this.rpc('core_inventory_state',{warehouse_id:id(warehouseId,true)});if(!Array.isArray(value?.balances)||value.balances.length>500||!Array.isArray(value.procurements)||value.procurements.length>100||!Number.isSafeInteger(value.balance_count)||typeof value.cost_visible!=='boolean')throw new Error('Агуулахын мэдээллийн бүтэц буруу.');return value;}
+  async orderOptions(){const value=await this.rpc('core_order_assignment_options');if(value?.supported!==true||!Array.isArray(value.members)||value.members.length>500||!Array.isArray(value.sales_channels))throw new Error('Хариуцагчийн мэдээллийн бүтэц буруу.');return value;}
+  transfer(raw){const source=id(raw.source_warehouse_id),destination=id(raw.destination_warehouse_id);if(source===destination)throw new Error('Өөр агуулах сонгоно уу.');return this.rpc('core_inventory_transfer',{payload:{request_id:id(raw.request_id),source_warehouse_id:source,destination_warehouse_id:destination,product_id:id(raw.product_id),quantity:qty(raw.quantity),note:text(raw.note,1000)}});}
+  stocktake(raw){if(typeof raw.expected_updated_at!=='string'||!Number.isFinite(Date.parse(raw.expected_updated_at)))throw new Error('Үлдэгдлийг шинэчилж байж тооллого оруулна уу.');return this.rpc('core_inventory_stocktake',{payload:{request_id:id(raw.request_id),warehouse_id:id(raw.warehouse_id),product_id:id(raw.product_id),counted_quantity:qty(raw.counted_quantity,0),expected_updated_at:raw.expected_updated_at,note:text(raw.note,1000)}});}
+  createProcurement(raw){if(!Array.isArray(raw.items)||!raw.items.length||raw.items.length>100)throw new Error('Татан авах бараа сонгоно уу.');const supplier=text(raw.supplier_name,200);if(!supplier)throw new Error('Нийлүүлэгчийн нэр оруулна уу.');if(raw.expected_on&&!/^\d{4}-\d{2}-\d{2}$/u.test(raw.expected_on))throw new Error('Ирэх огноо буруу.');return this.rpc('core_save_procurement',{payload:{request_id:id(raw.request_id),warehouse_id:id(raw.warehouse_id),branch_id:id(raw.branch_id,true),supplier_name:supplier,expected_on:raw.expected_on||null,items:raw.items.map(i=>({product_id:id(i.product_id),quantity:qty(i.quantity),unit_cost:money(i.unit_cost)}))}});}
+  procurementAction(raw){if(!['receive','cancel'].includes(raw.action))throw new Error('Татан авалтын үйлдэл буруу.');const payload={request_id:id(raw.request_id),procurement_id:id(raw.procurement_id),version:qty(raw.version),action:raw.action};if(raw.action==='receive'){if(!Array.isArray(raw.items)||!raw.items.length||raw.items.length>100)throw new Error('Хүлээн авсан бараа сонгоно уу.');payload.items=raw.items.map(i=>({product_id:id(i.product_id),quantity:qty(i.quantity)}));}return this.rpc('core_procurement_action',{payload});}
+ }
+ global.MomoCoreInventoryService=MomoCoreInventoryService;
+})(window);
+

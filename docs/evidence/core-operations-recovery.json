@@ -1,0 +1,67 @@
+{
+  "checkedAtUtc": "2026-12-15T05:42:20.764Z",
+  "scope": "isolated-synthetic-core-module-recovery",
+  "status": "PASS",
+  "productionBusinessWrites": 0,
+  "providerSends": 0,
+  "checks": [
+    {
+      "name": "Real local GoTrue PostgREST PG15 browser CRUD stock cash and live RLS",
+      "status": "PASS",
+      "evidence": "core-operations-browser.json"
+    },
+    {
+      "name": "PG17.6 combined catalog inventory order procurement finance dump restore",
+      "status": "PASS",
+      "tables": 47,
+      "archiveBytes": 823563,
+      "archiveSha256": "d041cd862d67aa0fe675c77cef52dc53804d5944943f4534eda2756fc4f753af"
+    },
+    {
+      "name": "Restored idempotency replay does not change business rows or audit",
+      "status": "PASS"
+    },
+    {
+      "name": "Reverse code rollback retains rows and exact four original functions ACLs",
+      "status": "PASS"
+    },
+    {
+      "name": "Department report source alignment and exact rollback",
+      "status": "PASS"
+    },
+    {
+      "name": "New task 100 percent creation sends done and progress100",
+      "status": "PASS"
+    },
+    {
+      "name": "Native combined five-department PPT file contents and scope",
+      "status": "PASS",
+      "test": "report-meeting-export.test.mjs"
+    }
+  ],
+  "migrations": [
+    {
+      "file": "20261215051819_core_inventory_operations.sql",
+      "sha256": "2fde5fd5b60d46dd0fb0c824e5b16296aa7254732eb6a57512ee4770ef98596d"
+    },
+    {
+      "file": "20261215051930_core_finance_operations.sql",
+      "sha256": "a67fb1bc93b8443e34d89edd6937a69ef424b087cbb53c1a758fc97cc4020975"
+    },
+    {
+      "file": "20261215051933_core_catalog_media_import.sql",
+      "sha256": "9b289033663b7067c066f0b81e8f909b68c303b669d10a528312516593d3a598"
+    },
+    {
+      "file": "20261215053416_core_report_source_alignment.sql",
+      "sha256": "31bd43f0d8d4f502d4340252ebf0e4721d1b16bdbe4ac96b181bd94197b4b078"
+    }
+  ],
+  "limitations": [
+    "Synthetic recovery proof does not claim a new full production data dump.",
+    "Existing verified production backup retained; current exact affected functions privately backed up before rollout.",
+    "Full payment reversal only; partial refunds not implemented.",
+    "Zero or missing historical unit cost stays unknown."
+  ],
+  "hostedExtensionAcceptance": "PENDING"
+}

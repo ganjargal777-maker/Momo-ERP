@@ -215,7 +215,7 @@
       if(kind==='access')return;
       const payload={...values};
       if(payload.version)payload.version=Number(payload.version);
-      if(kind==='task'){payload.status='planned';if(s.context?.task_progress_supported===true&&payload.progress_percent!=='')payload.progress_percent=Number(payload.progress_percent);else delete payload.progress_percent;}
+      if(kind==='task'){if(s.context?.task_progress_supported===true&&payload.progress_percent!=='')payload.progress_percent=Number(payload.progress_percent);else delete payload.progress_percent;payload.status=payload.progress_percent===100?'done':payload.progress_percent>0?'in_progress':'planned';}
       if(kind==='leave')payload.status='pending';
       if(kind==='payroll'){payload.status='draft';for(const key of ['base_amount','additions','deductions'])payload[key]=Number(payload[key]||0);}
       if(['event','schedule'].includes(kind)){try{for(const key of ['starts_at','ends_at'])if(payload[key])payload[key]=new Date(payload[key]+(payload[key].length===16?':00':'')+'+08:00').toISOString();}catch{s.error='Огноо болон цагийг зөв оруулна уу.';saveDrafts();render();return;}}

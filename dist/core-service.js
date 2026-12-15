@@ -42,7 +42,7 @@
     if (!term) return query;
     // PostgreSQL literal regex mode and separate PostgREST value quoting.
     const literal = '"(?q)' + term.replace(/["\\]/gu, '\\$&') + '"';
-    return query.or('name.imatch.' + literal + ',sku.imatch.' + literal);
+    return query.or('name.imatch.' + literal + ',sku.imatch.' + literal + (window.momoCoreUi?.catalogContext?.barcode === true ? ',barcode.imatch.' + literal : ''));
   }
   const orderColumns = '*,order_number::text,order_items(id,product_id,quantity,unit_price,line_total,products(name,sku))';
   const pickerColumns = 'id,name,sku,sale_price,discount_price,is_active';
@@ -155,18 +155,23 @@
       catch (stockError) { result.stockError = { code: stockError.code, message: stockError.message }; }
       return result;
     }
-    async loadOrderPage({ page = 1, pageSize = 25, search = '', status = '' } = {}) {
+    async loadOrderPage({ page = 1, pageSize = 25, search = '', status = '', salesChannel = '', facebookPageId = '' } = {}) {
       if (!this.can('orders.read')) throw friendly({ code: '42501' });
       const offset = (page - 1) * pageSize, term = text(search);
       if (!Number.isSafeInteger(page) || page < 1 || !Number.isSafeInteger(pageSize) || pageSize < 1 || pageSize > 500 || !Number.isSafeInteger(offset + pageSize)) {
         fail('Хуудасны дугаар эсвэл хэмжээ буруу байна.');
       }
       if ((status && !Object.hasOwn(orderLabels, status)) || term.length > 300) fail('Хайлтын утга эсвэл төлөв буруу байна.');
+      if (salesChannel && !['facebook','instagram','website','store','phone','other','unclassified'].includes(salesChannel)) fail('Борлуулалтын суваг буруу байна.');
+      const pageId = uuid(facebookPageId, true);
       // The extra left embed is an EXISTS predicate inside OR. It filters matches
       // without pruning the separate order_items displayed/used for the order.
       let query = this.client.from('orders').select(orderColumns + (term ? ',order_product_match:order_items(products!inner())' : ''), { count: 'exact' })
         .eq('organization_id', this.organizationId).eq('is_demo', false);
       if (status) query = query.eq('status', status);
+      if (pageId) query = query.eq('facebook_page_id', pageId);
+      if (salesChannel === 'unclassified') query = query.is('sales_channel', null);
+      else if (salesChannel) query = query.eq('sales_channel', salesChannel);
       if (term) {
         const literal = '"(?q)' + term.replace(/["\\]/gu, '\\$&') + '"';
         query = query.or('name.imatch.' + literal + ',sku.imatch.' + literal, { referencedTable: 'order_product_match.products' });
@@ -229,6 +234,9 @@
         discount_price: number(input.discount_price ?? 0), cost_price: number(input.cost_price ?? 0), is_active: input.is_active !== false,
       };
       if (input.id) { payload.id = uuid(input.id); payload.expected_updated_at = required(input.expected_updated_at, 64); }
+      if (Object.hasOwn(input, 'image_url')) payload.image_url = input.image_url || null;
+      if (Object.hasOwn(input, 'barcode')) payload.barcode = input.barcode || null;
+      if (Object.hasOwn(input, 'request_id')) payload.request_id = uuid(input.request_id);
       return this.rpc('core_save_product', { payload });
     }
     saveWarehouse(input) {
@@ -249,6 +257,8 @@
       if (!/^\d{8}$/u.test(normalizedPhone)) fail('Утасны дугаар 8 оронтой байна.');
       if (!Array.isArray(input.items) || !input.items.length || input.items.length > 100) fail('Захиалгын бараа шаардлагатай.');
       return this.rpc('core_create_order', { payload: {
+        ...(Object.hasOwn(input, 'assignee_id') ? { assignee_id: uuid(input.assignee_id, true) } : {}),
+        ...(input.sales_channel ? { sales_channel: required(input.sales_channel, 100) } : {}),
         request_id: uuid(input.request_id), customer_name: required(input.customer_name, 200), phone: normalizedPhone,
         delivery_address: required(input.delivery_address, 1000), facebook_page_id: uuid(input.facebook_page_id, true),
         lead_id: uuid(input.lead_id, true), branch_id: uuid(input.branch_id, true), warehouse_id: uuid(input.warehouse_id),

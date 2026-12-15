@@ -253,3 +253,29 @@ test('backend errors are actionable and sanitized; migration absence is never re
   const { service } = fixture({ rpcError: { code: 'PGRST202', message: 'SECRET BACKEND CONFIGURATION' } });
   await assert.rejects(service.saveWarehouse({ name: 'Test' }), error => error.code === 'PGRST202' && !error.message.includes('SECRET'));
 });
+
+
+test('catalog media and stable identity are optional and legacy payloads remain unchanged', async()=>{
+ const {service,calls}=fixture();const base={sku:'001',name:'Synthetic',sale_price:100,cost_price:10};
+ await service.saveProduct(base);assert.equal(Object.hasOwn(calls[0].parameters.payload,'image_url'),false);assert.equal(Object.hasOwn(calls[0].parameters.payload,'request_id'),false);
+ await service.saveProduct({...base,image_url:null,barcode:'000123',request_id:REQUEST});const p=calls[1].parameters.payload;assert.equal(p.image_url,null);assert.equal(p.barcode,'000123');assert.equal(p.request_id,REQUEST);
+});
+
+test('barcode query is gated by confirmed database capability and quotes search literally',async()=>{
+ const f=fixture({permissions:['products.read']});await f.service.loadCatalogPage({search:'00123'});assert.doesNotMatch(f.queries[0].expression,/barcode/);
+ f.window.momoCoreUi={catalogContext:{barcode:true}};await f.service.loadCatalogPage({search:'00123'});assert.match(f.queries[1].expression,/barcode\.imatch\."\(\?q\)00123"/);
+});
+
+
+test('optional order assignment forwards verified IDs and blank channels preserve the old contract', async()=>{
+ const {service,calls}=fixture();const input={request_id:REQUEST,customer_name:'Synthetic',phone:'00000001',delivery_address:'Synthetic local address',warehouse_id:WAREHOUSE,items:[{product_id:PRODUCT,quantity:1}]};
+ await service.createOrder({...input,assignee_id:ORDER,sales_channel:'store'});assert.equal(calls[0].parameters.payload.assignee_id,ORDER);assert.equal(calls[0].parameters.payload.sales_channel,'store');
+ await service.createOrder({...input,assignee_id:null,sales_channel:null});assert.equal(calls[1].parameters.payload.assignee_id,null);assert.equal(Object.hasOwn(calls[1].parameters.payload,'sales_channel'),false);
+});
+
+
+test('order channel and Page filters are applied before paging and reject invalid IDs',async()=>{
+ const f=fixture({permissions:['orders.read']});await f.service.loadOrderPage({salesChannel:'store',facebookPageId:PRODUCT});assert.deepEqual(f.queries[0].filters,[['organization_id',ORG],['is_demo',false],['facebook_page_id',PRODUCT],['sales_channel','store']]);
+ await f.service.loadOrderPage({salesChannel:'unclassified'});assert.ok(f.queries[1].filters.some(r=>r[0]==='sales_channel'&&r[1]==='is'&&r[2]===null));
+ await assert.rejects(()=>f.service.loadOrderPage({salesChannel:'forged'}));await assert.rejects(()=>f.service.loadOrderPage({facebookPageId:'invalid'}));assert.equal(f.queries.length,2);
+});

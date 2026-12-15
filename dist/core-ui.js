@@ -75,7 +75,12 @@
         statusLabel: format.leadLabels[item.status], created: labelDate(item.created_at), attempts: item.call_attempts, lastCall: item.last_called_at,
       }));
     }
-    const orderRow = (item, full) => `<tr>${full ? '<td></td>' : ''}<td class="order-id">${h(item.displayId)}</td><td><strong>${h(item.customer)}</strong><small>${h(item.phone)}</small></td><td>${h(full ? item.address : item.product)}</td><td>${h(money(item.amount))}</td><td><span class="status ${h(item.status)}">${h(item.statusLabel)}</span></td><td>${h(item.date)}</td><td>${can('orders.update') || can('orders.cancel') ? `<button class="btn secondary" data-core-order="${h(item.id)}">Засах</button>` : ''}</td></tr>`;
+    const channelLabels = { facebook:'Facebook', instagram:'Instagram', website:'Вэб сайт', store:'Дэлгүүр', phone:'Утас', other:'Бусад' };
+    function orderSource(item) {
+      const page = state?.pages.find(row => row.id === item.facebook_page_id), member = users.find(row => row.id === item.assignee_id);
+      return '<strong>'+h(channelLabels[item.sales_channel] ?? 'Суваг сонгоогүй')+'</strong><small>'+h(page?.name ?? (item.facebook_page_id ? 'Page: '+item.facebook_page_id : 'Page сонгоогүй'))+'</small><small>'+h(member ? [member.firstName, member.lastName].filter(Boolean).join(' ') : item.assignee_id ? 'Ажилтан: '+item.assignee_id : 'Хариуцагчгүй')+'</small>';
+    }
+    const orderRow = (item, full) => `<tr>${full ? '<td>'+orderSource(item)+'</td>' : ''}<td class="order-id">${h(item.displayId)}</td><td><strong>${h(item.customer)}</strong><small>${h(item.phone)}</small></td><td>${h(full ? item.address : item.product)}</td><td>${h(money(item.amount))}</td><td><span class="status ${h(item.status)}">${h(item.statusLabel)}</span></td><td>${h(item.date)}</td><td>${can('orders.update') || can('orders.cancel') ? `<button class="btn secondary" data-core-order="${h(item.id)}">Засах</button>` : ''}</td></tr>`;
     const validOrderContext = context => window.nexerpAuth === context && context?.client === service.client &&
       context.profile?.id === coreActorId && (context.profile?.organizationId ?? context.profile?.organization_id) === service.organizationId && context.can?.('orders.read') === true;
     function bindOrderEdits() {
@@ -118,7 +123,7 @@
       const current = () => request === orderRequest && validOrderContext(context);
       const search = q('#order-search').value, status = q('#status-filter').value;
       let result;
-      try { result = await service.loadOrderPage({ page, pageSize: orderPageSize, search, status }); }
+      try { result = await service.loadOrderPage({ page, pageSize: orderPageSize, search, status, salesChannel: q('#order-channel-filter').value, facebookPageId: q('#order-page-filter').value }); }
       catch (error) {
         if (!current()) return;
         if (page > 1 && error.code === 'PGRST103') return renderOrderPage(1);
@@ -143,6 +148,7 @@
       orderSearchTimer = setTimeout(() => renderOrderPage(1), 200);
     };
     q('#order-search').oninput = filter; q('#status-filter').onchange = () => renderOrderPage(1);
+    q('#order-channel-filter').onchange = q('#order-page-filter').onchange = q('#order-filter-apply').onclick = () => renderOrderPage(1);
     q('#order-prev').onclick = () => renderOrderPage(orderPageNumber - 1);
     q('#order-next').onclick = () => renderOrderPage(orderPageNumber + 1);
     let catalogRows = [], catalogRequest = 0, editingProduct = null;
@@ -170,6 +176,8 @@
       if (page > pages) return renderProducts(pages);
       catalogRows = result.rows.map(item => displayProduct(item, result.productStock, item.category?.name));
       grid.innerHTML = catalogRows.map(item => `<article class="product-card"><div class="product-body"><h3>${h(item.name)}</h3><p>${h(item.sku)}</p><div class="product-meta">${h(item.category)}</div><div class="product-price"><strong>${h(money(item.price))}</strong><span>${item.stock === null ? 'Үлдэгдэл харах эрхгүй/боломжгүй' : h(item.stock) + ' ш'}</span></div>${canAction('products', 'update') ? `<button class="btn secondary" data-edit-product="${h(item.id)}">Засах</button><button class="btn secondary" data-archive-product="${h(item.id)}">Идэвхгүй болгох</button>` : ''}</div></article>`).join('') || '<p class="empty-products">Бараа олдсонгүй.</p>';
+      window.momoCoreUi.catalogPage = { rows: result.rows, page, pages, total: result.total };
+      window.dispatchEvent(new CustomEvent('momo:core-catalog-ready', { detail: window.momoCoreUi.catalogPage }));
       set('#catalog-count', `${result.total} бараа`); set('#product-page', `${productPage} / ${pages}`);
       q('#product-prev').disabled = productPage === 1; q('#product-next').disabled = productPage === pages;
       document.querySelectorAll('[data-edit-product]').forEach(button => { button.onclick = () => openProductModal(button.dataset.editProduct); });
@@ -253,6 +261,7 @@
         discountPrice: item?.discountPrice ?? 0, cost: item?.cost ?? 0 })) {
         fields.namedItem(key).value = value ?? '';
       }
+      window.MomoCoreCatalog?.fillProductForm?.(item, productForm);
       set('#product-modal-title', id ? 'Бараа засах' : 'Шинэ бараа');
       productModal.classList.add('open'); productModal.setAttribute('aria-hidden', 'false');
       fields.namedItem('name').focus();
@@ -261,18 +270,18 @@
     productForm.onsubmit = event => { event.preventDefault(); busy(productForm, async () => {
       const data = new FormData(productForm), previous = editingProduct;
       await service.saveProduct({ id: previous?.id, expected_updated_at: previous?.updated_at, name: data.get('name'), sku: data.get('sku'),
-        category_id: data.get('category_id'), sale_price: data.get('price'), discount_price: data.get('discountPrice') || 0, cost_price: data.get('cost') || 0, is_active: true });
+        category_id: data.get('category_id'), sale_price: data.get('price'), discount_price: data.get('discountPrice') || 0, cost_price: data.get('cost') || 0, is_active: true, ...window.MomoCoreCatalog?.productFormValues?.(productForm) });
       closeProductModal(); await refresh(); showToast('Бараа Supabase-д хадгалагдлаа.');
     }); };
     const originalOpenOrder = openModal;
     // openModal is a legacy const; use click handlers and updateLead to reset identity.
-    const openOrder = leadId => { originalOpenOrder(leadId); delete orderForm.dataset.requestId; };
+    const openOrder = leadId => { originalOpenOrder(leadId); delete orderForm.dataset.requestId; window.MomoCoreInventory?.fillOrderForm?.(orderForm, state); };
     document.querySelectorAll('[data-open-order]').forEach(button => { button.onclick = () => openOrder(null); });
     orderForm.onsubmit = event => { event.preventDefault(); busy(orderForm, async () => {
       const data = new FormData(orderForm);
       await service.createOrder({ request_id: identity(orderForm), customer_name: data.get('customer'), phone: data.get('phone'), delivery_address: data.get('address'),
         facebook_page_id: data.get('sourcePage'), lead_id: currentOrderLeadId, warehouse_id: data.get('warehouse_id'),
-        items: [{ product_id: data.get('productId'), quantity: data.get('quantity') }], collect_amount: data.get('collectAmount'), note: data.get('note') });
+        items: [{ product_id: data.get('productId'), quantity: data.get('quantity') }], collect_amount: data.get('collectAmount'), note: data.get('note'), ...window.MomoCoreInventory?.orderFormValues?.(orderForm) });
       closeModal(true); currentOrderLeadId = null; await refresh(); showToast('Захиалга Supabase-д хадгалагдлаа.');
     }); };
     leadForm.onsubmit = event => { event.preventDefault(); busy(leadForm, async () => {
@@ -401,11 +410,11 @@
     q('#core-adjust-inventory').onclick = () => {
       openAction('Нөөцийн хөдөлгөөн', `
         <label>Агуулах<select name="warehouse_id" required>${activeWarehouses().map(item => option(item.id, item.name)).join('')}</select></label>
-        <label>Төрөл<select name="movement_type">${option('income', 'Орлого')}${option('adjustment', 'Тохируулга')}${option('return', 'Буцаалт')}</select></label>
+        <label>Төрөл<select name="movement_type">${option('income', 'Орлого')}${option('adjustment', 'Зарлага / тоо тохируулах')}${option('return', 'Буцаалт')}</select></label>
         <label class="full">Бараа хайх<input id="movementProductSearch" autocomplete="off" required placeholder="Барааны нэр эсвэл код"></label>
         <div class="lead-product-results full" id="movement-product-results"></div>
         <input type="hidden" name="product_id"><span class="picked-product full" id="selected-movement-product">Бараа сонгоогүй байна.</span>
-        <label>Өөрчлөх тоо<input type="number" name="quantity_delta" required step="1"></label>
+        <label>Өөрчлөх тоо (+ орлого / − зарлага)<input type="number" name="quantity_delta" required step="1"></label>
         <label class="full">Тэмдэглэл<textarea name="note" required></textarea></label>`,
         (data, requestId) => service.adjustInventory({
           request_id: requestId, warehouse_id: data.get('warehouse_id'), product_id: data.get('product_id'),
@@ -458,11 +467,15 @@
         if (categoryFilter.selectedIndex < 0) categoryFilter.value = '';
         productForm.elements.category_id.innerHTML = option('', 'Ангилалгүй') + state.categories.map(item => option(item.id, item.name)).join('');
         const pageOptions = option('', 'Гараар / Page сонгоогүй') + state.pages.filter(item => item.is_active).map(item => option(item.id, item.name)).join('');
+        const pageFilter = q('#order-page-filter'), selectedPage = pageFilter.value;
+        pageFilter.innerHTML = option('', 'Бүх Page') + state.pages.filter(item => item.is_active).map(item => option(item.id, item.name)).join('');
+        pageFilter.value = selectedPage;
         orderForm.elements.sourcePage.innerHTML = pageOptions; leadForm.elements.page.innerHTML = pageOptions;
         orderForm.elements.warehouse_id.innerHTML = option('', 'Агуулах сонгох') + orderWarehouses().map(item => option(item.id, item.name)).join('');
         q('#lead-page-filter').innerHTML = option('', 'Бүх Facebook Page') + state.pages.map(item => option(item.name, item.name)).join('');
         renderOrders(); renderInventory(); renderLeads(); renderDelivery(); renderSummary(); renderMenus(); icons();
         renderProducts(productPage);
+        window.dispatchEvent(new CustomEvent('momo:core-data-ready', { detail: state }));
         const errors = Object.entries(state.errors);
         set('#core-data-status', errors.length ? `Зарим мэдээлэл уншигдсангүй: ${errors.map(([key]) => key).join(', ')}. ${errors[0][1].message}` : 'Supabase · бодит өгөгдөл · ' + labelDate(state.loadedAt));
         q('#core-data-status').setAttribute('role', errors.length ? 'alert' : 'status');
@@ -470,6 +483,7 @@
       finally { loading = false; q('#core-refresh').disabled = false; }
     }
     window.momoCoreUi = { refresh, snapshot: null, service, orderPage: null };
+    window.dispatchEvent(new CustomEvent('momo:core-ui-ready'));
     q('#core-refresh').onclick = refresh;
     refresh();
   }, { once: true });
