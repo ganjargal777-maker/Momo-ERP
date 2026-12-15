@@ -1,5 +1,5 @@
 {
-  "checkedAtUtc": "2026-12-15T06:20:10.133Z",
+  "checkedAtUtc": "2026-12-15T06:44:22.604Z",
   "scope": "manager-head-employee-invitation-only",
   "local": {
     "database": "PASS",
@@ -11,7 +11,7 @@
     "lastAdminAndScopeGuards": "PASS"
   },
   "hosted": {
-    "status": "CODE_DEPLOYED_CONFIGURATION_BLOCKED",
+    "status": "CODE_DEPLOYED_NAMED_DELEGATIONS_CONFIGURED",
     "projectRef": "lxjkkqypiwnnrjmnpick",
     "migration": {
       "name": "employee_invitation_scope",
@@ -36,20 +36,29 @@
         "level": 1,
         "people": 1,
         "invite_enabled": 1,
-        "bounded_employee_available": 0,
-        "needs_delegation_configuration": 1
+        "bounded_employee_available": 1,
+        "needs_delegation_configuration": 0
       },
       {
         "level": 2,
         "people": 2,
         "invite_enabled": 2,
-        "bounded_employee_available": 0,
-        "needs_delegation_configuration": 2
+        "bounded_employee_available": 2,
+        "needs_delegation_configuration": 0
       }
     ],
     "productionDelegateUserLogin": "SKIPPED_no_delegated_user_session",
     "productionEmailSent": false,
-    "blocker": "Three existing Manager/Head users have no delegation configuration. No role or staff rights were silently broadened. Draft Employee-base ceilings prepared; explicit access-grant approval pending."
+    "namedDelegationApproval": "Owner explicitly approved on 2026-12-15; saved via authenticated production Admin UI.",
+    "namedDelegationChecks": {
+      "people": 3,
+      "basicPermissionCodesPerPerson": 14,
+      "ownDepartmentInviteAllowed": "PASS",
+      "foreignDepartmentDenied": "PASS",
+      "withinSavedCeiling": "PASS",
+      "headExistingTeamMembers": 0,
+      "auditRows": 3
+    }
   },
   "files": {
     "migration": "20261215055649_employee_invitation_scope.sql",
@@ -72,5 +81,5 @@
     "paidResourcesCreated": 0,
     "unrelatedModulesChanged": false
   },
-  "nextAction": "Approve the concrete three-person own-department Employee-base delegation proposal; Head team starts empty and receives only newly invited employees."
+  "nextAction": "Named Manager/Head Employee invitations are enabled within approved scope. Future appointment preset defaults are tracked separately."
 }
