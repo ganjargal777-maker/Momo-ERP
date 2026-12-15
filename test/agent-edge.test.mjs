@@ -5,6 +5,7 @@ import { createAgentManagementHandler } from '../supabase/functions/agent-manage
 const ORG='11000000-0000-4000-8000-000000000001', ACTOR='11000000-0000-4000-8000-000000000002';
 const PAGE='11000000-0000-4000-8000-000000000003', SOURCE='11000000-0000-4000-8000-000000000004';
 const SETTINGS='11000000-0000-4000-8000-000000000005', OTHER='22000000-0000-4000-8000-000000000001';
+const PRODUCT='11000000-0000-4000-8000-000000000006';
 const JWT='synthetic.private.jwt', KEY='synthetic-openai-key-not-real', META='synthetic-meta-page-token';
 const settings={schema:'momo.agent.v1',revision:1,kind:'settings',name:'Синтетик туслах',instructions:'Зөвхөн баталгаатай мэдээлэл хэл.',enabled:true,messengerEnabled:true,commentsEnabled:true};
 const source={schema:'momo.agent.v1',revision:1,kind:'product',title:'Синтетик аяга',text:'Үнэ 12000₮. Цагаан өнгөтэй.',url:'',enabled:true};
@@ -13,6 +14,8 @@ const complete=text=>Response.json({status:'completed',output:[{type:'message',r
 
 function fixture(options={}) {
   const state={revoked:false,writes:[],rows:options.empty?[]:[managed(SETTINGS,'momo-agent:settings:v1',{...settings,...options.settings}),managed(SOURCE,'momo-agent:source:v1',{...source,...options.source})]};
+  state.productsRead=options.productsRead!==false;state.inventoryRead=options.inventoryRead!==false;
+  state.products=[{id:PRODUCT,organization_id:ORG,name:'Синтетик ERP аяга',sku:'SYN-CUP',sale_price:12000,discount_price:10000,is_active:true,updated_at:'2026-12-15T01:00:00Z'}];state.stock=options.stock??7;
   const calls=[],queries=[],clients=[],rpc=[];
   const env={SUPABASE_URL:'http://127.0.0.1:54321',SUPABASE_ANON_KEY:'synthetic-public-key',SUPABASE_SERVICE_ROLE_KEY:'synthetic-service-role-never-used',
     OPENAI_API_KEY:KEY,AGENT_AI_MODEL:'synthetic-test-model',AGENT_META_PAGE_ID:'12345',AGENT_META_PAGE_TOKEN:META,AGENT_ALLOWED_ORIGINS:'http://localhost:4173',...options.env};
@@ -22,17 +25,20 @@ function fixture(options={}) {
     assert.equal(config.global.headers.Authorization,`Bearer ${JWT}`);
     return {auth:{getUser:async token=>{assert.equal(token,JWT);if(options.authHang)return new Promise(()=>{});return {data:{user:options.badJwt?null:{id:ACTOR,is_anonymous:options.anonymous===true}},error:null};}},
       rpc:async(name,args)=>{rpc.push({name,args});if(options.rpcError)return {error:{message:KEY+META}};
-        if(name==='has_permission') {assert.ok(['ai_assistant.use','ai_suggestions.create'].includes(args.required_permission));return {data:!state.revoked&&!(options.readOnly&&args.required_permission==='ai_suggestions.create')};}
+        if(name==='has_permission') {assert.ok(['ai_assistant.use','ai_suggestions.create','products.read','inventory.read'].includes(args.required_permission));return {data:!state.revoked&&!(options.readOnly&&args.required_permission==='ai_suggestions.create')&&(args.required_permission!=='products.read'||state.productsRead)&&(args.required_permission!=='inventory.read'||state.inventoryRead)};}
+        if(name==='core_product_stock')return {data:state.products.filter(row=>args.product_ids.includes(row.id)&&row.is_active).map(row=>({product_id:row.id,quantity:state.stock}))};
         assert.equal(name,'can_access_social_page');assert.equal(args.target_page,PAGE);assert.ok(['read','reply'].includes(args.required_action));
         return {data:options.noPageAccess!==true&&!state.revoked};},
       from:table=>{
         const query={table,filters:[]};queries.push(query);let operation='select',payload;
         query.select=columns=>{query.columns=columns;return query;};query.eq=(name,value)=>{query.filters.push([name,value]);return query;};
         query.in=(name,value)=>{query.filters.push([name,value]);return query;};query.limit=value=>{query.limitValue=value;return query;};
+        query.order=()=>query;query.or=value=>{query.search=value;return query;};
         query.insert=value=>{operation='insert';payload=structuredClone(value);return query;};query.update=value=>{operation='update';payload=structuredClone(value);return query;};
         const resolve=async()=>{
           if(table==='profiles') {profiles++;return {data:{organization_id:options.changedTenant&&profiles>1?OTHER:ORG,status:options.inactive||state.revoked?'disabled':'active'},error:options.sessionRevoked?{code:'42501',message:'private-session-not-live'}:null};}
           if(table==='facebook_pages') return {data:{id:PAGE,organization_id:options.foreignPage?OTHER:ORG,is_active:options.disabledPage!==true,external_page_id:'12345'},error:null};
+          if(table==='products')return {data:structuredClone(state.products.filter(row=>query.filters.every(([name,value])=>Array.isArray(value)?value.includes(row[name]):row[name]===value)))};
           if(table==='social_knowledge_entries') {
             if(options.knowledgeDenied)return {error:{code:'42501',message:JWT}};
             const selected=state.rows.filter(row=>query.filters.every(([name,value])=>Array.isArray(value)?value.includes(row[name]):row[name]===value));
@@ -79,7 +85,8 @@ test('Agent status uses caller JWT and live RLS gates without provider requests 
 test('unconfigured AI/model and a token bound to another Page are reported honestly',async()=>{
   const f=fixture({env:{OPENAI_API_KEY:'',AGENT_AI_MODEL:'',AGENT_META_PAGE_ID:'67890'}});const r=await f.read(await f.submit());
   assert.equal(r.status,200);assert.deepEqual(r.body.capabilities,{aiConfigured:false,facebookConfigured:false,model:null,suggestionOnly:true});assert.equal(f.calls.length,0);
-  assert.equal((await f.read(await f.submit({action:'preview',pageId:PAGE,channel:'messenger',message:'Аяга хэд вэ?',sourceId:SOURCE}))).status,503);
+  const draft=await f.read(await f.submit({action:'preview',pageId:PAGE,channel:'messenger',message:'Аяга хэд вэ?',sourceId:SOURCE}));
+  assert.equal(draft.status,200);assert.equal(draft.body.source,'verified-data-draft');assert.equal(draft.body.model,null);
   assert.equal(f.calls.length,0);
 });
 
@@ -120,12 +127,12 @@ test('preview uses saved scoped knowledge, system/admin instruction separation a
 
 test('generic price questions ask for a product without choosing unrelated knowledge or spending an API request',async()=>{
   const f=fixture();const r=await f.read(await f.submit({action:'preview',pageId:PAGE,channel:'comment',message:'Үнэ хэд вэ?'}));
-  assert.equal(r.status,200);assert.equal(r.body.source,'knowledge-fallback');assert.equal(r.body.needsReview,true);assert.deepEqual(r.body.matchedSources,[]);assert.equal(f.calls.length,0);
+  assert.equal(r.status,200);assert.equal(r.body.source,'verified-data-draft');assert.equal(r.body.needsReview,true);assert.deepEqual(r.body.matchedSources,[]);assert.equal(f.calls.length,0);
 });
 
-test('disabled sources and disabled agent channels cannot reach the model',async()=>{
+test('disabled sources are excluded and disabled AI channels still allow a factual manual draft',async()=>{
   const f=fixture({source:{enabled:false}});assert.equal((await f.submit({action:'preview',pageId:PAGE,channel:'messenger',message:'Аяга хэд вэ?',sourceId:SOURCE})).status,404);assert.equal(f.calls.length,0);
-  const g=fixture({settings:{commentsEnabled:false}});assert.equal((await g.submit({action:'preview',pageId:PAGE,channel:'comment',message:'Аяга хэд вэ?',sourceId:SOURCE})).status,409);assert.equal(g.calls.length,0);
+  const g=fixture({settings:{commentsEnabled:false}});const draft=await g.read(await g.submit({action:'preview',pageId:PAGE,channel:'comment',message:'Аяга хэд вэ?',sourceId:SOURCE}));assert.equal(draft.status,200);assert.equal(draft.body.source,'verified-data-draft');assert.equal(g.calls.length,0);
 });
 
 test('knowledge changes while the model is running reject stale facts',async()=>{
@@ -210,4 +217,38 @@ test('an inactive database source stays editable in load but explicit preview re
   assert.equal(loaded.status,200);assert.equal(loaded.body.sources.length,1);assert.equal(loaded.body.sources[0].enabled,false);
   const preview=await f.read(await f.submit({action:'preview',pageId:PAGE,channel:'messenger',message:'Аяга хэд вэ?',sourceId:SOURCE}));
   assert.equal(preview.status,404);assert.equal(preview.body.error.code,'source_not_found');assert.equal(f.calls.length,0);
+});
+
+test('ERP catalog and Page-linked drafts use live server price and stock with no AI key or sends',async()=>{
+  const f=fixture({empty:true,env:{OPENAI_API_KEY:'',AGENT_AI_MODEL:''}});
+  const call=async(action,input={})=>f.read(await f.submit({action,pageId:PAGE,...input}));
+  const catalog=await call('catalog',{query:'аяга'});assert.equal(catalog.status,200);assert.equal(catalog.body.products[0].price,10000);assert.equal(catalog.body.products[0].stock,7);
+  assert.ok(f.queries.filter(query=>query.table==='products').every(query=>!query.columns.includes('cost_price')));
+  assert.equal((await call('linkProduct',{productId:PRODUCT,price:1})).status,400);
+  assert.equal((await call('linkProduct',{productId:PRODUCT})).status,200);
+  const loaded=await call('load'),linked=loaded.body.sources[0];assert.equal(loaded.body.settings.enabled,false);assert.equal(linked.erpProductId,PRODUCT);assert.ok(!linked.text.includes('10000'));
+  let draft=await call('preview',{channel:'messenger',message:'Үнэ хэд вэ?',sourceId:linked.id});assert.equal(draft.body.source,'verified-data-draft');assert.equal(draft.body.model,null);assert.match(draft.body.text,/10.?000/u);assert.match(draft.body.text,/7 ширхэг/u);
+  f.state.products[0].sale_price=18000;f.state.products[0].discount_price=0;f.state.stock=3;
+  draft=await call('preview',{channel:'messenger',message:'Үнэ хэд вэ?',sourceId:linked.id});assert.match(draft.body.text,/18.?000/u);assert.match(draft.body.text,/3 ширхэг/u);assert.ok(!/10.?000/u.test(draft.body.text));assert.equal(f.calls.length,0);
+});
+
+test('unavailable ERP facts remain unknown and Page delivery settings work in a standalone factual chat',async()=>{
+  const f=fixture({source:{erpProductId:PRODUCT,text:'Хуучин үнэ 99999₮.'},settings:{enabled:false,deliveryConditions:'Зөвхөн Улаанбаатар хотод хүргэнэ.'},inventoryRead:false,env:{OPENAI_API_KEY:''}});
+  let draft=await f.read(await f.submit({action:'preview',pageId:PAGE,channel:'messenger',message:'Аяга хүргэлттэй юу?',sourceId:SOURCE}));
+  assert.match(draft.body.text,/Үлдэгдэл тодорхойгүй/u);assert.ok(!draft.body.text.includes('0 ширхэг'));assert.match(draft.body.text,/Улаанбаатар/u);assert.ok(!draft.body.text.includes('99999'));
+  f.state.productsRead=false;
+  draft=await f.read(await f.submit({action:'preview',pageId:PAGE,channel:'messenger',message:'Аяга хэд вэ?',sourceId:SOURCE}));
+  assert.match(draft.body.text,/Үнэ тодорхойгүй/u);assert.ok(!draft.body.text.includes('10000'));assert.equal(draft.body.needsReview,true);assert.equal(f.calls.length,0);
+  const catalog=await f.read(await f.submit({action:'catalog',pageId:PAGE,query:'аяга'}));assert.equal(catalog.body.catalogAvailable,false);assert.deepEqual(catalog.body.products,[]);
+});
+
+test('delivery conditions persist independently and a linked source can be disabled without accepting client prices',async()=>{
+  const f=fixture({empty:true});const call=async(action,input={})=>f.read(await f.submit({action,pageId:PAGE,...input}));
+  const saved=await call('saveSettings',{settings:{expectedVersion:0,name:settings.name,instructions:settings.instructions,deliveryConditions:'Хүргэлтийн төлбөрийг ажилтан хаягаар тодруулна.',enabled:false,messengerEnabled:true,commentsEnabled:true}});assert.equal(saved.status,200);
+  assert.equal((await call('linkProduct',{productId:PRODUCT})).status,200);let loaded=(await call('load')).body;assert.match(loaded.settings.deliveryConditions,/ажилтан/u);
+  const linked=loaded.sources[0];
+  assert.equal((await call('saveSource',{source:{id:linked.id,expectedVersion:linked.version,kind:'product',title:'Клиент үнэ',text:'Үнэ 1₮',url:'',enabled:false,erpProductId:PRODUCT,price:1}})).status,400);
+  assert.equal((await call('saveSource',{source:{id:linked.id,expectedVersion:linked.version,kind:'product',title:linked.title,text:linked.text,url:'',enabled:false,erpProductId:PRODUCT}})).status,200);
+  loaded=(await call('load')).body;assert.equal(loaded.sources[0].enabled,false);assert.equal(loaded.sources[0].erpProductId,PRODUCT);
+  assert.equal((await call('preview',{channel:'messenger',message:'Үнэ?',sourceId:linked.id})).status,404);assert.equal(f.calls.length,0);
 });

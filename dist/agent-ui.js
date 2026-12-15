@@ -40,8 +40,8 @@
     const service = new global.MomoAgentService(auth);
     const actorId = auth.profile?.id, organizationId = auth.profile?.organizationId ?? auth.profile?.organization_id;
     let disposed = false, pagesLoaded = false, pagesLoading = false, pages = [], pageId = '', model = null;
-    let loading = false, writing = false, settingsDirty = false, sourceDirty = false, generation = 0;
-    let editingId = null, editingVersion = null, settingsVersion = null, archiveArmed = null;
+    let loading = false, writing = false, settingsDirty = false, sourceDirty = false, generation = 0, catalogLoading = false, catalogRequest = 0;
+    let editingId = null, editingVersion = null, editingErpProductId = null, settingsVersion = null, archiveArmed = null, catalogRows = [];
     const current = () => !disposed && global.nexerpAuth === auth && auth.profile?.id === actorId &&
       (auth.profile?.organizationId ?? auth.profile?.organization_id) === organizationId && auth.can?.('ai_assistant.use') === true;
     const writable = () => current() && auth.can?.('ai_suggestions.create') === true;
@@ -57,6 +57,7 @@
     const name = input('agent-name', { type: 'text', maxlength: 120, required: true, placeholder: 'MomoShop туслах' });
     const instructions = textarea('agent-instructions', { rows: 8, maxlength: 8000, required: true,
       placeholder: 'Монголоор, товч бөгөөд эелдэг хариул. Үнэ, үлдэгдлийг зөвхөн хадгалсан мэдээллээс хэл. Мэдээлэл дутуу бол ажилтан шалгана гэж хэл.' });
+    const deliveryConditions = textarea('agent-delivery-conditions', { rows: 3, maxlength: 4000, placeholder: 'Жишээ: Хүргэлтийн бүс, төлбөр, хүргэх хугацаа, авах цэгийн нөхцөл…' });
     const enabled = toggle('agent-enabled', 'AI хариуны санал бэлтгэхийг идэвхжүүлэх');
     const messenger = toggle('agent-messenger', 'Messenger чат');
     const comments = toggle('agent-comments', 'Нийтийн сэтгэгдэл');
@@ -64,6 +65,7 @@
     const settingsSave = button('agent-settings-save', 'Заавар хадгалах', true); settingsSave.type = 'submit';
     const settingsForm = node('form', { id: 'agent-settings-form', className: 'agent-form' }, field('Agent-ийн нэр', name),
       field('AI юу гэж хариулах вэ?', instructions, 'Харилцах өнгө аяс, үнэ, хүргэлт, тодруулах асуулт болон ажилтанд шилжүүлэх нөхцөлөө бичээрэй.'),
+      field('Энэ Page-ийн хүргэлтийн нөхцөл', deliveryConditions, 'Зөвхөн энэ Page-ийн хариунд ашиглана. Тодорхойгүй нөхцөлийг хоосон үлдээж болно.'),
       node('fieldset', { className: 'agent-options' }, node('legend', { text: 'Хариулах суваг' }), enabled,
         node('div', { className: 'agent-channels' }, messenger, comments)),
       node('div', { className: 'agent-form-footer' }, settingsState, settingsSave));
@@ -83,6 +85,13 @@
     const previewMatched = node('p', { id: 'agent-preview-matched', className: 'agent-help' });
     const previewResult = node('div', { id: 'agent-preview-result', className: 'agent-preview-result', hidden: true },
       node('div', { className: 'agent-result-heading' }, node('strong', { text: 'Хариуны санал' }), previewProvider), previewText, previewReview, previewMatched);
+
+    const catalogQuery = input('agent-catalog-query', { type: 'search', maxlength: 120, placeholder: 'ERP барааны нэр эсвэл SKU' });
+    const catalogSearch = button('agent-catalog-search', 'Бараа хайх'); catalogSearch.type = 'submit';
+    const catalogStatus = node('p', { id: 'agent-catalog-status', className: 'agent-help', role: 'status', text: 'ERP-ийн барааг хайж сонгосон Page-тай холбоно. Үнэ, үлдэгдэл ERP-ээс уншигдана.' });
+    const catalogResults = node('div', { id: 'agent-catalog-results', className: 'agent-catalog-results' });
+    const catalogForm = node('form', { id: 'agent-catalog-form', className: 'agent-catalog' }, node('label', { for: 'agent-catalog-query', text: 'ERP бараатай холбох' }),
+      node('div', { className: 'agent-catalog-search-row' }, catalogQuery, catalogSearch), catalogStatus, catalogResults);
 
     const importKind = select('agent-import-kind', [['post', 'Пост'], ['video', 'Бичлэг']]);
     const importReference = input('agent-import-reference', { type: 'text', maxlength: 2048, required: true, placeholder: 'Facebook шууд холбоос эсвэл тоон ID' });
@@ -104,8 +113,10 @@
     const sourceText = textarea('agent-source-text', { rows: 8, maxlength: 12000, required: true, placeholder: 'Одоогийн үнэ, хэмжээ, сонголт, үлдэгдэл, хүргэлтийн нөхцөл, постын текст эсвэл бичлэгт хэлсэн мэдээллээ бичнэ үү.' });
     const sourceEnabled = toggle('agent-source-enabled', 'AI хариулахдаа ашиглана', true);
     const sourceVersion = node('span', { id: 'agent-source-version', className: 'agent-help', text: 'Шинэ мэдээлэл' });
+    const sourceLinkedNote = node('p', { id: 'agent-source-linked-note', className: 'agent-linked-note', hidden: true,
+      text: 'ERP-тэй холбоотой барааны нэр, үнэ, үлдэгдлийг ERP-ийн «Бараа» хэсэгт засна. Энд зөвхөн энэ Page-д ашиглах эсэхийг тохируулна.' });
     const sourceSave = button('agent-source-save', 'Мэдээлэл хадгалах', true); sourceSave.type = 'submit';
-    const sourceForm = node('form', { id: 'agent-source-form', className: 'agent-form' }, field('Төрөл', sourceKind), field('Гарчиг / барааны нэр', sourceTitle),
+    const sourceForm = node('form', { id: 'agent-source-form', className: 'agent-form' }, sourceLinkedNote, field('Төрөл', sourceKind), field('Гарчиг / барааны нэр', sourceTitle),
       field('Эх сурвалжийн холбоос · заавал биш', sourceUrl), field('Баталгаатай мэдээлэл', sourceText), sourceEnabled,
       node('div', { className: 'agent-form-footer' }, sourceVersion, sourceSave));
 
@@ -115,9 +126,9 @@
       node('div', { className: 'panel agent-toolbar' }, field('Facebook Page', pageSelect), node('div', { className: 'agent-toolbar-copy' }, scope, permissionsNote), reload),
       status, error, feedback,
       node('div', { className: 'agent-layout' }, card('agent-settings-heading', '01', 'AI хэрхэн хариулах вэ?', 'Заавар болон сувгийн тохиргоо сонгосон Page-д хадгалагдана.', settingsForm),
-        card('agent-preview-heading', '02', 'Үйлчлүүлэгчид юу гэж хэлэх вэ?', 'Хадгалсан заавар, мэдээллээр хариуны санал бэлтгэнэ.', previewForm, previewResult)),
+        card('agent-preview-heading', '02', 'Туршилтын чат', 'Messenger холбохгүйгээр асуултаа бичиж, хадгалсан мэдээллээр хариуг туршина.', previewForm, previewResult)),
       card('agent-knowledge-heading', '03', 'AI-ийн ашиглах мэдээлэл', 'Үнэ, үлдэгдэл, нөхцөл өөрчлөгдөхөд энд шинэчилнэ. Ашиглахгүй мэдээллийг идэвхгүй болгож эсвэл архивлана.',
-        importForm, node('div', { className: 'agent-knowledge-layout' },
+        catalogForm, importForm, node('div', { className: 'agent-knowledge-layout' },
           node('div', { className: 'agent-source-browser' }, node('div', { className: 'agent-source-toolbar' }, field('Мэдээллийн төрөл', sourceFilter), sourceCount), sourceList),
           node('div', { className: 'agent-source-editor' }, node('div', { className: 'agent-editor-heading' }, sourceHeading, newSource), sourceForm))));
 
@@ -129,8 +140,9 @@
     function hasDirty() { return settingsDirty || sourceDirty; }
     function discardDirty(text) { return !hasDirty() || global.confirm(text); }
     function resetSource() {
-      editingId = null; editingVersion = null; archiveArmed = null; sourceDirty = false; sourceForm.reset();
+      editingId = null; editingVersion = null; editingErpProductId = null; archiveArmed = null; sourceDirty = false; sourceForm.reset(); sourceLinkedNote.hidden = true;
       sourceHeading.textContent = 'Мэдээлэл нэмэх'; sourceVersion.textContent = 'Шинэ мэдээлэл';
+      sourceSave.textContent = 'Мэдээлэл хадгалах';
     }
     function updateControls() {
       const unavailable = !model || loading || writing || !writable();
@@ -145,12 +157,16 @@
       view.setAttribute('aria-busy', String(pagesLoading || loading || writing));
       if (model) {
         const settings = model.settings, capabilities = model.capabilities || {};
-        const channelEnabled = previewChannel.value === 'comment' ? settings.commentsEnabled : settings.messengerEnabled;
-        previewSubmit.disabled = unavailable || !capabilities.aiConfigured || !settings.enabled || !channelEnabled || hasDirty();
+        previewSubmit.disabled = unavailable || hasDirty();
         importSubmit.disabled = unavailable || !capabilities.facebookConfigured;
-        previewHint.textContent = !writable() ? 'Танд зөвхөн харах эрх байна.' : hasDirty() ? 'Өөрчлөлтөө эхлээд хадгалаарай.' : !capabilities.aiConfigured ? 'AI түлхүүрийн тохиргоо хүлээгдэж байна.' :
-          !settings.enabled || !channelEnabled ? 'Энэ сувгийн санал бэлтгэх тохиргоог идэвхжүүлж хадгална уу.' : 'Хадгалсан зааврыг ашиглана.';
+        previewHint.textContent = !writable() ? 'Танд зөвхөн харах эрх байна.' : hasDirty() ? 'Өөрчлөлтөө эхлээд хадгалаарай.' :
+          capabilities.aiConfigured && settings.enabled ? 'Хадгалсан заавар, баталгаатай ERP мэдээллийг ашиглана.' : 'ERP-ийн баталгаатай мэдээллээр хариу бэлтгэнэ. AI загварын холболт шаардахгүй.';
       } else previewHint.textContent = pageId ? 'Page-ийн тохиргоог ачаална уу.' : 'Page сонгоно уу.';
+      if (editingErpProductId) for (const control of [sourceKind, sourceTitle, sourceUrl, sourceText]) control.disabled = true;
+      catalogQuery.disabled = catalogSearch.disabled = !model || loading || writing || catalogLoading;
+      for (const control of catalogResults.querySelectorAll('[data-agent-link-product]')) {
+        control.disabled = !model || loading || writing || catalogLoading || !writable() || model.sources.some(source => source.erpProductId === control.dataset.agentLinkProduct);
+      }
       permissionsNote.textContent = writable() ? 'Заавар, барааны мэдээлэл засах эрхтэй.' : 'Танд зөвхөн мэдээлэл харах эрх байна.';
     }
     function renderCapabilities() {
@@ -159,7 +175,7 @@
       status.classList.toggle('pending', capabilities.aiConfigured !== true);
       status.textContent = capabilities.aiConfigured
         ? `AI түлхүүр тохируулсан · ${capabilities.model || 'OpenAI'}. Хариу туршиж хандалтыг шалгана. Хадгалсан тохиргоо Facebook рүү шууд хариу илгээхгүй.`
-        : 'AI түлхүүрийн тохиргоо дуусаагүй байна. Заавар болон барааны мэдээллээ хадгалж болно. AI хариу үүсгэх холболт хүлээгдэж байна.';
+        : 'AI түлхүүр хүлээгдэж байна. ERP-ийн баталгаатай мэдээллээр туршилтын хариу одоо бэлтгэнэ. Энэ нь AI загварын хариу биш; Facebook рүү илгээхгүй.';
       importHint.textContent = capabilities.facebookConfigured
         ? 'Сонгосон Page-ийн пост, бичлэгийн тайлбарыг авна. Бичлэгт хэлсэн нэмэлт мэдээллийг доор текстээр оруулна уу.'
         : 'Facebook-ээс унших холболт бэлэн биш байна. Пост, бичлэгийн текст болон барааны мэдээллийг гараар нэмж болно.';
@@ -168,7 +184,7 @@
       if (!model || settingsDirty) return;
       const settings = model.settings;
       settingsVersion = settings.version;
-      name.value = settings.name || ''; instructions.value = settings.instructions || '';
+      name.value = settings.name || ''; instructions.value = settings.instructions || ''; deliveryConditions.value = settings.deliveryConditions || '';
       enabled.querySelector('input').checked = settings.enabled === true;
       messenger.querySelector('input').checked = settings.messengerEnabled === true;
       comments.querySelector('input').checked = settings.commentsEnabled === true;
@@ -180,13 +196,46 @@
       for (const source of model?.sources || []) if (source.enabled) previewSource.append(node('option', { value: source.id, text: `${kinds[source.kind] || source.kind} · ${source.title}` }));
       if ([...previewSource.options].some(option => option.value === previous)) previewSource.value = previous;
     }
+    function amount(value, suffix = '') {
+      return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? new Intl.NumberFormat('mn-MN', { maximumFractionDigits: 2 }).format(value) + suffix : 'Тодорхойгүй';
+    }
+    function factsList(product) {
+      const result = node('dl', { className: 'agent-product-facts' });
+      const values = [['Үнэ', amount(product.price, ' ₮')], ['Үлдэгдэл', product.stockKnown === false ? 'Тодорхойгүй' : amount(product.stock)]];
+      if (typeof product.salePrice === 'number' && product.salePrice !== product.price) values.splice(1, 0, ['Үндсэн үнэ', amount(product.salePrice, ' ₮')]);
+      for (const [label, value] of values) result.append(node('div', {}, node('dt', { text: label }), node('dd', { text: value })));
+      return result;
+    }
+    function renderCatalog() {
+      catalogResults.replaceChildren();
+      for (const product of catalogRows) {
+        const linked = model?.sources.some(source => source.erpProductId === product.id);
+        const row = node('article', { className: 'agent-catalog-card', 'data-agent-catalog-product': product.id },
+          node('div', { className: 'agent-catalog-heading' }, node('strong', { text: product.name || 'ERP бараа' }), node('span', { className: 'agent-tag', text: product.sku || 'SKU байхгүй' })), factsList(product));
+        if (typeof product.instructions === 'string' && product.instructions) row.append(help(product.instructions));
+        const footer = node('div', { className: 'agent-catalog-footer' }, help(product.updatedAt ? 'ERP шинэчлэлт · ' + dateText(product.updatedAt) : 'Сүүлийн шинэчлэлтийн цаг тодорхойгүй'));
+        if (writable()) {
+          const link = button('', linked ? 'Энэ Page-д холбогдсон' : 'Энэ Page-д холбох', !linked);
+          link.removeAttribute('id'); link.dataset.agentLinkProduct = product.id; link.disabled = linked || loading || writing || catalogLoading;
+          link.addEventListener('click', () => perform(async (capturedPage, guard) => {
+            const next = await service.linkProduct(capturedPage, { productId: product.id });
+            if (!guard()) return;
+            adopt(next); renderCatalog(); message(feedback, 'ERP бараа энэ Page-д холбогдлоо. Үнэ, үлдэгдлийг хариу бэлтгэх бүрд ERP-ээс авна.');
+          }));
+          footer.append(link);
+        }
+        row.append(footer); catalogResults.append(row);
+      }
+    }
     function editSource(source) {
       if (!writable() || writing || loading) return;
       if (sourceDirty && !global.confirm('Хадгалаагүй мэдээллээ орхиод өөр эх сурвалж засах уу?')) return;
-      editingId = source.id; editingVersion = source.version; sourceDirty = false; archiveArmed = null;
+      editingId = source.id; editingVersion = source.version; editingErpProductId = source.erpProductId || null; sourceDirty = false; archiveArmed = null;
       sourceHeading.textContent = 'Мэдээлэл шинэчлэх'; sourceKind.value = source.kind; sourceTitle.value = source.title;
       sourceUrl.value = source.url || ''; sourceText.value = source.text; sourceEnabled.querySelector('input').checked = source.enabled === true;
       sourceVersion.textContent = `Хувилбар ${source.version} · ${dateText(source.updatedAt)}`;
+      sourceLinkedNote.hidden = !editingErpProductId;
+      sourceSave.textContent = editingErpProductId ? 'Ашиглах тохиргоо хадгалах' : 'Мэдээлэл хадгалах';
       renderSources(); updateControls(); sourceTitle.focus();
     }
     function renderSources() {
@@ -199,9 +248,13 @@
       }
       for (const source of visible) {
         const row = node('article', { className: 'agent-source-card' + (source.id === editingId ? ' selected' : ''), 'data-agent-source': source.id });
-        row.append(node('div', { className: 'agent-source-meta' }, node('span', { className: 'agent-tag', text: kinds[source.kind] || source.kind }),
+        row.append(node('div', { className: 'agent-source-meta' }, node('span', { className: 'agent-tag', text: source.erpProductId ? 'ERP бараа' : kinds[source.kind] || source.kind }),
           node('span', { className: source.enabled ? 'agent-source-active' : 'agent-source-inactive', text: source.enabled ? 'Ашиглаж байгаа' : 'Идэвхгүй' })),
         node('h3', { text: source.title }), node('p', { className: 'agent-source-excerpt', text: source.text.length > 190 ? source.text.slice(0, 190) + '…' : source.text }));
+        if (source.erpProductId) {
+          if (source.facts && typeof source.facts === 'object') row.append(factsList(source.facts));
+          row.append(help('Үнэ, үлдэгдлийг хариу бэлтгэх бүрд ERP-ээс шинэчилж авна.'));
+        }
         if (source.url) {
           try {
             const url = new URL(source.url);
@@ -233,7 +286,7 @@
     }
     function adopt(snapshot) {
       if (!snapshot?.settings || !Array.isArray(snapshot.sources)) throw new Error('Agent-ийн мэдээллийн бүтэц буруу байна. Дахин ачаална уу.');
-      model = snapshot; clearPreview(); renderSettings(); renderCapabilities(); renderSources(); renderSourceOptions(); updateControls();
+      model = snapshot; clearPreview(); renderSettings(); renderCapabilities(); renderSources(); renderSourceOptions(); renderCatalog(); updateControls();
     }
     async function loadPage() {
       if (!current() || !pageId || writing) return;
@@ -283,7 +336,9 @@
     pageSelect.addEventListener('change', () => {
       if (writing) { pageSelect.value = pageId; return; }
       if (!discardDirty('Хадгалаагүй өөрчлөлтөө орхиод өөр Page сонгох уу?')) { pageSelect.value = pageId; return; }
-      pageId = pageSelect.value; generation++; model = null; settingsDirty = false; settingsVersion = null; resetSource(); settingsForm.reset(); clearPreview(); clearMessages();
+      pageId = pageSelect.value; generation++; catalogRequest++; catalogLoading = false; catalogRows = []; catalogResults.replaceChildren(); catalogQuery.value = '';
+      catalogStatus.textContent = 'ERP-ийн барааг хайж сонгосон Page-тай холбоно. Үнэ, үлдэгдэл ERP-ээс уншигдана.';
+      model = null; settingsDirty = false; settingsVersion = null; resetSource(); settingsForm.reset(); clearPreview(); clearMessages();
       updateScope(); renderSources(); renderSourceOptions(); updateControls();
       if (pageId) loadPage(); else status.textContent = 'Page сонгоод хадгалсан мэдээлэл, заавраа удирдана.';
     });
@@ -293,6 +348,24 @@
       if (!pagesLoaded || !pageId) { pagesLoaded = false; ensurePages(); } else loadPage();
     });
     sourceFilter.addEventListener('change', renderSources);
+    catalogForm.addEventListener('submit', async event => {
+      event.preventDefault();
+      if (!current() || !model || !pageId || loading || writing || catalogLoading) return;
+      const epoch = generation, requestId = ++catalogRequest, capturedPage = pageId;
+      catalogLoading = true; catalogStatus.classList.remove('error'); catalogStatus.textContent = 'ERP барааг хайж байна…'; updateControls();
+      try {
+        const result = await service.catalog(capturedPage, catalogQuery.value.trim());
+        if (!current() || epoch !== generation || capturedPage !== pageId || requestId !== catalogRequest) return;
+        catalogRows = result.products;
+        catalogStatus.textContent = catalogRows.length ? `${catalogRows.length} ERP бараа олдлоо. Холбох бараагаа сонгоно уу.` : 'Тохирох ERP бараа олдсонгүй. Нэр эсвэл SKU-г өөрчилж хайна уу.';
+        renderCatalog();
+      } catch (issue) {
+        if (current() && epoch === generation && requestId === catalogRequest) {
+          catalogRows = []; catalogResults.replaceChildren(); catalogStatus.classList.add('error');
+          catalogStatus.textContent = issue.message || 'ERP каталогийг уншиж чадсангүй. Бусад мэдээллээ хадгалж болно.';
+        }
+      } finally { if (current() && epoch === generation && requestId === catalogRequest) { catalogLoading = false; updateControls(); } }
+    });
     settingsForm.addEventListener('input', () => { settingsDirty = true; settingsState.textContent = 'Хадгалаагүй өөрчлөлт байна'; clearPreview(); updateControls(); });
     sourceForm.addEventListener('input', () => { sourceDirty = true; sourceVersion.textContent = 'Хадгалаагүй өөрчлөлт байна'; clearPreview(); updateControls(); });
     for (const eventName of ['input', 'change']) previewForm.addEventListener(eventName, () => { clearPreview(); updateControls(); });
@@ -304,6 +377,7 @@
       event.preventDefault();
       perform(async (capturedPage, guard) => {
         const next = await service.saveSettings(capturedPage, { expectedVersion: settingsVersion, name: name.value.trim(), instructions: instructions.value.trim(),
+          deliveryConditions: deliveryConditions.value.trim(),
           enabled: enabled.querySelector('input').checked, messengerEnabled: messenger.querySelector('input').checked, commentsEnabled: comments.querySelector('input').checked });
         if (!guard()) return;
         settingsDirty = false; adopt(next); message(feedback, 'Хариулах заавар хадгалагдлаа. Дараагийн саналд ашиглана.');
@@ -313,7 +387,8 @@
       event.preventDefault();
       perform(async (capturedPage, guard) => {
         const next = await service.saveSource(capturedPage, { ...(editingId ? { id: editingId, expectedVersion: editingVersion } : {}), kind: sourceKind.value,
-          title: sourceTitle.value.trim(), text: sourceText.value.trim(), url: sourceUrl.value.trim(), enabled: sourceEnabled.querySelector('input').checked });
+          title: sourceTitle.value.trim(), text: sourceText.value.trim(), url: sourceUrl.value.trim(), enabled: sourceEnabled.querySelector('input').checked,
+          ...(editingErpProductId ? { erpProductId: editingErpProductId } : {}) });
         if (!guard()) return;
         resetSource(); adopt(next); message(feedback, 'Мэдээлэл хадгалагдлаа. Дараагийн AI саналд шинэ мэдээлэл ашиглана.');
       });
@@ -333,7 +408,7 @@
         const result = await service.preview(capturedPage, { channel: previewChannel.value, message: previewMessage.value.trim(), ...(previewSource.value ? { sourceId: previewSource.value } : {}) });
         if (!guard()) return;
         if (typeof result?.text !== 'string') throw new Error('AI хариуны бүтэц буруу байна.');
-        previewText.textContent = result.text; previewProvider.textContent = result.model || (result.source === 'knowledge-fallback' ? 'Ажилтан шалгана' : 'Хариуны санал');
+        previewText.textContent = result.text; previewProvider.textContent = result.source === 'verified-data-draft' ? 'ERP баримтаар · AI загвар биш' : result.model || (result.source === 'knowledge-fallback' ? 'Ажилтан шалгана' : 'Хариуны санал');
         previewReview.hidden = result.needsReview !== true;
         previewMatched.textContent = Array.isArray(result.matchedSources) && result.matchedSources.length ? 'Ашигласан мэдээлэл: ' + result.matchedSources.map(source => source.title).join(', ') : 'Тохирох мэдээлэл тодорхойгүй.';
         previewResult.hidden = false; message(feedback, 'Туршилтын хариу бэлэн боллоо. Facebook рүү илгээгээгүй.');
