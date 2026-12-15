@@ -1,0 +1,56 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-12-15",
+  "scope": "MOMO ERP report comparison release",
+  "release": {
+    "codeCommit": "281ab12",
+    "mergedProductionCommit": "891586cf339c1c466bb00e567300282fbc313a53",
+    "origin": "https://erp.momoshop.mn",
+    "gitPush": "PASS branch and main",
+    "vercel": "PASS success",
+    "deployment": "https://vercel.com/momoshop1/momo-erp/G52ydEedgJY8QaKVvAaHrZveMNmh"
+  },
+  "verification": {
+    "focusedLocalTests": "PASS 4/4, isolated synthetic users and data only",
+    "curatedBuild": "PASS 41 public files; legacy catalog excluded",
+    "deployedStaticFiles": "PASS 42 files, 41 exact Git blobs at production commit",
+    "runtimeProject": "PASS lxjkkqypiwnnrjmnpick, existing public runtime unchanged",
+    "legacyWholeSiteValidator": {
+      "status": "FAIL",
+      "code": "two_module_default_invalid",
+      "reason": "The old two-module validator expects an authorized orders route to redirect to Inbox. Existing upstream 1aae653 intentionally activated permission-bound operational modules, so this pre-existing expectation conflicts with current navigation. All exact deployed file checks passed before this assertion.",
+      "unrelatedNavigationChangedByThisTask": false,
+      "rawEvidence": "report-two-period-production-http.json"
+    },
+    "authenticatedProductionSyntheticWriteTest": "SKIPPED; no real employee or report changes performed",
+    "broadRepeatedRegressionAndAudit": "SKIPPED"
+  },
+  "dataRetention": {
+    "beforeUtc": "2026-12-15T05:26:54.15302Z",
+    "afterUtc": "2026-12-15T05:38:53.812512Z",
+    "reportsBeforeAndAfter": 12,
+    "assignmentsBeforeAndAfter": 18,
+    "storedNumericTargetValuesBeforeAndAfter": 14,
+    "reportFingerprintUnchanged": true,
+    "roleFingerprintUnchanged": true,
+    "assignmentCanonicalJsonFingerprintUnchanged": true,
+    "roleGrantCanonicalJsonFingerprintUnchanged": true,
+    "note": "Canonical JSON sort is used for composite-key assignments/grants; an initial differently sorted post-read was normalized before comparison.",
+    "reportFingerprint": "30843b2ea0f650f71db41c98989d943c",
+    "assignmentFingerprint": "1a796de6b5e26d124aee7aeed64f9608",
+    "roleFingerprint": "ed655316271f1b2aed2c6f4068f7b642",
+    "roleGrantFingerprint": "53ee3e29a2776f5e897501e2c33b39a2",
+    "latestDatabaseMigrationBeforeAndAfter": "20261214130440",
+    "productionBusinessSchemaOrPermissionWrites": 0
+  },
+  "rollbackAndSafety": {
+    "existingBackupPhysicalArchiveAndManifestHash": "PASS",
+    "existingRestoreEvidence": "role-admin-data-retention.json",
+    "newFullDataRestore": "SKIPPED; frontend-only release",
+    "rollback": "Revert only the report frontend changes introduced by 281ab12, preserving unrelated later main changes; no database rollback needed.",
+    "concurrentMainChanges": "Preserved existing MOMO ERP main, report files do not overlap",
+    "automaticReview": "Initial merge rejected as potentially related to AutoBoost; same merge accepted after read-only origin, disjoint file and already successful MOMO ERP Vercel deployment evidence. No bypass or external project mutation."
+  },
+  "unchangedSystems": ["AutoBoost", "SAGE", "Messenger Bot", "OpenAI projects/API keys", "paid service configuration"],
+  "remaining": "Report features published; use normal staff workflow. Old whole-site two-module validator remains incompatible with already activated operational navigation; no unrelated fix added."
+}
