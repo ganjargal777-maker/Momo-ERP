@@ -11,9 +11,11 @@
   const fmt=v=>number(v)===null?'—':new Intl.NumberFormat('mn-MN',{maximumFractionDigits:2}).format(number(v));
   const chunks=(rows,size)=>Array.from({length:Math.ceil(rows.length/size)},(_,i)=>rows.slice(i*size,(i+1)*size));
   const key=m=>JSON.stringify([text(m?.key),text(m?.unit)]);
+  const impactColor=m=>m.change?.impact==='positive'?'197B5B':m.change?.impact==='negative'?'C2343D':STYLE.muted;
+  const impactLabel=m=>({positive:'Сайжирсан',negative:'Муудсан',neutral:'Өөрчлөлтгүй',unknown:'Үнэлэх суурь алга'}[m.change?.impact]||'Үнэлэх суурь алга');
   function metric(raw){
     const actual=raw?.available===false?null:number(raw?.actual),previous=number(raw?.previous),unit=text(raw?.unit);
-    const change=actual===null||previous===null?null:unit==='%'?{value:actual-previous,unit:'пункт'}:previous===0?null:{value:(actual-previous)/Math.abs(previous)*100,unit:'%'};
+    const known=actual!==null&&previous!==null,delta=known?actual-previous:null,percent=known&&previous!==0?(actual-previous)/Math.abs(previous)*100:null,change=global.MomoReportModel?.comparison?global.MomoReportModel.comparison(actual,previous,unit,raw):{delta,deltaUnit:unit==='%'?'пункт':unit,percent,impact:known&&delta===0?'neutral':'unknown'};
     return {label:text(raw?.label||raw?.key)||'Үзүүлэлт',scope:text(raw?.scope),unit,actual,previous,change,reason:text(raw?.reason||raw?.source),partial:raw?.partial===true||raw?.available===false};
   }
   function erpMetrics(automatic){
@@ -65,10 +67,12 @@
     if(c.current.from!==from||c.current.to!==to)throw Error('Харьцуулалтын одоогийн хугацаа эх тайлантай тохирохгүй байна.');
     const range=v=>v.from+' — '+v.to;return{current:range(c.current),previous:range(c.previous),description:'1-р үе: '+range(c.previous)+' / 2-р үе: '+range(c.current)};
   }
+  function filterDescription(input){const names={department_id:'Алба',branch_id:'Салбар',team_id:'Баг',employee_id:'Ажилтан'};return Object.entries(names).filter(([key])=>input?.filters?.[key]).map(([key,label])=>label+': '+(text(input.filterLabels?.[key])||text(input.filters[key]))).join(' · ');}
+  function analysisSections(input){const a=input?.analysis;if(!a||!['evidence','ai'].includes(a.mode))return[];return[{label:a.mode==='ai'?'AI анализ':'Өгөгдөлд суурилсан дүгнэлт',value:text(a.summary)},...['findings','recommendations','limitations'].map((key,i)=>({label:['Ажиглалт, боломжит шалтгаан','Сайжруулах санал','Өгөгдлийн хязгаарлалт'][i],value:array(a[key]).map(text).filter(Boolean).join('\n')}))].filter(p=>p.value);}
   function normalize(input,state){
     const M=global.MomoReportModel;
     if(!M||typeof input!=='object'||input===null)throw Error('Хурлын тайлангийн мэдээлэл буруу байна.');
-    M.date(input.from);M.date(input.to);if(input.from>input.to||!Object.hasOwn(M.kinds,input.kind))throw Error('Хурлын тайлангийн хугацаа буруу байна.');
+    M.date(input.from);M.date(input.to);if(input.from>input.to||!['daily','weekly','monthly','custom','quarterly'].includes(input.kind))throw Error('Хурлын тайлангийн хугацаа буруу байна.');
     const management=input.management;
     if(management?.source!=='momo_erp'||management.department?.template_key!=='management'||!management.department.id||management.from!==input.from||management.to!==input.to||!Array.isArray(management.components)||!Array.isArray(management.manual?.rows)||!Array.isArray(management.current?.metrics)||!Array.isArray(management.previous?.metrics))throw Error('Удирдлагын нэгдсэн тайлангийн эрхийг дахин шалгаж татна уу.');
     if(!Array.isArray(input.departments)||input.departments.length>5)throw Error('Албадын тайлангийн жагсаалт буруу байна.');
@@ -81,7 +85,7 @@
     }
     const allRows=[...management.manual.rows,...management.components.flatMap(c=>array(c?.rows)),...input.departments.flatMap(d=>[...d.rows,...array(d.automatic?.manual?.rows),...array(d.automatic?.components).flatMap(c=>array(c?.rows))])];
     for(const row of allRows)if(row?.organization_id&&row.organization_id!==state.organization)throw Error('Өөр байгууллагын тайланг экспортлохгүй.');
-    return {periods:comparisonLabels(input,input.from,input.to),from:input.from,to:input.to,kind:input.kind,management,workPlan:normalizeWorkPlan(input.workPlan,input,state),workPlanStatus:['unavailable','range_unsupported','not_authorized'].includes(input.workPlanStatus)?input.workPlanStatus:'',departments:[...Object.entries(TYPES)].map(([type,title])=>({...departments.get(type),type,title,rows:array(departments.get(type)?.rows)}))};
+    return {periods:comparisonLabels(input,input.from,input.to),filterDescription:filterDescription(input),analysis:analysisSections(input),from:input.from,to:input.to,kind:input.kind,management,workPlan:normalizeWorkPlan(input.workPlan,input,state),workPlanStatus:['unavailable','range_unsupported','not_authorized'].includes(input.workPlanStatus)?input.workPlanStatus:'',departments:[...Object.entries(TYPES)].map(([type,title])=>({...departments.get(type),type,title,rows:array(departments.get(type)?.rows)}))};
   }
   function loadedLogo(){
     const image=global.document?.querySelector?.('.brand-mark img');
@@ -113,7 +117,7 @@
         for(const [page,rows]of chunks(rawRows,6).entries()){
           const {s,box}=base({title:title+(rawRows.length>6?' '+(page+1)+'/'+Math.ceil(rawRows.length/6):''),subtitle});
           const columnWidths=widths??cols.map((_,i)=>i===0?2.7:6.4/Math.max(1,cols.length-1));
-          const body=rows.map((r,rowIndex)=>cols.map((i,column)=>{const full=typeof r[i]==='number'?fmt(r[i]):text(r[i])||'—',limit=Math.max(14,Math.floor(columnWidths[column]*16));if(full.length>limit){details.push((text(r[0])||'Мөр '+(page*6+rowIndex+1))+' / '+headers[i]+': '+full);return full.slice(0,limit-1)+'…';}return full;}));
+          const body=rows.map((r,rowIndex)=>cols.map((i,column)=>{const full=typeof r[i]==='number'?fmt(r[i]):text(r[i]?.text??r[i])||'—',limit=Math.max(14,Math.floor(columnWidths[column]*16));let display=full;if(full.length>limit){details.push((text(r[0])||'Мөр '+(page*6+rowIndex+1))+' / '+headers[i]+': '+full);display=full.slice(0,limit-1)+'…';}return r[i]?.color?{text:display,options:{color:r[i].color}}:display;}));
           const head=cols.map(i=>({text:headers[i],options:{bold:true,color:STYLE.background,fill:STYLE.ink}}));
           s.addTable([head,...body],{x:.45,y:1.4,w:9.1,colW:columnWidths,fontFace:STYLE.bodyFont,fontSize:10.5,color:STYLE.ink,border:{type:'solid',pt:.4,color:STYLE.rule},fill:STYLE.background,margin:4,autoPage:false,rowH:.48,headerRows:1});
           box('—: Бөглөгдөөгүй. Хоосон утгыг 0 гэж тооцоогүй.',{x:.5,y:4.91,w:9,h:.15,fontSize:7.5,color:STYLE.muted});
@@ -122,7 +126,7 @@
       }
     }
     function metricSlides(title,values,subtitle){
-      table(title,['Үзүүлэлт','Нэгж','Өмнөх үе','Одоогийн үе','Өөрчлөлт'],values.map(m=>[m.label+(m.scope?'\n'+m.scope:''),m.unit,m.previous,m.actual,m.change?fmt(m.change.value)+' '+m.change.unit:null]),subtitle+' / '+report.periods.description,[3.1,.6,1.8,1.8,1.8]);
+      table(title,['Үзүүлэлт','Нэгж','Өмнөх үе','Одоогийн үе','Өөрчлөлт · дүн','Өөрчлөлт · %','Үнэлгээ'],values.map(m=>[m.label+(m.scope?'\n'+m.scope:''),m.unit,m.previous,m.actual,...[fmt(m.change?.delta)+' '+(m.change?.deltaUnit||m.unit),fmt(m.change?.percent)+' %',impactLabel(m)].map(value=>({text:value,color:impactColor(m)}))]),subtitle+' / '+report.periods.description,[2.7,.55,1.2,1.2,1.3,1,1.15]);
       const reasons=values.filter(m=>m.partial||m.reason&&m.reason!=='erp').map(m=>m.label+': '+(m.reason||(m.partial?'Мэдээлэл дутуу':'')));
       if(reasons.length)paragraphs(title+' / Хамрах хүрээ',reasons.join('\n\n'),subtitle);
       const byUnit=new Map();for(const m of values)if(m.actual!==null&&m.previous!==null){if(!byUnit.has(m.unit))byUnit.set(m.unit,[]);byUnit.get(m.unit).push(m);}
@@ -161,6 +165,8 @@
     const agendaRows=[['Өмнөх хугацааны гүйцэтгэл','Удирдлагын нэгдсэн үзүүлэлт'],...report.departments.map((d,i)=>[String(i+1).padStart(2,'0'),d.title])];
     agendaRows.forEach(([index,title],i)=>{const y=1.53+i*.5;agenda.box(index,{x:.65,y,w:2.9,h:.3,fontSize:i?16:11,bold:i>0});agenda.box(title,{x:3.65,y,w:5.7,h:.35,fontSize:13});});
     metricSlides('Удирдлагын нэгдсэн үзүүлэлт',erpMetrics(report.management),period);
+    if(report.filterDescription)paragraphs('Сонгосон хүрээ',report.filterDescription,report.periods.description);
+    for(const p of report.analysis)paragraphs(p.label,p.value,report.periods.description);
     if(array(report.management.warnings).length)paragraphs('Удирдлагын тайлбар',report.management.warnings.join('\n\n'),period);
     for(const [index,department]of report.departments.entries()){
       const divider=base({divider:true});divider.s.addShape(deck.ShapeType.line,{x:0,y:1.046,w:10,h:0,line:{color:STYLE.ink,width:1}});
