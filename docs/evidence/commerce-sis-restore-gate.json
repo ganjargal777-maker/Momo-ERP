@@ -1,0 +1,112 @@
+{
+  "schemaVersion": 1,
+  "status": "PASS",
+  "scope": "full-current-Auth-application-archive-SIS-bridge-and-retained-rollback",
+  "projectRef": "lxjkkqypiwnnrjmnpick",
+  "startedAtUtc": "2026-12-15T09:49:17.495Z",
+  "productionWrites": 0,
+  "productionConnections": 0,
+  "externalProviderRequests": 0,
+  "rawRowsPrinted": false,
+  "credentialsPrinted": false,
+  "checks": [
+    {
+      "name": "current_full_archive_hash_manifest_owner_acl",
+      "status": "PASS",
+      "sourceTables": 154,
+      "schemas": 17,
+      "realAuthIncluded": true
+    },
+    {
+      "name": "owner_only_local_database_no_network_no_published_ports",
+      "status": "PASS"
+    },
+    {
+      "name": "full_archive_all_table_source_counts_match_actual_Auth_application_history",
+      "status": "PASS",
+      "tables": 154
+    },
+    {
+      "name": "new_commerce_public_apis_do_not_overwrite_existing_production_routines",
+      "status": "PASS"
+    },
+    {
+      "name": "existing_legacy_SIS_routines_and_grants_unchanged",
+      "status": "PASS"
+    },
+    {
+      "name": "SIS_forward_migration_original_rows_and_baseline_column_types_retained",
+      "status": "PASS",
+      "tables": 154
+    },
+    {
+      "name": "new_public_apis_auth_only_no_anon_service_role_execution",
+      "status": "PASS",
+      "apis": 3
+    },
+    {
+      "name": "SIS_missing_session_denied",
+      "status": "PASS"
+    },
+    {
+      "name": "SIS_rollback_revoke_new_apis_disable_controls_retain_every_original_row",
+      "status": "PASS",
+      "tables": 154
+    }
+  ],
+  "protectedDiagnosticsDirectory": "C:\\Users\\begii\\AppData\\Local\\Temp\\MomoERP-commerce-restore-1e738817-cc80-4e0f-bbf0-41f4b5bb4672",
+  "migrations": [
+    {
+      "file": "20261215073713_sis_catalog_products_bridge.sql",
+      "sha256": "382e05ad0fe1344d88e19d439435309da7b2caef4907d66ccbb26e7f9704dc7e",
+      "rollbackSha256": "ef7792a562e84317685fc34e5357c77f430bccbf6512973e5fb57da329bd4658"
+    }
+  ],
+  "backup": {
+    "archiveSha256": "36c7070f54fed752786cbca98cc9f0ca5d5431bef478ed6dede262fe8e8298e8",
+    "manifestSha256": "5253478a60a95a927cd28f979dd195942773d0ebdeb5144f831bae300a85b6ff",
+    "capturedAtUtc": "2026-12-15T09:48:13.886Z",
+    "sourceTables": 154,
+    "schemas": 17,
+    "singleSnapshot": true,
+    "ownerOnlyAclVerified": true
+  },
+  "isolation": {
+    "postgresMajor": 17,
+    "imageId": "sha256:b3bfedb107413abb3b8cb0d0874b0414a1dceb3d55bc0c778de6ad22d1f7dc86",
+    "network": "none",
+    "publishedPorts": 0,
+    "hostVolumes": 0,
+    "sqlTransport": "owned-container-Unix-socket"
+  },
+  "originalRows": 1334,
+  "afterApply": {
+    "status": "PASS",
+    "tables": 154,
+    "baselineRows": 1334,
+    "currentRows": 1334,
+    "additionalRows": 0,
+    "baselineAggregateHmac": "9feac8c45922fbd8bbb815d4770dcbc044998722d8eb0b085480839112a02420",
+    "currentAggregateHmac": "9feac8c45922fbd8bbb815d4770dcbc044998722d8eb0b085480839112a02420",
+    "exactProjectionEqual": true,
+    "originalRowMultiplicityPreserved": true,
+    "rowsPrinted": false,
+    "keyPrinted": false
+  },
+  "afterRollback": {
+    "status": "PASS",
+    "tables": 154,
+    "baselineRows": 1334,
+    "currentRows": 1334,
+    "additionalRows": 0,
+    "baselineAggregateHmac": "9feac8c45922fbd8bbb815d4770dcbc044998722d8eb0b085480839112a02420",
+    "currentAggregateHmac": "9feac8c45922fbd8bbb815d4770dcbc044998722d8eb0b085480839112a02420",
+    "exactProjectionEqual": true,
+    "originalRowMultiplicityPreserved": true,
+    "rowsPrinted": false,
+    "keyPrinted": false
+  },
+  "reviewedSourceStable": true,
+  "ownedContainerRemoved": true,
+  "finishedAtUtc": "2026-12-15T09:50:35.906Z"
+}

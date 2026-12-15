@@ -100,7 +100,7 @@ export async function runCommerceRestoreGate(options={}){
   const legacySisDefinition=()=>sql("select md5(coalesce(string_agg(pg_get_functiondef(p.oid)||coalesce(p.proacl::text,''),E'\\n' order by p.oid),'')) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='momo_sis_private'");
   const originalLegacySisDefinition=legacySisDefinition();
   report.originalRows=Object.values(before.rowCounts).reduce((sum,value)=>sum+value,0);
- 
+
   const signatures=['public.core_import_sis_catalog(jsonb)','public.core_sis_product_sources(uuid[])','public.core_sis_import_context()'];
   const existingPublicApiCount=Number(sql("select count(*) from unnest(array["+signatures.map(value=>"'"+value+"'").join(',')+"])s(sig) where to_regprocedure(sig) is not null"));
   assert.equal(existingPublicApiCount,0);
@@ -139,6 +139,3 @@ export async function runCommerceRestoreGate(options={}){
  console.log(JSON.stringify(report,null,2));return report;
 }
 if(process.argv[1]&&pathToFileURL(resolve(process.argv[1])).href===import.meta.url){try{const result=await runCommerceRestoreGate(argumentsFor(process.argv.slice(2)));if(result.status!=='PASS')process.exitCode=1;}catch{console.log(JSON.stringify({status:'FAIL',blocker:'invalid_gate_arguments',rawRowsPrinted:false,productionWrites:0}));process.exitCode=1;}}
-
-
-
