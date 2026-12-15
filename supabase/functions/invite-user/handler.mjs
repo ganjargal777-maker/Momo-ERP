@@ -1,6 +1,8 @@
 import { inviteRedirectUrl, isValidStartDate, canonicalOrigins } from './invitation.mjs';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
+// ILIKE is case-insensitive, but an email local-part may contain literal _/%.
+const exactLike = value => value.replace(/[\\%_]/gu, character => '\\' + character);
 const requiredText = (value, max) => typeof value === 'string' && value.trim().length > 0 && value.trim().length <= max ? value.trim() : null;
 class RequestFailure extends Error {
   constructor(status, code, message) { super(message); this.status = status; this.code = code; }
@@ -109,7 +111,7 @@ export function createInviteHandler({ createClient, env = {}, logger = () => {},
           fail(403, 'invitation_authority_denied', 'Сонгосон эрх эсвэл албанд ажилтан нэмэх эрхгүй байна.');
         }
         const admin = createClient(supabaseUrl, serviceRoleKey, { auth: { persistSession: false, autoRefreshToken: false } });
-        const { data: duplicate, error: duplicateError } = await admin.from('profiles').select('id').ilike('email', email).maybeSingle(); check();
+        const { data: duplicate, error: duplicateError } = await admin.from('profiles').select('id').ilike('email', exactLike(email)).maybeSingle(); check();
         if (duplicateError) { log('duplicate_lookup_failed'); fail(500, 'duplicate_lookup_failed', 'Бүртгэлийн мэдээллийг шалгаж чадсангүй.'); }
         if (duplicate) fail(409, 'duplicate_user', 'Энэ цахим хаягтай хэрэглэгч бүртгэлтэй байна.');
         mutationStarted = true;
